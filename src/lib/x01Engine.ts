@@ -1,0 +1,683 @@
+import {
+  DartThrow,
+  InMode,
+  Multiplier,
+  OutMode,
+  SpielerProfil,
+  X01Config,
+  X01MatchPlayerSummary,
+} from '../types';
+import {
+  IMPOSSIBLE_3_DART_SCORES,
+  MAX_THROWS_PER_TURN,
+} from './constants';
+import { isCheckoutPossible } from './checkout';
+
+export interface X01PlayerState {
+  id: number;
+  name: string;
+  isBot?: boolean;
+  botTargetAverage?: number;
+  score: number;
+  hasDoubledIn: boolean;
+  legsWon: number;
+  legDartsThrown: number;
+  legPointsScored: number;
+  matchDartsThrown: number;
+  matchPointsScored: number;
+  count180: number;
+  count140Plus: number;
+  count100Plus: number;
+  checkoutAttempts: number;
+  checkoutHits: number;
+  highestVisit: number;
+  highestCheckout: number;
+  lastVisitDisplay: string[];
+  lastVisitTotal: number | null;
+}
+
+export interface X01Snapshot {
+  players: X01PlayerState[];
+  currentPlayerIndex: number;
+  legStarterIndex: number;
+  currentLegNumber: number;
+  currentThrows: DartThrow[];
+  turnStartScore: number;
+  turnStartDoubledIn: boolean;
+  turnHadCheckoutAttempt: boolean;
+  lastEvent: X01Event | null;
+  matchWinnerId: number | null;
+}
+
+export type X01Event =
+  | { type: 'bust'; playerName: string }
+  | { type: 'leg_won'; playerName: string; darts: number; checkout: number }
+  | { type: 'match_won'; playerName: string; darts: number; checkout: number }
+  | { type: 'ton_180'; playerName: string };
+
+export interface X01EngineState extends X01Snapshot {
+  config: X01Config;
+  history: X01Snapshot[];
+}
+
+export interface VisitValidationResult {
+  valid: boolean;
+  reason?: string;
+}
+
+export function isValidSingleDart(value: number, multiplier: Multiplier): boolean {
+  if (value === 0) return multiplier === 'S';
+  if (value === 25) return multiplier === 'S' || multiplier === 'D';
+  if (value >= 1 && value <= 20) return multiplier === 'S' || multiplier === 'D' || multiplier === 'T';
+  return false;
+}
+
+export function getDartPoints(value: number, multiplier: Multiplier): number {
+  if (value === 0) return 0;
+  if (multiplier === 'D') return value * 2;
+  if (multiplier === 'T') return value * 3;
+  return value;
+}
+
+export function formatDartDisplay(value: number, multiplier: Multiplier): string {
+  if (value === 0) return 'MISS';
+  if (value === 25) return multiplier === 'D' ? 'BULL' : '25';
+  if (multiplier === 'D') return `D${value}`;
+  if (multiplier === 'T') return `T${value}`;
+  return `${value}`;
+}
+
+export function isValidVisitScore(score: number): VisitValidationResult {
+  if (!Number.isInteger(score) || score < 0 || score > 180) {
+    return { valid: false, reason: 'Score muss eine ganze Zahl zwischen 0 und 180 sein.' };
+  }
+  if (IMPOSSIBLE_3_DART_SCORES.has(score)) {
+    return {
+      valid: false,
+      reason: `${score} ist mit 3 Darts mathematisch nicht möglich.`,
+    };
+  }
+  return { valid: true };
+}
+
+export function isFinishingDartValid(multiplier: Multiplier, outMode: OutMode): boolean {
+  if (outMode === 'double') return multiplier === 'D';
+  if (outMode === 'master') return multiplier === 'D' || multiplier === 'T';
+  return true;
+}
+
+export function isRemainingScoreBust(
+  remaining: number,
+  outMode: OutMode
+): boolean {
+  if (remaining < 0) return true;
+  if (remaining === 1 && (outMode === 'double' || outMode === 'master')) return true;
+  return false;
+}
+
+function cloneSnapshot(state: X01Snapshot): X01Snapshot {
+  return {
+    players: state.players.map((p) => ({
+      ...p,
+      lastVisitDisplay: [...p.lastVisitDisplay],
+    })),
+    currentPlayerIndex: state.currentPlayerIndex,
+    legStarterIndex: state.legStarterIndex,
+    currentLegNumber: state.currentLegNumber,
+    currentThrows: state.currentThrows.map((t) => ({ ...t })),
+    turnStartScore: state.turnStartScore,
+    turnStartDoubledIn: state.turnStartDoubledIn,
+    turnHadCheckoutAttempt: state.turnHadCheckoutAttempt,
+    lastEvent: state.lastEvent ? { ...state.lastEvent } : null,
+    matchWinnerId: state.matchWinnerId,
+  };
+}
+
+export function createInitialX01State(
+  profiles: SpielerProfil[],
+  config: X01Config
+): X01EngineState {
+  const players: X01PlayerState[] = profiles.map((p) => ({
+    id: p.id,
+    name: p.name,
+    isBot: p.isBot,
+    botTargetAverage: p.botTargetAverage,
+    score: config.mode,
+    hasDoubledIn: config.inMode === 'straight',
+    legsWon: 0,
+    legDartsThrown: 0,
+    legPointsScored: 0,
+    matchDartsThrown: 0,
+    matchPointsScored: 0,
+    count180: 0,
+    count140Plus: 0,
+    count100Plus: 0,
+    checkoutAttempts: 0,
+    checkoutHits: 0,
+    highestVisit: 0,
+    highestCheckout: 0,
+    lastVisitDisplay: [],
+    lastVisitTotal: null,
+  }));
+
+  return {
+    config,
+    players,
+    currentPlayerIndex: 0,
+    legStarterIndex: 0,
+    currentLegNumber: 1,
+    currentThrows: [],
+    turnStartScore: config.mode,
+    turnStartDoubledIn: config.inMode === 'straight',
+    turnHadCheckoutAttempt: false,
+    lastEvent: null,
+    matchWinnerId: null,
+    history: [],
+  };
+}
+
+function recordVisitMilestones(player: X01PlayerState, visitPoints: number): X01PlayerState {
+  return {
+    ...player,
+    count180: player.count180 + (visitPoints === 180 ? 1 : 0),
+    count140Plus: player.count140Plus + (visitPoints >= 140 ? 1 : 0),
+    count100Plus: player.count100Plus + (visitPoints >= 100 ? 1 : 0),
+    highestVisit: Math.max(player.highestVisit, visitPoints),
+  };
+}
+
+function advanceToNextPlayer(
+  state: X01EngineState,
+  updatedPlayers: X01PlayerState[],
+  lastEvent: X01Event | null,
+  snapshot: X01Snapshot
+): X01EngineState {
+  const nextIndex = (state.currentPlayerIndex + 1) % updatedPlayers.length;
+  const nextPlayer = updatedPlayers[nextIndex];
+  return {
+    ...state,
+    players: updatedPlayers,
+    currentPlayerIndex: nextIndex,
+    currentThrows: [],
+    turnStartScore: nextPlayer.score,
+    turnStartDoubledIn: nextPlayer.hasDoubledIn,
+    turnHadCheckoutAttempt: false,
+    lastEvent,
+    history: [...state.history, snapshot],
+  };
+}
+
+function handleLegWon(
+  state: X01EngineState,
+  updatedPlayers: X01PlayerState[],
+  winnerIndex: number,
+  checkoutScore: number,
+  legDarts: number,
+  snapshot: X01Snapshot
+): X01EngineState {
+  const winner = updatedPlayers[winnerIndex];
+  const newLegsWon = winner.legsWon + 1;
+
+  const playersWithWin = updatedPlayers.map((p, idx) =>
+    idx === winnerIndex
+      ? {
+          ...p,
+          score: 0,
+          legsWon: newLegsWon,
+          checkoutHits: p.checkoutHits + 1,
+          highestCheckout: Math.max(p.highestCheckout, checkoutScore),
+        }
+      : p
+  );
+
+  if (newLegsWon >= state.config.legsToWin) {
+    return {
+      ...state,
+      players: playersWithWin,
+      currentThrows: [],
+      matchWinnerId: winner.id,
+      lastEvent: {
+        type: 'match_won',
+        playerName: winner.name,
+        darts: legDarts,
+        checkout: checkoutScore,
+      },
+      history: [...state.history, snapshot],
+    };
+  }
+
+  // Start next leg with rotated starting player
+  const nextStarterIndex = (state.legStarterIndex + 1) % playersWithWin.length;
+  const resetForNextLeg = playersWithWin.map((p) => ({
+    ...p,
+    score: state.config.mode,
+    hasDoubledIn: state.config.inMode === 'straight',
+    legDartsThrown: 0,
+    legPointsScored: 0,
+    lastVisitDisplay: [],
+    lastVisitTotal: null,
+  }));
+
+  return {
+    ...state,
+    players: resetForNextLeg,
+    currentPlayerIndex: nextStarterIndex,
+    legStarterIndex: nextStarterIndex,
+    currentLegNumber: state.currentLegNumber + 1,
+    currentThrows: [],
+    turnStartScore: state.config.mode,
+    turnStartDoubledIn: state.config.inMode === 'straight',
+    turnHadCheckoutAttempt: false,
+    lastEvent: {
+      type: 'leg_won',
+      playerName: winner.name,
+      darts: legDarts,
+      checkout: checkoutScore,
+    },
+    history: [...state.history, snapshot],
+  };
+}
+
+/**
+ * Applies a single dart throw. Handles Double-In, immediate Bust, immediate Checkout/Leg Win,
+ * and optional auto-advance after the 3rd dart.
+ */
+export function applyDartThrow(
+  state: X01EngineState,
+  value: number,
+  multiplier: Multiplier,
+  autoAdvance: boolean
+): X01EngineState {
+  if (state.matchWinnerId !== null) return state;
+  if (state.currentThrows.length >= MAX_THROWS_PER_TURN) return state;
+  if (!isValidSingleDart(value, multiplier)) return state;
+
+  const currentPlayer = state.players[state.currentPlayerIndex];
+  if (!currentPlayer) return state;
+
+  const snapshot = cloneSnapshot(state);
+
+  const rawPoints = getDartPoints(value, multiplier);
+  const display = formatDartDisplay(value, multiplier);
+
+  // Double-In check: if not yet doubled in, only a Double counts
+  const isDoubledInBeforeDart =
+    state.turnStartDoubledIn ||
+    state.currentThrows.some((t) => t.multiplier === 'D');
+  const doubledInNow = isDoubledInBeforeDart || multiplier === 'D';
+  const effectivePoints = doubledInNow ? rawPoints : 0;
+
+  const pointsBeforeDart = state.currentThrows.reduce((sum, t) => sum + t.points, 0);
+  const scoreBeforeDart = state.turnStartScore - pointsBeforeDart;
+  const dartsLeftBeforeDart = MAX_THROWS_PER_TURN - state.currentThrows.length;
+
+  // Was the player on a 1-dart finish before throwing this dart?
+  const wasOnFinishDart =
+    doubledInNow &&
+    isCheckoutPossible(scoreBeforeDart, 1, state.config.outMode);
+
+  const dart: DartThrow = {
+    value,
+    multiplier,
+    display: doubledInNow ? display : `${display} (No In)`,
+    points: effectivePoints,
+  };
+
+  const newThrows = [...state.currentThrows, dart];
+  const visitTotal = pointsBeforeDart + effectivePoints;
+  const remaining = state.turnStartScore - visitTotal;
+  const hadCheckoutAttempt =
+    state.turnHadCheckoutAttempt ||
+    wasOnFinishDart ||
+    (doubledInNow &&
+      dartsLeftBeforeDart >= 1 &&
+      remaining === 0);
+
+  // Case 1: Exact 0 reached
+  if (remaining === 0) {
+    if (isFinishingDartValid(multiplier, state.config.outMode)) {
+      const dartsInTurn = newThrows.length;
+      const newLegDarts = currentPlayer.legDartsThrown + dartsInTurn;
+      const updatedPlayers = state.players.map((p, idx) => {
+        if (idx !== state.currentPlayerIndex) return p;
+        const base: X01PlayerState = {
+          ...p,
+          score: 0,
+          hasDoubledIn: true,
+          legDartsThrown: newLegDarts,
+          legPointsScored: p.legPointsScored + visitTotal,
+          matchDartsThrown: p.matchDartsThrown + dartsInTurn,
+          matchPointsScored: p.matchPointsScored + visitTotal,
+          checkoutAttempts: p.checkoutAttempts + (hadCheckoutAttempt ? 1 : 0),
+          lastVisitDisplay: newThrows.map((t) => t.display),
+          lastVisitTotal: visitTotal,
+        };
+        return recordVisitMilestones(base, visitTotal);
+      });
+      return handleLegWon(
+        state,
+        updatedPlayers,
+        state.currentPlayerIndex,
+        state.turnStartScore,
+        newLegDarts,
+        snapshot
+      );
+    } else {
+      // Reached 0 without valid finishing multiplier (e.g. Single on Double-Out) -> BUST!
+      const dartsInTurn = newThrows.length;
+      const updatedPlayers = state.players.map((p, idx) =>
+        idx === state.currentPlayerIndex
+          ? {
+              ...p,
+              score: state.turnStartScore,
+              hasDoubledIn: state.turnStartDoubledIn,
+              legDartsThrown: p.legDartsThrown + dartsInTurn,
+              matchDartsThrown: p.matchDartsThrown + dartsInTurn,
+              checkoutAttempts: p.checkoutAttempts + (hadCheckoutAttempt ? 1 : 0),
+              lastVisitDisplay: [...newThrows.map((t) => t.display), 'BUST'],
+              lastVisitTotal: 0,
+            }
+          : p
+      );
+      return advanceToNextPlayer(
+        state,
+        updatedPlayers,
+        { type: 'bust', playerName: currentPlayer.name },
+        snapshot
+      );
+    }
+  }
+
+  // Case 2: Bust (remaining < 0 or remaining === 1 on Double/Master-Out)
+  if (isRemainingScoreBust(remaining, state.config.outMode)) {
+    const dartsInTurn = newThrows.length;
+    const updatedPlayers = state.players.map((p, idx) =>
+      idx === state.currentPlayerIndex
+        ? {
+            ...p,
+            score: state.turnStartScore,
+            hasDoubledIn: state.turnStartDoubledIn,
+            legDartsThrown: p.legDartsThrown + dartsInTurn,
+            matchDartsThrown: p.matchDartsThrown + dartsInTurn,
+            checkoutAttempts: p.checkoutAttempts + (hadCheckoutAttempt ? 1 : 0),
+            lastVisitDisplay: [...newThrows.map((t) => t.display), 'BUST'],
+            lastVisitTotal: 0,
+          }
+        : p
+    );
+    return advanceToNextPlayer(
+      state,
+      updatedPlayers,
+      { type: 'bust', playerName: currentPlayer.name },
+      snapshot
+    );
+  }
+
+  // Case 3: Normal dart (not bust, not checkout)
+  if (newThrows.length === MAX_THROWS_PER_TURN && autoAdvance) {
+    const updatedPlayers = state.players.map((p, idx) => {
+      if (idx !== state.currentPlayerIndex) return p;
+      const base: X01PlayerState = {
+        ...p,
+        score: remaining,
+        hasDoubledIn: doubledInNow,
+        legDartsThrown: p.legDartsThrown + MAX_THROWS_PER_TURN,
+        legPointsScored: p.legPointsScored + visitTotal,
+        matchDartsThrown: p.matchDartsThrown + MAX_THROWS_PER_TURN,
+        matchPointsScored: p.matchPointsScored + visitTotal,
+        checkoutAttempts: p.checkoutAttempts + (hadCheckoutAttempt ? 1 : 0),
+        lastVisitDisplay: newThrows.map((t) => t.display),
+        lastVisitTotal: visitTotal,
+      };
+      return recordVisitMilestones(base, visitTotal);
+    });
+    const event: X01Event | null =
+      visitTotal === 180 ? { type: 'ton_180', playerName: currentPlayer.name } : null;
+    return advanceToNextPlayer(state, updatedPlayers, event, snapshot);
+  }
+
+  // Stay in current turn
+  return {
+    ...state,
+    currentThrows: newThrows,
+    turnHadCheckoutAttempt: hadCheckoutAttempt,
+    lastEvent: null,
+    history: [...state.history, snapshot],
+  };
+}
+
+/**
+ * Manually commits the current partial/full turn (e.g. when autoAdvance is false or player presses OK).
+ * Requires at least 1 dart thrown (prevents accidental empty-turn skips).
+ */
+export function commitCurrentTurn(state: X01EngineState): X01EngineState {
+  if (state.matchWinnerId !== null) return state;
+  if (state.currentThrows.length === 0) return state;
+
+  const currentPlayer = state.players[state.currentPlayerIndex];
+  if (!currentPlayer) return state;
+
+  const snapshot = cloneSnapshot(state);
+  const visitTotal = state.currentThrows.reduce((sum, t) => sum + t.points, 0);
+  const remaining = state.turnStartScore - visitTotal;
+  const dartsInTurn = state.currentThrows.length;
+  const doubledInNow =
+    state.turnStartDoubledIn || state.currentThrows.some((t) => t.multiplier === 'D');
+
+  const updatedPlayers = state.players.map((p, idx) => {
+    if (idx !== state.currentPlayerIndex) return p;
+    const base: X01PlayerState = {
+      ...p,
+      score: remaining,
+      hasDoubledIn: doubledInNow,
+      legDartsThrown: p.legDartsThrown + dartsInTurn,
+      legPointsScored: p.legPointsScored + visitTotal,
+      matchDartsThrown: p.matchDartsThrown + dartsInTurn,
+      matchPointsScored: p.matchPointsScored + visitTotal,
+      checkoutAttempts: p.checkoutAttempts + (state.turnHadCheckoutAttempt ? 1 : 0),
+      lastVisitDisplay: state.currentThrows.map((t) => t.display),
+      lastVisitTotal: visitTotal,
+    };
+    return recordVisitMilestones(base, visitTotal);
+  });
+
+  const event: X01Event | null =
+    visitTotal === 180 ? { type: 'ton_180', playerName: currentPlayer.name } : null;
+  return advanceToNextPlayer(state, updatedPlayers, event, snapshot);
+}
+
+/**
+ * Applies a fast 3-dart visit total (0..180) with full validation of impossible scores,
+ * checkout rules, and exact darts used on checkout (1..3).
+ */
+export function applyVisitScore(
+  state: X01EngineState,
+  visitScore: number,
+  options?: { dartsUsed?: 1 | 2 | 3; hadCheckoutAttempt?: boolean }
+): { state: X01EngineState; error?: string } {
+  if (state.matchWinnerId !== null) {
+    return { state, error: 'Das Match ist bereits beendet.' };
+  }
+  if (state.currentThrows.length > 0) {
+    return {
+      state,
+      error: 'Bitte erst die laufenden Einzeldarts abschließen oder rückgängig machen.',
+    };
+  }
+
+  const validation = isValidVisitScore(visitScore);
+  if (!validation.valid) {
+    return { state, error: validation.reason };
+  }
+
+  const currentPlayer = state.players[state.currentPlayerIndex];
+  if (!currentPlayer) return { state };
+
+  // Check if Double-In prevents scoring 180/odd etc.? In visit mode, if score > 0 and Double-In, we allow it (player doubled in).
+  const remaining = currentPlayer.score - visitScore;
+
+  // Check checkout validity if remaining === 0
+  if (remaining === 0) {
+    const dartsUsed = options?.dartsUsed ?? 3;
+    if (!isCheckoutPossible(currentPlayer.score, dartsUsed, state.config.outMode)) {
+      return {
+        state,
+        error: `${currentPlayer.score} kann im Modus "${state.config.outMode}" nicht mit ${dartsUsed} Dart(s) gecheckt werden.`,
+      };
+    }
+
+    const snapshot = cloneSnapshot(state);
+    const newLegDarts = currentPlayer.legDartsThrown + dartsUsed;
+    const updatedPlayers = state.players.map((p, idx) => {
+      if (idx !== state.currentPlayerIndex) return p;
+      const base: X01PlayerState = {
+        ...p,
+        score: 0,
+        hasDoubledIn: true,
+        legDartsThrown: newLegDarts,
+        legPointsScored: p.legPointsScored + visitScore,
+        matchDartsThrown: p.matchDartsThrown + dartsUsed,
+        matchPointsScored: p.matchPointsScored + visitScore,
+        checkoutAttempts: p.checkoutAttempts + 1,
+        lastVisitDisplay: [`${visitScore} (${dartsUsed}D)`],
+        lastVisitTotal: visitScore,
+      };
+      return recordVisitMilestones(base, visitScore);
+    });
+
+    return {
+      state: handleLegWon(
+        state,
+        updatedPlayers,
+        state.currentPlayerIndex,
+        currentPlayer.score,
+        newLegDarts,
+        snapshot
+      ),
+    };
+  }
+
+  const snapshot = cloneSnapshot(state);
+  const wasInCheckoutRange = isCheckoutPossible(currentPlayer.score, 3, state.config.outMode);
+  const checkoutAttempt = options?.hadCheckoutAttempt ?? wasInCheckoutRange;
+
+  // Bust check
+  if (isRemainingScoreBust(remaining, state.config.outMode)) {
+    const updatedPlayers = state.players.map((p, idx) =>
+      idx === state.currentPlayerIndex
+        ? {
+            ...p,
+            legDartsThrown: p.legDartsThrown + MAX_THROWS_PER_TURN,
+            matchDartsThrown: p.matchDartsThrown + MAX_THROWS_PER_TURN,
+            checkoutAttempts: p.checkoutAttempts + (checkoutAttempt ? 1 : 0),
+            lastVisitDisplay: ['BUST'],
+            lastVisitTotal: 0,
+          }
+        : p
+    );
+    return {
+      state: advanceToNextPlayer(
+        state,
+        updatedPlayers,
+        { type: 'bust', playerName: currentPlayer.name },
+        snapshot
+      ),
+    };
+  }
+
+  // Normal visit
+  const updatedPlayers = state.players.map((p, idx) => {
+    if (idx !== state.currentPlayerIndex) return p;
+    const base: X01PlayerState = {
+      ...p,
+      score: remaining,
+      hasDoubledIn: p.hasDoubledIn || visitScore > 0,
+      legDartsThrown: p.legDartsThrown + MAX_THROWS_PER_TURN,
+      legPointsScored: p.legPointsScored + visitScore,
+      matchDartsThrown: p.matchDartsThrown + MAX_THROWS_PER_TURN,
+      matchPointsScored: p.matchPointsScored + visitScore,
+      checkoutAttempts: p.checkoutAttempts + (checkoutAttempt ? 1 : 0),
+      lastVisitDisplay: [`${visitScore}`],
+      lastVisitTotal: visitScore,
+    };
+    return recordVisitMilestones(base, visitScore);
+  });
+
+  const event: X01Event | null =
+    visitScore === 180 ? { type: 'ton_180', playerName: currentPlayer.name } : null;
+
+  return {
+    state: advanceToNextPlayer(state, updatedPlayers, event, snapshot),
+  };
+}
+
+/**
+ * Multi-step Undo: restores the exact snapshot before the last dart, visit, bust, or leg win.
+ * Automatically recalculates all live & match stats accurately.
+ */
+export function undoLastX01Action(state: X01EngineState): X01EngineState {
+  if (state.history.length === 0) return state;
+  const previous = state.history[state.history.length - 1];
+  return {
+    ...previous,
+    config: state.config,
+    history: state.history.slice(0, -1),
+  };
+}
+
+export function getLivePlayerStats(state: X01EngineState): {
+  legAverage: number;
+  matchAverage: number;
+  dartsThrownThisLeg: number;
+  remainingScore: number;
+} {
+  const player = state.players[state.currentPlayerIndex];
+  if (!player) {
+    return { legAverage: 0, matchAverage: 0, dartsThrownThisLeg: 0, remainingScore: 0 };
+  }
+
+  const currentTurnPoints = state.currentThrows.reduce((sum, t) => sum + t.points, 0);
+  const currentTurnDarts = state.currentThrows.length;
+  const remainingScore = state.turnStartScore - currentTurnPoints;
+
+  const legDarts = player.legDartsThrown + currentTurnDarts;
+  const legPoints = player.legPointsScored + currentTurnPoints;
+  const matchDarts = player.matchDartsThrown + currentTurnDarts;
+  const matchPoints = player.matchPointsScored + currentTurnPoints;
+
+  return {
+    legAverage: legDarts > 0 ? (legPoints / legDarts) * 3 : 0,
+    matchAverage: matchDarts > 0 ? (matchPoints / matchDarts) * 3 : 0,
+    dartsThrownThisLeg: legDarts,
+    remainingScore,
+  };
+}
+
+export function buildMatchSummary(state: X01EngineState): X01MatchPlayerSummary[] {
+  return state.players.map((p) => ({
+    id: p.id,
+    name: p.name,
+    isBot: p.isBot,
+    legsWon: p.legsWon,
+    matchPointsScored: p.matchPointsScored,
+    matchDartsThrown: p.matchDartsThrown,
+    matchAverage: p.matchDartsThrown > 0 ? (p.matchPointsScored / p.matchDartsThrown) * 3 : 0,
+    count180: p.count180,
+    count140Plus: p.count140Plus,
+    count100Plus: p.count100Plus,
+    checkoutAttempts: p.checkoutAttempts,
+    checkoutHits: p.checkoutHits,
+    highestVisit: p.highestVisit,
+    highestCheckout: p.highestCheckout,
+  }));
+}
+
+export function getInModeLabel(inMode: InMode): string {
+  return inMode === 'double' ? 'Double-In' : 'Straight-In';
+}
+
+export function getOutModeLabel(outMode: OutMode): string {
+  if (outMode === 'double') return 'Double-Out';
+  if (outMode === 'master') return 'Master-Out';
+  return 'Straight-Out';
+}

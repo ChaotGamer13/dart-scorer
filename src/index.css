@@ -1,0 +1,106 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-accent: rgb(var(--color-accent-rgb) / <alpha-value>);
+  --color-accent-hover: rgb(var(--color-accent-rgb) / 0.85);
+
+  /* Matte Tournament / Hardware Terminal Palette */
+  --color-canvas: var(--bg-canvas);
+  --color-panel: var(--bg-panel);
+  --color-surface: var(--bg-surface);
+  --color-surface-hover: var(--bg-surface-hover);
+  --color-line: var(--border-line);
+  --color-line-strong: var(--border-line-strong);
+  --color-ink: var(--text-ink);
+  --color-ink-muted: var(--text-ink-muted);
+
+  /* Functional Dartboard Colors */
+  --color-sisal: #f4f1ea;
+  --color-board-green: #1f8a4c;
+  --color-board-green-hover: #19733f;
+  --color-board-red: #c83232;
+  --color-board-red-hover: #ad2828;
+  --color-board-amber: #c98a1a;
+  --color-board-amber-hover: #b07612;
+
+  /* Semantic aliases */
+  --color-success: #1f8a4c;
+  --color-success-hover: #19733f;
+  --color-warning: #c98a1a;
+  --color-warning-hover: #b07612;
+  --color-danger: #c83232;
+  --color-danger-hover: #ad2828;
+}
+
+:root {
+  /* Default: Dartboard Green */
+  --color-accent-rgb: 31 138 76;
+
+  /* Dark Hardware Terminal (#0F1115 matte anthracite) */
+  --bg-canvas: #0f1115;
+  --bg-panel: #161a20;
+  --bg-surface: #1e232c;
+  --bg-surface-hover: #272e3a;
+  --border-line: #2a313d;
+  --border-line-strong: #3e4756;
+  --text-ink: #f4f1ea;
+  --text-ink-muted: #939cab;
+  color-scheme: dark;
+}
+
+:root.light {
+  /* High-Contrast Daylight Scoreboard (Sisal-Creme) */
+  --bg-canvas: #ebe7de;
+  --bg-panel: #f6f4ee;
+  --bg-surface: #ffffff;
+  --bg-surface-hover: #e5e0d4;
+  --border-line: #cfc9bc;
+  --border-line-strong: #ada596;
+  --text-ink: #12151a;
+  --text-ink-muted: #555e6b;
+  color-scheme: light;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  min-height: 100%;
+}
+
+body {
+  font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  margin: 0;
+  background-color: var(--bg-canvas);
+  color: var(--text-ink);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-font-smoothing: antialiased;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.terminal-panel {
+  background-color: var(--bg-panel);
+  border: 1px solid var(--border-line);
+}
+
+.terminal-surface {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-line);
+}
+
+/* Touch ergonomics for Android & PWA */
+button {
+  touch-action: manipulation;
+}
+
+.safe-area {
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}

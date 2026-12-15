@@ -1,0 +1,81 @@
+import React from 'react';
+import { X01MatchPlayerSummary } from '../types';
+
+interface WinnerModalProps {
+  winnerName: string;
+  winnerText?: string;
+  summary?: X01MatchPlayerSummary[];
+  onRematch?: () => void;
+  onClose: () => void;
+}
+
+const WinnerModal: React.FC<WinnerModalProps> = ({
+  winnerName,
+  winnerText,
+  summary,
+  onRematch,
+  onClose,
+}) => {
+  const sortedSummary = summary
+    ? [...summary].sort((a, b) => b.legsWon - a.legsWon || b.matchAverage - a.matchAverage)
+    : null;
+
+  return (
+    <div className="fixed inset-0 bg-black/80 flex justify-center items-center z-50 p-4">
+      <div className="terminal-panel border-2 border-board-green rounded-lg p-6 w-full max-w-lg text-center">
+        <p className="text-xs font-bold text-board-green uppercase tracking-widest mb-1">
+          Game Shot &amp; Match
+        </p>
+        <h2 className="text-3xl sm:text-4xl font-black text-ink mb-1">{winnerName}</h2>
+        {winnerText && <p className="text-sm text-ink-muted mb-5 tabular-nums">{winnerText}</p>}
+
+        {sortedSummary && sortedSummary.length > 0 && (
+          <div className="mb-5 text-left terminal-surface rounded-md overflow-hidden">
+            <div className="px-3 py-1.5 border-b border-line bg-panel text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+              Match-Rangliste
+            </div>
+            {sortedSummary.map((p, idx) => (
+              <div
+                key={p.id}
+                className="flex items-center justify-between text-sm px-3 py-2 border-b border-line last:border-b-0 tabular-nums"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="font-black text-accent w-5">{idx + 1}.</span>
+                  <span className="font-bold text-ink truncate">{p.name}</span>
+                </div>
+                <div className="flex items-center gap-3 text-xs sm:text-sm text-ink-muted shrink-0">
+                  <span className="font-black text-ink">
+                    {p.legsWon} {p.legsWon === 1 ? 'Leg' : 'Legs'}
+                  </span>
+                  <span>Ø {p.matchAverage.toFixed(1)}</span>
+                  {p.highestCheckout > 0 && <span>CO {p.highestCheckout}</span>}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          {onRematch && (
+            <button
+              type="button"
+              onClick={onRematch}
+              className="min-h-[48px] bg-surface hover:bg-surface-hover border border-line-strong text-ink font-bold uppercase tracking-wider text-sm rounded-md transition-colors"
+            >
+              Revanche
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-h-[48px] bg-board-green hover:bg-board-green-hover border border-board-green text-sisal font-bold uppercase tracking-wider text-sm rounded-md transition-colors"
+          >
+            Speichern &amp; Menü
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default WinnerModal;
