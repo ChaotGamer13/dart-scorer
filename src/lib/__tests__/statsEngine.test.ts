@@ -114,20 +114,36 @@ describe('statsEngine', () => {
     expect(updated).toHaveLength(2);
   });
 
-  it('aggregates Cricket matches for participants without touching x01Spiele', () => {
+  it('aggregates Cricket matches for participants with variant, marks, darts, and MPR history', () => {
     const p1 = makePlayer(1, 'Alice');
     const p2 = makePlayer(2, 'Bob');
     const p3 = makePlayer(3, 'Charlie');
 
-    const updated = applyCricketMatchToProfiles([p1, p2, p3], [1, 2], 2);
+    const updated = applyCricketMatchToProfiles([p1, p2, p3], [1, 2], 2, {
+      variant: 'cutthroat',
+      summary: [
+        { id: 1, name: 'Alice', score: 40, totalMarks: 15, dartsThrown: 18, mpr: 2.5 },
+        { id: 2, name: 'Bob', score: 0, totalMarks: 21, dartsThrown: 18, mpr: 3.5 },
+      ],
+    });
     expect(updated[0].statistiken.gespielteSpiele).toBe(1);
     expect(updated[0].statistiken.gewonneneSpiele).toBe(0);
     expect(updated[0].statistiken.x01Spiele).toBe(0);
+    expect(updated[0].statistiken.cricketSpiele).toBe(1);
+    expect(updated[0].statistiken.cricketSiege).toBe(0);
+    expect(updated[0].statistiken.cricketCutThroatSpiele).toBe(1);
+    expect(updated[0].statistiken.cricketStandardSpiele).toBe(0);
+    expect(updated[0].statistiken.cricketTotalMarks).toBe(15);
+    expect(updated[0].statistiken.cricketTotalDarts).toBe(18);
+    expect(updated[0].statistiken.cricketMprHistory).toEqual([2.5]);
 
     expect(updated[1].statistiken.gespielteSpiele).toBe(1);
     expect(updated[1].statistiken.gewonneneSpiele).toBe(1);
     expect(updated[1].statistiken.x01Spiele).toBe(0);
+    expect(updated[1].statistiken.cricketSiege).toBe(1);
+    expect(updated[1].statistiken.cricketMprHistory).toEqual([3.5]);
 
     expect(updated[2].statistiken.gespielteSpiele).toBe(0);
+    expect(updated[2].statistiken.cricketSpiele).toBe(0);
   });
 });

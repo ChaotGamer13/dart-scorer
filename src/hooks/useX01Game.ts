@@ -16,16 +16,25 @@ import {
 import { generateBotVisit } from '../lib/botEngine';
 import { useSettings } from './useSettings';
 
-export const useX01Game = (players: SpielerProfil[], config: X01Config) => {
+export const useX01Game = (
+  players: SpielerProfil[],
+  config: X01Config,
+  initialEngineState?: X01EngineState | null,
+  onEngineChange?: (state: X01EngineState) => void
+) => {
   const { settings, playSound } = useSettings();
   const [engine, setEngine] = useState<X01EngineState>(() =>
-    createInitialX01State(players, config)
+    initialEngineState ? initialEngineState : createInitialX01State(players, config)
   );
   const [visitError, setVisitError] = useState<string | null>(null);
   const botTimerRef = useRef<number | null>(null);
   const engineRef = useRef<X01EngineState>(engine);
   const lastPlayedEventRef = useRef<X01Event | null>(null);
   engineRef.current = engine;
+
+  useEffect(() => {
+    onEngineChange?.(engine);
+  }, [engine, onEngineChange]);
 
   const clearBotTimer = useCallback(() => {
     if (botTimerRef.current !== null) {

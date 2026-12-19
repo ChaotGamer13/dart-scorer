@@ -1,5 +1,10 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { SpielerProfil, X01MatchPlayerSummary } from '../types';
+import {
+  CricketMatchPlayerSummary,
+  CricketVariant,
+  SpielerProfil,
+  X01MatchPlayerSummary,
+} from '../types';
 import { getPlatformBridge } from '../platform';
 import {
   applyCricketMatchToProfiles,
@@ -103,13 +108,20 @@ export function useProfiles() {
     });
   }, []);
 
-  const recordCricketMatch = useCallback((participantIds: number[], winnerId: number) => {
-    setPlayers((prev) => {
-      const next = applyCricketMatchToProfiles(prev, participantIds, winnerId);
-      playersRef.current = next;
-      return next;
-    });
-  }, []);
+  const recordCricketMatch = useCallback(
+    (
+      participantIds: number[],
+      winnerId: number,
+      options?: { variant?: CricketVariant; summary?: CricketMatchPlayerSummary[] }
+    ) => {
+      setPlayers((prev) => {
+        const next = applyCricketMatchToProfiles(prev, participantIds, winnerId, options);
+        playersRef.current = next;
+        return next;
+      });
+    },
+    []
+  );
 
   const clearStorageError = useCallback(() => setStorageError(null), []);
 

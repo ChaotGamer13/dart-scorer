@@ -1,4 +1,10 @@
-import { PlatformBridge, SaveResult } from './PlatformBridge';
+import {
+  BackupCreateResult,
+  PlatformBridge,
+  SaveResult,
+  StorageChangeResult,
+  StorageInfo,
+} from './PlatformBridge';
 import { webBridge } from './webBridge';
 
 let activeBridge: PlatformBridge = webBridge;
@@ -11,4 +17,10 @@ export function setPlatformBridge(bridge: PlatformBridge): void {
   activeBridge = bridge;
 }
 
-export type { PlatformBridge, SaveResult };
+export type {
+  BackupCreateResult,
+  PlatformBridge,
+  SaveResult,
+  StorageChangeResult,
+  StorageInfo,
+};

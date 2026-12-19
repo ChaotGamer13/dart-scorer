@@ -1,7 +1,35 @@
-import { AppSettings, SpielerProfil } from '../types';
+import {
+  ActiveMatchSnapshot,
+  AppSettings,
+  BackupEntry,
+  MatchRecord,
+  SpielerProfil,
+} from '../types';
 
 export interface SaveResult {
   ok: boolean;
+  error?: string;
+}
+
+export interface StorageInfo {
+  currentPath: string;
+  defaultPath: string;
+  dbFilePath: string;
+  isCustomPath: boolean;
+  backupCount: number;
+  lastBackupAt: string | null;
+}
+
+export interface StorageChangeResult {
+  ok: boolean;
+  cancelled?: boolean;
+  newPath?: string;
+  error?: string;
+}
+
+export interface BackupCreateResult {
+  ok: boolean;
+  fileName?: string;
   error?: string;
 }
 
@@ -13,5 +41,17 @@ export interface PlatformBridge {
   savePlayers(players: SpielerProfil[]): Promise<SaveResult>;
   loadSettings(): Promise<AppSettings>;
   saveSettings(settings: AppSettings): Promise<SaveResult>;
+  saveMatch(record: MatchRecord): Promise<SaveResult>;
+  loadMatches(limit?: number): Promise<MatchRecord[]>;
+  saveActiveMatch(snapshot: ActiveMatchSnapshot): Promise<SaveResult>;
+  loadActiveMatch(): Promise<ActiveMatchSnapshot | null>;
+  clearActiveMatch(): Promise<SaveResult>;
   exportBackup(jsonContent: string, suggestedFileName: string): Promise<SaveResult>;
+  getStorageInfo?: () => Promise<StorageInfo>;
+  chooseStorageDirectory?: () => Promise<StorageChangeResult>;
+  resetStorageDirectory?: () => Promise<StorageChangeResult>;
+  openStorageDirectory?: () => Promise<SaveResult>;
+  createBackupNow?: () => Promise<BackupCreateResult>;
+  listBackups?: () => Promise<BackupEntry[]>;
+  restoreBackup?: (fileName: string) => Promise<SaveResult>;
 }

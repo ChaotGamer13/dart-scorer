@@ -2,6 +2,8 @@ import { AppSettings, BackupPayload, SpielerProfil, Statistiken } from '../types
 
 export const PLAYERS_STORAGE_KEY = 'dart-scorer-players';
 export const SETTINGS_STORAGE_KEY = 'dart-scorer-settings';
+export const MATCHES_STORAGE_KEY = 'dart-scorer-matches';
+export const ACTIVE_MATCH_STORAGE_KEY = 'dart-scorer-active-match';
 
 export const MAX_BACKUP_BYTES = 2 * 1024 * 1024;
 export const MAX_IMPORTED_PLAYERS = 200;
@@ -111,6 +113,13 @@ export function createEmptyStats(): Statistiken {
     highestScore: 0,
     highestCheckout: 0,
     averageHistory: [],
+    cricketSpiele: 0,
+    cricketSiege: 0,
+    cricketStandardSpiele: 0,
+    cricketCutThroatSpiele: 0,
+    cricketTotalMarks: 0,
+    cricketTotalDarts: 0,
+    cricketMprHistory: [],
   };
 }
 
@@ -146,9 +155,22 @@ export function normalizePlayer(raw: unknown): SpielerProfil | null {
         .map((n) => Math.max(0, Math.min(180, n)))
     : [];
 
+  const mprHistory = Array.isArray(rawStats.cricketMprHistory)
+    ? rawStats.cricketMprHistory
+        .filter((n): n is number => typeof n === 'number' && Number.isFinite(n))
+        .map((n) => Math.max(0, Math.min(9, n)))
+    : [];
+
   const gespielteSpiele = nonNegInt(rawStats.gespielteSpiele);
   const gewonneneSpiele = Math.min(gespielteSpiele, nonNegInt(rawStats.gewonneneSpiele));
   const x01Spiele = Math.min(gespielteSpiele, nonNegInt(rawStats.x01Spiele, history.length));
+  const cricketSpiele = Math.min(gespielteSpiele, nonNegInt(rawStats.cricketSpiele));
+  const cricketSiege = Math.min(cricketSpiele, nonNegInt(rawStats.cricketSiege));
+  const cricketStandardSpiele = Math.min(cricketSpiele, nonNegInt(rawStats.cricketStandardSpiele));
+  const cricketCutThroatSpiele = Math.min(
+    cricketSpiele,
+    nonNegInt(rawStats.cricketCutThroatSpiele)
+  );
   const checkoutVersuche = nonNegInt(rawStats.checkoutVersuche);
   const checkoutTreffer = Math.min(checkoutVersuche, nonNegInt(rawStats.checkoutTreffer));
   const checkoutQuote =
@@ -175,6 +197,13 @@ export function normalizePlayer(raw: unknown): SpielerProfil | null {
       highestScore: nonNegNum(rawStats.highestScore, 180),
       highestCheckout: nonNegNum(rawStats.highestCheckout, 180),
       averageHistory: history.slice(-20),
+      cricketSpiele,
+      cricketSiege,
+      cricketStandardSpiele,
+      cricketCutThroatSpiele,
+      cricketTotalMarks: nonNegInt(rawStats.cricketTotalMarks),
+      cricketTotalDarts: nonNegInt(rawStats.cricketTotalDarts),
+      cricketMprHistory: mprHistory.slice(-20),
     },
   };
 }

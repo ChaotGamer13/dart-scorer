@@ -37,6 +37,13 @@ export interface Statistiken {
   highestScore: number;
   highestCheckout: number;
   averageHistory: number[];
+  cricketSpiele: number;
+  cricketSiege: number;
+  cricketStandardSpiele: number;
+  cricketCutThroatSpiele: number;
+  cricketTotalMarks: number;
+  cricketTotalDarts: number;
+  cricketMprHistory: number[];
 }
 
 export interface SpielerProfil {
@@ -83,6 +90,57 @@ export interface X01MatchPlayerSummary {
   checkoutHits: number;
   highestVisit: number;
   highestCheckout: number;
+}
+
+export interface CricketMatchPlayerSummary {
+  id: number;
+  name: string;
+  score: number;
+  totalMarks: number;
+  dartsThrown: number;
+  mpr: number;
+}
+
+export interface MatchParticipantRecord {
+  id: number;
+  name: string;
+  isBot?: boolean;
+  // X01 fields
+  legsWon?: number;
+  average?: number;
+  count180?: number;
+  highestCheckout?: number;
+  // Cricket fields
+  score?: number;
+  mpr?: number;
+  totalMarks?: number;
+}
+
+export interface MatchRecordSummary {
+  variant: string;
+  winnerName: string;
+  participants: MatchParticipantRecord[];
+}
+
+export interface MatchRecord {
+  id?: number;
+  mode: 'x01' | 'cricket';
+  playedAt: string;
+  winnerId: number | null;
+  summary: MatchRecordSummary;
+}
+
+export interface ActiveMatchSnapshot {
+  savedAt: string;
+  players: SpielerProfil[];
+  config: GameConfig;
+  engineState: unknown;
+}
+
+export interface BackupEntry {
+  fileName: string;
+  sizeBytes: number;
+  modifiedAt: string | null;
 }
 
 export interface BackupPayload {

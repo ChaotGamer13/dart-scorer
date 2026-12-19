@@ -1,13 +1,22 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { registerSW } from 'virtual:pwa-register';
 import './index.css';
 import App from './App';
 import { SettingsProvider } from './context/SettingsContext';
 import ErrorBoundary from './components/ui/ErrorBoundary';
+import { setPlatformBridge } from './platform';
+import { isTauriRuntime, tauriBridge } from './platform/tauriBridge';
 
-// Register offline-first Service Worker for Desktop & Android PWA
-registerSW({ immediate: true });
+const isDesktop = import.meta.env.MODE === 'desktop' || isTauriRuntime();
+
+if (isTauriRuntime()) {
+  setPlatformBridge(tauriBridge);
+} else if (!isDesktop) {
+  // Register offline-first Service Worker only for Web/PWA builds
+  void import('virtual:pwa-register').then(({ registerSW }) => {
+    registerSW({ immediate: true });
+  });
+}
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {

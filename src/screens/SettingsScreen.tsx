@@ -1,8 +1,8 @@
-import React, { ChangeEvent, useRef, useState } from 'react';
+import React, { ChangeEvent, useEffect, useRef, useState } from 'react';
 import { useSettings } from '../hooks/useSettings';
-import { AppSettings, SpielerProfil } from '../types';
+import { AppSettings, BackupEntry, SpielerProfil } from '../types';
 import { MAX_BACKUP_BYTES, buildBackupJson, parseBackupJson } from '../lib/storage';
-import { getPlatformBridge } from '../platform';
+import { StorageInfo, getPlatformBridge } from '../platform';
 import ConfirmationModal from '../components/ConfirmationModal';
 import ScreenHeader from '../components/ui/ScreenHeader';
 import ToggleSwitch from '../components/ui/ToggleSwitch';
@@ -64,6 +64,8 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
   onBack,
 }) => {
   const { settings, updateSetting } = useSettings();
+  const bridge = getPlatformBridge();
+  const isDesktop = bridge.runtime === 'desktop';
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [backupStatus, setBackupStatus] = useState<{
     type: 'success' | 'error';
@@ -73,6 +75,153 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
     players: SpielerProfil[];
     settings?: AppSettings;
   } | null>(null);
+  const [storageInfo, setStorageInfo] = useState<StorageInfo | null>(null);
+  const [backups, setBackups] = useState<BackupEntry[]>([]);
+  const [pendingRestoreFile, setPendingRestoreFile] = useState<string | null>(null);
+  const [storageBusy, setStorageBusy] = useState(false);
+
+  const refreshStorageInfo = async () => {
+    if (bridge.getStorageInfo) {
+      try {
+        const info = await bridge.getStorageInfo();
+        setStorageInfo(info);
+      } catch {
+        // Ignore info refresh error
+      }
+    }
+    if (bridge.listBackups) {
+      try {
+        const list = await bridge.listBackups();
+        setBackups(list);
+      } catch {
+        // Ignore list refresh error
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (isDesktop) {
+      void refreshStorageInfo();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isDesktop]);
+
+  const handleChooseStorageDir = async () => {
+    if (!bridge.chooseStorageDirectory) return;
+    setStorageBusy(true);
+    try {
+      const res = await bridge.chooseStorageDirectory();
+      if (res.cancelled) return;
+      if (!res.ok) {
+        setBackupStatus({
+          type: 'error',
+          text: res.error ?? 'Speicherordner konnte nicht geändert werden.',
+        });
+        return;
+      }
+      const [loadedPlayers, loadedSettings] = await Promise.all([
+        bridge.loadPlayers(),
+        bridge.loadSettings(),
+      ]);
+      onImportBackup(loadedPlayers, loadedSettings);
+      await refreshStorageInfo();
+      setBackupStatus({
+        type: 'success',
+        text: `Speicherordner gewechselt: ${res.newPath}`,
+      });
+    } finally {
+      setStorageBusy(false);
+    }
+  };
+
+  const handleResetStorageDir = async () => {
+    if (!bridge.resetStorageDirectory) return;
+    setStorageBusy(true);
+    try {
+      const res = await bridge.resetStorageDirectory();
+      if (!res.ok) {
+        setBackupStatus({
+          type: 'error',
+          text: res.error ?? 'Standardpfad konnte nicht wiederhergestellt werden.',
+        });
+        return;
+      }
+      const [loadedPlayers, loadedSettings] = await Promise.all([
+        bridge.loadPlayers(),
+        bridge.loadSettings(),
+      ]);
+      onImportBackup(loadedPlayers, loadedSettings);
+      await refreshStorageInfo();
+      setBackupStatus({
+        type: 'success',
+        text: `Standardordner wiederhergestellt: ${res.newPath}`,
+      });
+    } finally {
+      setStorageBusy(false);
+    }
+  };
+
+  const handleOpenStorageDir = async () => {
+    if (!bridge.openStorageDirectory) return;
+    const res = await bridge.openStorageDirectory();
+    if (!res.ok) {
+      setBackupStatus({
+        type: 'error',
+        text: res.error ?? 'Ordner konnte nicht geöffnet werden.',
+      });
+    }
+  };
+
+  const handleCreateBackupNow = async () => {
+    if (!bridge.createBackupNow) return;
+    setStorageBusy(true);
+    try {
+      const res = await bridge.createBackupNow();
+      if (!res.ok) {
+        setBackupStatus({
+          type: 'error',
+          text: res.error ?? 'Backup konnte nicht erstellt werden.',
+        });
+        return;
+      }
+      await refreshStorageInfo();
+      setBackupStatus({
+        type: 'success',
+        text: `SQLite-Backup erstellt: ${res.fileName}`,
+      });
+    } finally {
+      setStorageBusy(false);
+    }
+  };
+
+  const handleConfirmRestore = async () => {
+    if (!pendingRestoreFile || !bridge.restoreBackup) return;
+    const targetFile = pendingRestoreFile;
+    setPendingRestoreFile(null);
+    setStorageBusy(true);
+    try {
+      const res = await bridge.restoreBackup(targetFile);
+      if (!res.ok) {
+        setBackupStatus({
+          type: 'error',
+          text: res.error ?? 'Backup konnte nicht wiederhergestellt werden.',
+        });
+        return;
+      }
+      const [loadedPlayers, loadedSettings] = await Promise.all([
+        bridge.loadPlayers(),
+        bridge.loadSettings(),
+      ]);
+      onImportBackup(loadedPlayers, loadedSettings);
+      await refreshStorageInfo();
+      setBackupStatus({
+        type: 'success',
+        text: `Backup wiederhergestellt: ${targetFile}`,
+      });
+    } finally {
+      setStorageBusy(false);
+    }
+  };
 
   const handleVolumeChange = (key: VolumeKey) => (e: ChangeEvent<HTMLInputElement>) => {
     updateSetting(key, parseInt(e.target.value, 10));
@@ -289,39 +438,146 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
           </SettingsRow>
         </div>
 
-        {/* Data & Backup */}
+        {/* Data & Storage */}
         <div className="terminal-panel rounded-lg p-4 h-min">
           <p className="text-xs font-bold uppercase tracking-wider text-accent border-b border-line pb-2 mb-3">
-            Daten &amp; JSON-Backup
-          </p>
-          <p className="text-xs text-ink-muted mb-4">
-            Profile und Statistiken werden lokal in <code className="text-ink">localStorage</code>{' '}
-            gespeichert. Exportiere ein JSON-Backup zur Sicherung oder Übertragung auf Android.
+            {isDesktop ? 'Lokaler Speicher & SQLite-Datenbank' : 'Daten & JSON-Backup'}
           </p>
 
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={handleExport}
-              className="min-h-[44px] rounded-md font-bold text-xs uppercase tracking-wider bg-accent hover:bg-accent-hover text-sisal transition-colors"
-            >
-              JSON Export
-            </button>
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="min-h-[44px] rounded-md font-bold text-xs uppercase tracking-wider border border-line bg-surface hover:bg-surface-hover text-ink transition-colors"
-            >
-              JSON Import
-            </button>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="application/json,.json"
-              onChange={handleFileImport}
-              className="hidden"
-            />
-          </div>
+          {isDesktop ? (
+            <>
+              <div className="terminal-surface rounded-md p-3 mb-3 space-y-1.5">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-ink-muted">
+                  Aktiver Speicherordner
+                </p>
+                <p className="text-xs font-mono text-ink break-all">
+                  {storageInfo ? storageInfo.currentPath : 'Lade Pfad...'}
+                </p>
+                {storageInfo && (
+                  <p className="text-[11px] text-ink-muted tabular-nums pt-1">
+                    {storageInfo.isCustomPath ? 'Benutzerdefinierter Pfad' : 'Standard (Dokumente)'} ·{' '}
+                    {storageInfo.backupCount} automatische(s) Backup(s)
+                  </p>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 mb-2">
+                <button
+                  type="button"
+                  disabled={storageBusy}
+                  onClick={handleChooseStorageDir}
+                  className="min-h-[42px] rounded-md font-bold text-xs uppercase tracking-wider bg-accent hover:bg-accent-hover text-sisal transition-colors disabled:opacity-40"
+                >
+                  Ordner ändern
+                </button>
+                <button
+                  type="button"
+                  disabled={storageBusy}
+                  onClick={handleOpenStorageDir}
+                  className="min-h-[42px] rounded-md font-bold text-xs uppercase tracking-wider border border-line bg-surface hover:bg-surface-hover text-ink transition-colors disabled:opacity-40"
+                >
+                  Ordner öffnen
+                </button>
+                <button
+                  type="button"
+                  disabled={storageBusy}
+                  onClick={handleCreateBackupNow}
+                  className="min-h-[42px] rounded-md font-bold text-xs uppercase tracking-wider border border-line bg-surface hover:bg-surface-hover text-ink transition-colors disabled:opacity-40"
+                >
+                  Backup jetzt
+                </button>
+                {storageInfo?.isCustomPath ? (
+                  <button
+                    type="button"
+                    disabled={storageBusy}
+                    onClick={handleResetStorageDir}
+                    className="min-h-[42px] rounded-md font-bold text-xs uppercase tracking-wider border border-line bg-surface hover:bg-surface-hover text-ink-muted transition-colors disabled:opacity-40"
+                  >
+                    Standardpfad
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={storageBusy}
+                    onClick={() => fileInputRef.current?.click()}
+                    className="min-h-[42px] rounded-md font-bold text-xs uppercase tracking-wider border border-line bg-surface hover:bg-surface-hover text-ink-muted transition-colors disabled:opacity-40"
+                  >
+                    Web-Import
+                  </button>
+                )}
+              </div>
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="application/json,.json"
+                onChange={handleFileImport}
+                className="hidden"
+              />
+
+              {backups.length > 0 && (
+                <div className="mt-3 pt-3 border-t border-line">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-ink-muted mb-2">
+                    Vorhandene Backups ({backups.length})
+                  </p>
+                  <div className="max-h-36 overflow-y-auto space-y-1.5 pr-0.5">
+                    {backups.map((b) => (
+                      <div
+                        key={b.fileName}
+                        className="flex items-center justify-between gap-2 terminal-surface rounded px-2.5 py-1.5 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-mono text-[11px] text-ink truncate">{b.fileName}</p>
+                          <p className="text-[10px] text-ink-muted tabular-nums">
+                            {(b.sizeBytes / 1024).toFixed(1)} KB
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={storageBusy}
+                          onClick={() => setPendingRestoreFile(b.fileName)}
+                          className="shrink-0 px-2.5 py-1 rounded border border-board-amber/60 bg-board-amber/15 hover:bg-board-amber/25 text-board-amber font-bold text-[10px] uppercase tracking-wider transition-colors disabled:opacity-40"
+                        >
+                          Restore
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </>
+          ) : (
+            <>
+              <p className="text-xs text-ink-muted mb-4">
+                Profile und Statistiken werden lokal in <code className="text-ink">localStorage</code>{' '}
+                gespeichert. Exportiere ein JSON-Backup zur Sicherung oder Migration in die Desktop-App.
+              </p>
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={handleExport}
+                  className="min-h-[44px] rounded-md font-bold text-xs uppercase tracking-wider bg-accent hover:bg-accent-hover text-sisal transition-colors"
+                >
+                  JSON Export
+                </button>
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="min-h-[44px] rounded-md font-bold text-xs uppercase tracking-wider border border-line bg-surface hover:bg-surface-hover text-ink transition-colors"
+                >
+                  JSON Import
+                </button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="application/json,.json"
+                  onChange={handleFileImport}
+                  className="hidden"
+                />
+              </div>
+            </>
+          )}
 
           {backupStatus && (
             <div
@@ -345,6 +601,19 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
           onConfirm={handleConfirmImport}
           onCancel={() => setPendingImport(null)}
           confirmText="Importieren"
+          cancelText="Abbrechen"
+          confirmVariant="warning"
+        />
+      )}
+
+      {pendingRestoreFile && (
+        <ConfirmationModal
+          isOpen={true}
+          title="Backup wiederherstellen?"
+          message={`Der aktuelle Stand wird vorher automatisch gesichert. Möchtest du '${pendingRestoreFile}' wirklich wiederherstellen?`}
+          onConfirm={handleConfirmRestore}
+          onCancel={() => setPendingRestoreFile(null)}
+          confirmText="Wiederherstellen"
           cancelText="Abbrechen"
           confirmVariant="warning"
         />

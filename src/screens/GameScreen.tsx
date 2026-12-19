@@ -1,7 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { InputMode, SpielerProfil, X01Config, X01MatchPlayerSummary } from '../types';
 import { PLAYER_ACCENT_COLORS } from '../lib/constants';
-import { getInModeLabel, getOutModeLabel } from '../lib/x01Engine';
+import { getInModeLabel, getOutModeLabel, X01EngineState } from '../lib/x01Engine';
 import { useX01Game } from '../hooks/useX01Game';
 import { useSettings } from '../hooks/useSettings';
 import { useWakeLock } from '../hooks/useWakeLock';
@@ -16,6 +16,8 @@ import DartSlotBar from '../components/ui/DartSlotBar';
 interface GameScreenProps {
   players: SpielerProfil[];
   config: X01Config;
+  initialEngineState?: X01EngineState | null;
+  onEngineChange?: (state: X01EngineState) => void;
   onRecordMatch: (summary: X01MatchPlayerSummary[], winnerId: number) => void;
   onGameEnd: (summary: X01MatchPlayerSummary[], winnerId: number) => void;
   onBack: () => void;
@@ -24,6 +26,8 @@ interface GameScreenProps {
 const GameScreen: React.FC<GameScreenProps> = ({
   players,
   config,
+  initialEngineState,
+  onEngineChange,
   onRecordMatch,
   onGameEnd,
   onBack,
@@ -52,7 +56,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
     handleVisitSubmit,
     handleUndo,
     handleRematch,
-  } = useX01Game(players, config);
+  } = useX01Game(players, config, initialEngineState, onEngineChange);
 
   const wakeLock = useWakeLock(settings.keepScreenAwake && winner === null);
   const isModalOpen = showCancelModal || winner !== null;

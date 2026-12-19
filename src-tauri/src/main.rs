@@ -1,0 +1,310 @@
+// Prevents additional console window on Windows in release, DO NOT REMOVE!!
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod storage;
+
+use chrono::Local;
+use serde::Serialize;
+use serde_json::Value;
+use std::fs;
+use std::path::PathBuf;
+use std::process::Command;
+use std::sync::Mutex;
+use storage::{BackupCreateResult, BackupEntry, MatchRecordPayload, StorageInfo, StorageManager};
+use tauri::{AppHandle, Manager, State};
+use tauri_plugin_dialog::DialogExt;
+
+struct AppState {
+    storage: Mutex<StorageManager>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct StorageChangeResult {
+    ok: bool,
+    cancelled: bool,
+    new_path: Option<String>,
+    error: Option<String>,
+}
+
+#[tauri::command]
+fn load_players(state: State<'_, AppState>) -> Result<Vec<Value>, String> {
+    let storage = state
+        .storage
+        .lock()
+        .map_err(|_| "Speichersperre fehlgeschlagen.".to_string())?;
+    storage.load_players()
+}
+
+#[tauri::command]
+fn save_players(state: State<'_, AppState>, players: Vec<Value>) -> Result<(), String> {
+    let mut storage = state
+        .storage
+        .lock()
+        .map_err(|_| "Speichersperre fehlgeschlagen.".to_string())?;
+    storage.save_players(&players)
+}
+
+#[tauri::command]
+fn load_settings(state: State<'_, AppState>) -> Result<Value, String> {
+    let storage = state
+        .storage
+        .lock()
+        .map_err(|_| "Speichersperre fehlgeschlagen.".to_string())?;
+    storage.load_settings()
+}
+
+#[tauri::command]
+fn save_settings(state: State<'_, AppState>, settings: Value) -> Result<(), String> {
+    let storage = state
+        .storage
+        .lock()
+        .map_err(|_| "Speichersperre fehlgeschlagen.".to_string())?;
+    storage.save_settings(&settings)
+}
+
+#[tauri::command]
+fn get_storage_info(state: State<'_, AppState>) -> Result<StorageInfo, String> {
+    let storage = state
+        .storage
+        .lock()
+        .map_err(|_| "Speichersperre fehlgeschlagen.".to_string())?;
+    Ok(storage.get_info())
+}
+
+#[tauri::command]
+fn save_match(
+    state: State<'_, AppState>,
+    mode: String,
+    played_at: String,
+    winner_id: Option<i64>,
+    summary_json: Value,
+) -> Result<i64, String> {
+    let storage = state
+        .storage
+        .lock()
+        .map_err(|_| "Speichersperre fehlgeschlagen.".to_string())?;
+    storage.save_match(&mode, &played_at, winner_id, &summary_json)
+}
+
+#[tauri::command]
+fn load_matches(state: State<'_, AppState>, limit: Option<i64>) -> Result<Vec<MatchRecordPayload>, String> {
+    let storage = state
+        .storage
+        .lock()
+        .map_err(|_| "Speichersperre fehlgeschlagen.".to_string())?;
+    storage.load_matches(limit.unwrap_or(100))
+}
+
+#[tauri::command]
+fn save_active_match(state: State<'_, AppState>, payload: Value) -> Result<(), String> {
+    let storage = state
+        .storage
+        .lock()
+        .map_err(|_| "Speichersperre fehlgeschlagen.".to_string())?;
+    storage.save_active_match(&payload)
+}
+
+#[tauri::command]
+fn load_active_match(state: State<'_, AppState>) -> Result<Option<Value>, String> {
+    let storage = state
+        .storage
+        .lock()
+        .map_err(|_| "Speichersperre fehlgeschlagen.".to_string())?;
+    storage.load_active_match()
+}
+
+#[tauri::command]
+fn clear_active_match(state: State<'_, AppState>) -> Result<(), String> {
+    let storage = state
+        .storage
+        .lock()
+        .map_err(|_| "Speichersperre fehlgeschlagen.".to_string())?;
+    storage.clear_active_match()
+}
+
+#[tauri::command]
+fn list_backups(state: State<'_, AppState>) -> Result<Vec<BackupEntry>, String> {
+    let storage = state
+        .storage
+        .lock()
+        .map_err(|_| "Speichersperre fehlgeschlagen.".to_string())?;
+    Ok(storage.list_backups())
+}
+
+#[tauri::command]
+fn restore_backup(state: State<'_, AppState>, file_name: String) -> Result<(), String> {
+    let mut storage = state
+        .storage
+        .lock()
+        .map_err(|_| "Speichersperre fehlgeschlagen.".to_string())?;
+    storage.restore_backup(&file_name)
+}
+
+#[tauri::command]
+fn create_backup_now(state: State<'_, AppState>) -> Result<BackupCreateResult, String> {
+    let storage = state
+        .storage
+        .lock()
+        .map_err(|_| "Speichersperre fehlgeschlagen.".to_string())?;
+    let stamp = Local::now().format("%Y-%m-%d_%H-%M-%S").to_string();
+    storage.create_backup(&stamp)
+}
+
+#[tauri::command]
+fn choose_storage_directory(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<StorageChangeResult, String> {
+    let picked = app
+        .dialog()
+        .file()
+        .set_title("Speicherordner für Dart Scorer Pro wählen")
+        .blocking_pick_folder();
+
+    let Some(folder_path) = picked else {
+        return Ok(StorageChangeResult {
+            ok: false,
+            cancelled: true,
+            new_path: None,
+            error: None,
+        });
+    };
+
+    let path_buf: PathBuf = folder_path
+        .into_path()
+        .map_err(|e| format!("Ungültiger Ordnerpfad: {e}"))?;
+
+    let mut storage = state
+        .storage
+        .lock()
+        .map_err(|_| "Speichersperre fehlgeschlagen.".to_string())?;
+
+    match storage.switch_directory(path_buf, true) {
+        Ok(new_path) => Ok(StorageChangeResult {
+            ok: true,
+            cancelled: false,
+            new_path: Some(new_path),
+            error: None,
+        }),
+        Err(err) => Ok(StorageChangeResult {
+            ok: false,
+            cancelled: false,
+            new_path: None,
+            error: Some(err),
+        }),
+    }
+}
+
+#[tauri::command]
+fn reset_storage_directory(state: State<'_, AppState>) -> Result<StorageChangeResult, String> {
+    let mut storage = state
+        .storage
+        .lock()
+        .map_err(|_| "Speichersperre fehlgeschlagen.".to_string())?;
+
+    let default_dir = storage.default_dir();
+    match storage.switch_directory(default_dir, false) {
+        Ok(new_path) => Ok(StorageChangeResult {
+            ok: true,
+            cancelled: false,
+            new_path: Some(new_path),
+            error: None,
+        }),
+        Err(err) => Ok(StorageChangeResult {
+            ok: false,
+            cancelled: false,
+            new_path: None,
+            error: Some(err),
+        }),
+    }
+}
+
+#[tauri::command]
+fn open_storage_directory(state: State<'_, AppState>) -> Result<(), String> {
+    let dir = {
+        let storage = state
+            .storage
+            .lock()
+            .map_err(|_| "Speichersperre fehlgeschlagen.".to_string())?;
+        storage.current_dir().to_path_buf()
+    };
+
+    if !dir.exists() {
+        return Err("Der Speicherordner existiert nicht.".to_string());
+    }
+
+    #[cfg(target_os = "windows")]
+    let status = Command::new("explorer").arg(&dir).spawn();
+    #[cfg(target_os = "macos")]
+    let status = Command::new("open").arg(&dir).spawn();
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let status = Command::new("xdg-open").arg(&dir).spawn();
+
+    status
+        .map(|_| ())
+        .map_err(|e| format!("Ordner konnte nicht geöffnet werden: {e}"))
+}
+
+#[tauri::command]
+fn export_backup(
+    app: AppHandle,
+    json_content: String,
+    suggested_file_name: String,
+) -> Result<(), String> {
+    let dest = app
+        .dialog()
+        .file()
+        .set_title("Backup speichern")
+        .set_file_name(&suggested_file_name)
+        .add_filter("JSON Backup", &["json"])
+        .blocking_save_file();
+
+    let Some(file_path) = dest else {
+        return Err("Export abgebrochen.".to_string());
+    };
+
+    let path = file_path
+        .into_path()
+        .map_err(|e| format!("Ungültiger Speicherpfad: {e}"))?;
+
+    fs::write(&path, json_content)
+        .map_err(|e| format!("Backup-Datei konnte nicht geschrieben werden: {e}"))
+}
+
+fn main() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            let config_dir = app
+                .path()
+                .app_config_dir()
+                .map_err(|e| format!("App-Config-Pfad nicht verfügbar: {e}"))?;
+            let manager = StorageManager::init(config_dir)?;
+            app.manage(AppState {
+                storage: Mutex::new(manager),
+            });
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            load_players,
+            save_players,
+            load_settings,
+            save_settings,
+            get_storage_info,
+            save_match,
+            load_matches,
+            save_active_match,
+            load_active_match,
+            clear_active_match,
+            list_backups,
+            restore_backup,
+            create_backup_now,
+            choose_storage_directory,
+            reset_storage_directory,
+            open_storage_directory,
+            export_backup,
+        ])
+        .run(tauri::generate_context!())
+        .expect("Fehler beim Starten von Dart Scorer Pro");
+}

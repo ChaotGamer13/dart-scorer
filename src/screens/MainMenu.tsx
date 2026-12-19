@@ -4,6 +4,9 @@ import { BotIcon, GameIcon, ProfileIcon, SettingsIcon } from '../components/Menu
 
 interface MainMenuProps {
   onNavigate: (screen: 'setup' | 'bot-setup' | 'profiles' | 'settings') => void;
+  resumableMatchLabel?: string | null;
+  onResumeMatch?: () => void;
+  onDiscardMatch?: () => void;
 }
 
 const MenuTile: React.FC<{
@@ -33,7 +36,12 @@ const MenuTile: React.FC<{
   </button>
 );
 
-const MainMenu: React.FC<MainMenuProps> = ({ onNavigate }) => {
+const MainMenu: React.FC<MainMenuProps> = ({
+  onNavigate,
+  resumableMatchLabel,
+  onResumeMatch,
+  onDiscardMatch,
+}) => {
   const { playSound } = useSettings();
 
   const handleNavigation = (screen: 'setup' | 'bot-setup' | 'profiles' | 'settings') => {
@@ -42,7 +50,39 @@ const MainMenu: React.FC<MainMenuProps> = ({ onNavigate }) => {
   };
 
   return (
-    <div className="flex-grow flex items-center justify-center">
+    <div className="flex-grow flex flex-col items-center justify-center gap-3">
+      {resumableMatchLabel && onResumeMatch && onDiscardMatch && (
+        <div className="w-full max-w-4xl terminal-panel border-accent rounded-lg p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-accent">
+              Laufendes Match gefunden
+            </p>
+            <p className="text-sm font-bold text-ink mt-0.5">{resumableMatchLabel}</p>
+          </div>
+          <div className="flex gap-2 w-full sm:w-auto">
+            <button
+              type="button"
+              onClick={() => {
+                playSound('click', 'ui');
+                onDiscardMatch();
+              }}
+              className="flex-1 sm:flex-none min-h-[40px] px-4 rounded-md border border-line bg-surface hover:bg-surface-hover text-xs font-bold uppercase tracking-wider text-ink-muted transition-colors"
+            >
+              Verwerfen
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                playSound('click', 'ui');
+                onResumeMatch();
+              }}
+              className="flex-1 sm:flex-none min-h-[40px] px-5 rounded-md bg-board-green hover:bg-board-green-hover text-xs font-bold uppercase tracking-wider text-sisal transition-colors"
+            >
+              Fortsetzen
+            </button>
+          </div>
+        </div>
+      )}
       <div className="w-full max-w-4xl grid grid-cols-1 sm:grid-cols-2 gap-3">
         <MenuTile
           onClick={() => handleNavigation('setup')}

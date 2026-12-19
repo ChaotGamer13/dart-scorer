@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
-import { CricketConfig, Multiplier, SpielerProfil } from '../types';
+import { CricketConfig, CricketMatchPlayerSummary, Multiplier, SpielerProfil } from '../types';
 import {
   CricketEngineState,
   applyCricketDart,
@@ -9,11 +9,20 @@ import {
 } from '../lib/cricketEngine';
 import { useSettings } from './useSettings';
 
-export const useCricketGame = (players: SpielerProfil[], config: CricketConfig) => {
+export const useCricketGame = (
+  players: SpielerProfil[],
+  config: CricketConfig,
+  initialEngineState?: CricketEngineState | null,
+  onEngineChange?: (state: CricketEngineState) => void
+) => {
   const { settings, playSound } = useSettings();
   const [engine, setEngine] = useState<CricketEngineState>(() =>
-    createInitialCricketState(players, config)
+    initialEngineState ? initialEngineState : createInitialCricketState(players, config)
   );
+
+  useEffect(() => {
+    onEngineChange?.(engine);
+  }, [engine, onEngineChange]);
 
   const currentPlayer = engine.players[engine.currentPlayerIndex];
 
@@ -55,12 +64,27 @@ export const useCricketGame = (players: SpielerProfil[], config: CricketConfig) 
     setEngine(createInitialCricketState(players, config));
   }, [players, config]);
 
+  const matchSummary: CricketMatchPlayerSummary[] = useMemo(
+    () =>
+      engine.players.map((p) => ({
+        id: p.id,
+        name: p.name,
+        score: p.score,
+        totalMarks: p.totalMarks,
+        dartsThrown: p.dartsThrown,
+        mpr: p.dartsThrown > 0 ? (p.totalMarks / p.dartsThrown) * 3 : 0,
+      })),
+    [engine.players]
+  );
+
   return {
+    engine,
     playerStates: engine.players,
     currentPlayer,
     currentThrows: engine.currentThrows,
     winner,
     canUndo: engine.history.length > 0,
+    matchSummary,
     handleThrow,
     handleMiss,
     handleEndTurn,

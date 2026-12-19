@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react';
-import { CricketConfig, SpielerProfil } from '../types';
+import { CricketConfig, CricketMatchPlayerSummary, SpielerProfil } from '../types';
 import { CRICKET_TARGETS } from '../lib/constants';
+import { CricketEngineState } from '../lib/cricketEngine';
 import { useCricketGame } from '../hooks/useCricketGame';
 import { useSettings } from '../hooks/useSettings';
 import { useWakeLock } from '../hooks/useWakeLock';
@@ -14,14 +15,18 @@ import DartSlotBar from '../components/ui/DartSlotBar';
 interface CricketScreenProps {
   players: SpielerProfil[];
   config: CricketConfig;
-  onRecordMatch: (winnerId: number) => void;
-  onGameEnd: (winnerId: number) => void;
+  initialEngineState?: CricketEngineState | null;
+  onEngineChange?: (state: CricketEngineState) => void;
+  onRecordMatch: (winnerId: number, summary: CricketMatchPlayerSummary[]) => void;
+  onGameEnd: (winnerId: number, summary: CricketMatchPlayerSummary[]) => void;
   onBack: () => void;
 }
 
 const CricketScreen: React.FC<CricketScreenProps> = ({
   players,
   config,
+  initialEngineState,
+  onEngineChange,
   onRecordMatch,
   onGameEnd,
   onBack,
@@ -36,12 +41,13 @@ const CricketScreen: React.FC<CricketScreenProps> = ({
     currentThrows,
     winner,
     canUndo,
+    matchSummary,
     handleThrow,
     handleMiss,
     handleEndTurn,
     handleUndo,
     handleRematch,
-  } = useCricketGame(players, config);
+  } = useCricketGame(players, config, initialEngineState, onEngineChange);
 
   const wakeLock = useWakeLock(settings.keepScreenAwake && winner === null);
   const isModalOpen = showCancelModal || winner !== null;
@@ -162,7 +168,7 @@ const CricketScreen: React.FC<CricketScreenProps> = ({
           winnerText={`gewinnt Cricket (${config.variant === 'cutthroat' ? 'Cut-Throat' : 'Standard'}) mit ${winner.score} Punkten`}
           onRematch={() => {
             if (!savedMatchRef.current) {
-              onRecordMatch(winner.id);
+              onRecordMatch(winner.id, matchSummary);
               savedMatchRef.current = true;
             }
             savedMatchRef.current = false;
@@ -171,7 +177,7 @@ const CricketScreen: React.FC<CricketScreenProps> = ({
           onClose={() => {
             if (!savedMatchRef.current) {
               savedMatchRef.current = true;
-              onGameEnd(winner.id);
+              onGameEnd(winner.id, matchSummary);
             } else {
               onBack();
             }

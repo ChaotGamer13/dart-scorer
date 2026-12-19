@@ -1,4 +1,9 @@
-import { SpielerProfil, X01MatchPlayerSummary } from '../types';
+import {
+  CricketMatchPlayerSummary,
+  CricketVariant,
+  SpielerProfil,
+  X01MatchPlayerSummary,
+} from '../types';
 import { MAX_PLAYER_NAME_LENGTH, createEmptyStats } from './storage';
 
 export function createNewPlayerProfile(
@@ -70,6 +75,7 @@ export function applyX01MatchToProfiles(
     return {
       ...profile,
       statistiken: {
+        ...prev,
         gespielteSpiele: prev.gespielteSpiele + 1,
         gewonneneSpiele: prev.gewonneneSpiele + (winnerId === profile.id ? 1 : 0),
         x01Spiele: prev.x01Spiele + 1,
@@ -93,18 +99,42 @@ export function applyX01MatchToProfiles(
 export function applyCricketMatchToProfiles(
   profiles: SpielerProfil[],
   participantIds: number[],
-  winnerId: number
+  winnerId: number,
+  options?: { variant?: CricketVariant; summary?: CricketMatchPlayerSummary[] }
 ): SpielerProfil[] {
   const idSet = new Set(participantIds);
+  const variant = options?.variant;
+  const summary = options?.summary;
+
   return profiles.map((profile) => {
     if (!idSet.has(profile.id)) return profile;
+    const prev = profile.statistiken;
+    const matchData = summary?.find((s) => s.id === profile.id);
+    const cricketSpiele = prev.cricketSpiele + 1;
+    const cricketSiege = prev.cricketSiege + (winnerId === profile.id ? 1 : 0);
+    const cricketStandardSpiele =
+      prev.cricketStandardSpiele + (variant === 'standard' ? 1 : 0);
+    const cricketCutThroatSpiele =
+      prev.cricketCutThroatSpiele + (variant === 'cutthroat' ? 1 : 0);
+    const cricketTotalMarks = prev.cricketTotalMarks + (matchData?.totalMarks ?? 0);
+    const cricketTotalDarts = prev.cricketTotalDarts + (matchData?.dartsThrown ?? 0);
+    const cricketMprHistory = matchData
+      ? [...prev.cricketMprHistory.slice(-19), matchData.mpr]
+      : prev.cricketMprHistory;
+
     return {
       ...profile,
       statistiken: {
-        ...profile.statistiken,
-        gespielteSpiele: profile.statistiken.gespielteSpiele + 1,
-        gewonneneSpiele:
-          profile.statistiken.gewonneneSpiele + (winnerId === profile.id ? 1 : 0),
+        ...prev,
+        gespielteSpiele: prev.gespielteSpiele + 1,
+        gewonneneSpiele: prev.gewonneneSpiele + (winnerId === profile.id ? 1 : 0),
+        cricketSpiele,
+        cricketSiege,
+        cricketStandardSpiele,
+        cricketCutThroatSpiele,
+        cricketTotalMarks,
+        cricketTotalDarts,
+        cricketMprHistory,
       },
     };
   });
