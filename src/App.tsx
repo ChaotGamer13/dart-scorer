@@ -606,7 +606,11 @@ const App: React.FC = () => {
   return (
     <div
       className={`min-h-screen flex flex-col bg-canvas text-ink ${
-        isGameScreen ? '' : isDesktop ? 'h-[100dvh] overflow-hidden' : 'p-4 sm:p-6 safe-area'
+        isGameScreen
+          ? ''
+          : isDesktop
+            ? 'lg:h-dvh lg:flex lg:flex-col lg:overflow-hidden'
+            : 'p-4 sm:p-6 safe-area lg:h-dvh lg:flex lg:flex-col lg:overflow-hidden'
       }`}
     >
       {storageError && (
@@ -681,11 +685,6 @@ const App: React.FC = () => {
             <h1 className="text-base sm:text-lg font-black tracking-wider uppercase text-ink">
               DART SCORER <span className="text-accent">PRO</span>
             </h1>
-            {isDesktop && (
-              <span className="ml-2 text-[10px] font-bold uppercase tracking-widest text-ink-muted border border-line bg-surface px-2 py-0.5 rounded">
-                {t('footer.desktopBadge')}
-              </span>
-            )}
           </div>
           <div className="flex items-center gap-2">
             {/* Language quick toggle */}
@@ -775,8 +774,8 @@ const App: React.FC = () => {
 
       <main
         key={currentScreen}
-        className={`flex-grow flex flex-col min-h-0 animate-panel-enter ${
-          !isGameScreen && isDesktop ? 'overflow-y-auto p-5' : ''
+        className={`flex-1 flex flex-col min-h-0 animate-panel-enter ${
+          !isGameScreen && isDesktop ? 'lg:overflow-y-auto px-5 py-4' : ''
         }`}
       >
         {renderScreen()}

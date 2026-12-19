@@ -146,12 +146,12 @@ const Keypad: React.FC<KeypadProps> = ({
     (allowedNumbers !== undefined && !allowedNumbers.includes(25));
 
   const baseKey =
-    'min-h-[42px] sm:min-h-[48px] rounded-md border border-line bg-surface hover:bg-surface-hover active:scale-[0.97] active:bg-line text-ink font-bold tabular-nums flex items-center justify-center transition-all duration-100 disabled:opacity-30 disabled:cursor-not-allowed';
+    'min-h-[38px] lg:min-h-0 rounded-md border border-line bg-surface hover:bg-surface-hover active:scale-[0.97] active:bg-line text-ink font-bold tabular-nums flex items-center justify-center transition-all duration-100 disabled:opacity-30 disabled:cursor-not-allowed';
 
   const bufferedNum = keyBuffer ? parseInt(keyBuffer, 10) : null;
 
   return (
-    <div className="flex flex-col h-full gap-1.5 select-none">
+    <div className="flex flex-col h-full min-h-0 gap-1.5 select-none">
       {/* Desktop Keyboard Segment Input Bar (only shown when desktop user types a number) */}
       {isDesktop && keyBuffer && (
         <div className="flex-none flex items-center justify-between px-3 py-1.5 rounded-md border border-accent bg-accent/15 text-xs font-bold animate-panel-enter">
@@ -168,16 +168,16 @@ const Keypad: React.FC<KeypadProps> = ({
         </div>
       )}
 
-      {/* Multiplier Bar (visually separated from number grid) */}
+      {/* Multiplier Bar (visually separated from number grid with distinct borders/backgrounds) */}
       <div className="grid grid-cols-3 gap-1.5 flex-none pb-1.5 border-b border-line">
         <button
           type="button"
           onClick={() => handleMultiplierClick('D')}
           disabled={disabled || throwsMade >= 3}
-          className={`min-h-[44px] sm:min-h-[50px] rounded-md border font-black tracking-wider uppercase text-sm flex items-center justify-center gap-2 transition-all duration-100 active:scale-[0.98] disabled:opacity-30 ${
+          className={`min-h-[42px] sm:min-h-[46px] rounded-md border-2 font-black tracking-wider uppercase text-sm flex items-center justify-center gap-2 transition-all duration-100 active:scale-[0.98] disabled:opacity-30 ${
             multiplier === 'D'
               ? 'bg-board-green border-board-green text-sisal shadow-sm'
-              : 'bg-panel hover:bg-surface-hover border-line-strong text-ink'
+              : 'bg-board-green/10 hover:bg-board-green/20 border-board-green/50 text-ink'
           }`}
         >
           <span>{t('common.double')}</span>
@@ -187,10 +187,10 @@ const Keypad: React.FC<KeypadProps> = ({
           type="button"
           onClick={() => handleMultiplierClick('T')}
           disabled={disabled || throwsMade >= 3}
-          className={`min-h-[44px] sm:min-h-[50px] rounded-md border font-black tracking-wider uppercase text-sm flex items-center justify-center gap-2 transition-all duration-100 active:scale-[0.98] disabled:opacity-30 ${
+          className={`min-h-[42px] sm:min-h-[46px] rounded-md border-2 font-black tracking-wider uppercase text-sm flex items-center justify-center gap-2 transition-all duration-100 active:scale-[0.98] disabled:opacity-30 ${
             multiplier === 'T'
               ? 'bg-board-red border-board-red text-sisal shadow-sm'
-              : 'bg-panel hover:bg-surface-hover border-line-strong text-ink'
+              : 'bg-board-red/10 hover:bg-board-red/20 border-board-red/50 text-ink'
           }`}
         >
           <span>{t('common.triple')}</span>
@@ -201,10 +201,10 @@ const Keypad: React.FC<KeypadProps> = ({
           onClick={() => handleNumberClick(25)}
           disabled={isBullDisabled}
           title={multiplier === 'T' ? t('keypad.tripleBullInvalid') : `${t('common.bull25')} / ${t('common.bull50')}`}
-          className={`min-h-[44px] sm:min-h-[50px] rounded-md border font-black tracking-wider uppercase text-sm tabular-nums flex items-center justify-center gap-2 transition-all duration-100 active:scale-[0.98] disabled:opacity-30 disabled:cursor-not-allowed ${
+          className={`min-h-[42px] sm:min-h-[46px] rounded-md border-2 font-black tracking-wider uppercase text-sm tabular-nums flex items-center justify-center gap-2 transition-all duration-100 active:scale-[0.98] disabled:opacity-30 disabled:cursor-not-allowed ${
             multiplier === 'D'
               ? 'bg-board-red border-board-red text-sisal shadow-sm'
-              : 'bg-panel hover:bg-surface-hover border-line-strong text-ink'
+              : 'bg-board-amber/10 hover:bg-board-amber/20 border-board-amber/50 text-ink'
           }`}
         >
           <span>{multiplier === 'D' ? t('common.bull50') : t('common.bull25')}</span>
@@ -213,7 +213,7 @@ const Keypad: React.FC<KeypadProps> = ({
       </div>
 
       {/* 20-Number Hardware Grid (5x4 on all screens for compact zero-scroll fit) */}
-      <div className="grid grid-cols-5 gap-1.5 flex-grow min-h-0">
+      <div className="grid grid-cols-5 grid-rows-4 gap-1.5 flex-1 min-h-0">
         {NUMBER_KEYS.map((num) => (
           <button
             key={num}
@@ -224,7 +224,7 @@ const Keypad: React.FC<KeypadProps> = ({
               throwsMade >= 3 ||
               (allowedNumbers !== undefined && !allowedNumbers.includes(num))
             }
-            className={`${baseKey} text-lg sm:text-xl font-black ${
+            className={`${baseKey} text-xl font-bold ${
               bufferedNum === num
                 ? '!border-accent !bg-accent/20 ring-1 ring-accent'
                 : multiplier === 'D'
@@ -239,7 +239,7 @@ const Keypad: React.FC<KeypadProps> = ({
         ))}
       </div>
 
-      {/* Action Footer (visually separated from number grid) */}
+      {/* Action Footer (visually separated from number grid, always visible in 100vh) */}
       <div
         className={`grid gap-1.5 flex-none pt-1.5 border-t border-line ${
           showEndTurnButton ? 'grid-cols-4' : 'grid-cols-2'
@@ -249,7 +249,7 @@ const Keypad: React.FC<KeypadProps> = ({
           type="button"
           onClick={() => handleAction(onMiss)}
           disabled={disabled || throwsMade >= 3}
-          className={`${baseKey} text-sm uppercase tracking-wider text-ink-muted gap-1.5`}
+          className={`${baseKey} min-h-[42px] sm:min-h-[46px] text-sm uppercase tracking-wider text-ink-muted gap-1.5`}
         >
           <span>{t('common.miss')}</span>
           {isDesktop && <span className="kbd-badge">M</span>}
@@ -259,7 +259,7 @@ const Keypad: React.FC<KeypadProps> = ({
           onClick={() => handleAction(onUndo)}
           disabled={!canUndo}
           title={`${t('common.undo')} (Ctrl+Z)`}
-          className="min-h-[44px] sm:min-h-[50px] rounded-md border border-board-amber bg-board-amber/15 hover:bg-board-amber/25 active:scale-[0.98] text-board-amber font-black uppercase tracking-wider text-sm flex items-center justify-center gap-1.5 transition-all duration-100 disabled:opacity-30 disabled:cursor-not-allowed"
+          className="min-h-[42px] sm:min-h-[46px] rounded-md border border-board-amber bg-board-amber/15 hover:bg-board-amber/25 active:scale-[0.98] text-board-amber font-black uppercase tracking-wider text-sm flex items-center justify-center gap-1.5 transition-all duration-100 disabled:opacity-30 disabled:cursor-not-allowed"
         >
           <span>{t('common.undo')}</span>
           {isDesktop && <span className="kbd-badge">^Z</span>}
@@ -269,7 +269,7 @@ const Keypad: React.FC<KeypadProps> = ({
             type="button"
             onClick={() => handleAction(onEndTurn)}
             disabled={disabled || throwsMade === 0}
-            className="col-span-2 min-h-[44px] sm:min-h-[50px] rounded-md border border-board-green bg-board-green hover:bg-board-green-hover active:scale-[0.98] text-sisal font-black uppercase tracking-wider text-sm sm:text-base flex items-center justify-center gap-2 transition-all duration-100 disabled:opacity-30 disabled:cursor-not-allowed"
+            className="col-span-2 min-h-[42px] sm:min-h-[46px] rounded-md border border-board-green bg-board-green hover:bg-board-green-hover active:scale-[0.98] text-sisal font-black uppercase tracking-wider text-sm sm:text-base flex items-center justify-center gap-2 transition-all duration-100 disabled:opacity-30 disabled:cursor-not-allowed"
           >
             <span>{t('common.endTurn')}</span>
             {isDesktop && <span className="kbd-badge">↵</span>}

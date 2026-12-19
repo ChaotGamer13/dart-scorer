@@ -329,7 +329,7 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
     }`;
 
   return (
-    <div className="flex flex-col flex-grow max-w-7xl mx-auto w-full gap-4 pb-6">
+    <div className="flex flex-col flex-1 min-h-0 max-w-[1600px] mx-auto w-full gap-4 pb-2">
       <ScreenHeader backLabel={t('common.menu')} onBack={onBack} title={t('settings.title')} />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
@@ -575,7 +575,7 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   <p className="text-[10px] font-bold uppercase tracking-wider text-ink-muted mb-2">
                     {t('settings.existingBackups', { count: backups.length })}
                   </p>
-                  <div className="max-h-36 overflow-y-auto space-y-1.5 pr-0.5">
+                  <div className="max-h-28 overflow-y-auto space-y-1.5 pr-0.5">
                     {backups.map((b) => (
                       <div
                         key={b.fileName}

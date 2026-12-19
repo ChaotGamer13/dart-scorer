@@ -280,7 +280,7 @@ const StatisticsScreen: React.FC<StatisticsScreenProps> = ({ player, allPlayers,
         : null;
 
   return (
-    <div className="terminal-panel rounded-lg p-4 sm:p-6 max-w-5xl mx-auto flex flex-col w-full gap-5">
+    <div className="terminal-panel rounded-lg p-3 sm:p-5 max-w-[1600px] mx-auto flex flex-col w-full gap-3 lg:flex-1 lg:min-h-0">
       <ScreenHeader
         backLabel={t('common.profiles')}
         onBack={onBack}
@@ -339,173 +339,176 @@ const StatisticsScreen: React.FC<StatisticsScreenProps> = ({ player, allPlayers,
             <p className="text-sm text-ink-muted mt-1">{t('stats.rangeEmptyDesc')}</p>
           </div>
         ) : (
-          <>
-            {/* Overall & X01 Stats */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-              <StatTile label={t('profiles.games')} value={displayedGames} />
-              <StatTile label={t('stats.wins')} value={displayedWins} />
-              <StatTile label={t('stats.winRate')} value={displayedWinRate} />
-              <StatTile label={t('stats.threeDartAvg')} value={displayedThreeDartAvg} accent />
-              <StatTile label={t('stats.first9Avg')} value={displayedFirst9} />
-              <StatTile label={t('stats.bestLeg')} value={displayedBestLeg} />
-              <StatTile label={t('stats.checkoutPct')} value={displayedCheckoutRate} />
-              <StatTile label="180s" value={displayed180} />
-              <StatTile label="140+" value={displayed140} />
-              <StatTile label="100+" value={displayed100} />
-              <StatTile label={t('stats.bestVisit')} value={displayedBestVisit} />
-              <StatTile label={t('stats.bestCheckout')} value={displayedBestCheckout} />
-            </div>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start lg:flex-1 lg:min-h-0 lg:overflow-y-auto">
+            {/* Left Column: Key Metrics + Trend Chart + Match History */}
+            <div className="lg:col-span-7 flex flex-col gap-3 min-w-0">
+              {/* Overall & X01 Stats */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2">
+                <StatTile label={t('profiles.games')} value={displayedGames} />
+                <StatTile label={t('stats.wins')} value={displayedWins} />
+                <StatTile label={t('stats.winRate')} value={displayedWinRate} />
+                <StatTile label={t('stats.threeDartAvg')} value={displayedThreeDartAvg} accent />
+                <StatTile label={t('stats.first9Avg')} value={displayedFirst9} />
+                <StatTile label={t('stats.bestLeg')} value={displayedBestLeg} />
+                <StatTile label={t('stats.checkoutPct')} value={displayedCheckoutRate} />
+                <StatTile label="180s" value={displayed180} />
+                <StatTile label="140+" value={displayed140} />
+                <StatTile label="100+" value={displayed100} />
+                <StatTile label={t('stats.bestVisit')} value={displayedBestVisit} />
+                <StatTile label={t('stats.bestCheckout')} value={displayedBestCheckout} />
+              </div>
 
-            {/* Cricket Stats */}
-            <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-ink-muted mb-2">
-                {t('stats.cricketTitle')}
-              </p>
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                <StatTile label={t('stats.matches')} value={displayedCricketGames} />
-                <StatTile label={t('stats.wins')} value={displayedCricketWins} />
-                <StatTile label={t('stats.winRate')} value={displayedCricketWinRate} />
-                <StatTile label="MPR" value={displayedCricketMpr} accent />
-                <StatTile label={t('stats.stdCutthroat')} value={displayedCricketVariants} />
+              {/* Cricket Stats */}
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-ink-muted mb-1.5">
+                  {t('stats.cricketTitle')}
+                </p>
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                  <StatTile label={t('stats.matches')} value={displayedCricketGames} />
+                  <StatTile label={t('stats.wins')} value={displayedCricketWins} />
+                  <StatTile label={t('stats.winRate')} value={displayedCricketWinRate} />
+                  <StatTile label="MPR" value={displayedCricketMpr} accent />
+                  <StatTile label={t('stats.stdCutthroat')} value={displayedCricketVariants} />
+                </div>
+              </div>
+
+              {/* Average History Chart */}
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-ink-muted mb-1.5">
+                  {t('stats.avgHistoryTitle', { count: Math.min(20, displayedAvgHistory.length) })}
+                </p>
+                {displayedAvgHistory.length >= 2 ? (
+                  <div className="terminal-surface p-2.5 rounded-md h-44">
+                    <AverageChart data={displayedAvgHistory} />
+                  </div>
+                ) : (
+                  <div className="terminal-surface p-6 rounded-md text-center text-sm text-ink-muted">
+                    {t('stats.avgHistoryEmpty')}
+                  </div>
+                )}
+              </div>
+
+              {/* Match History */}
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <p className="text-xs font-bold uppercase tracking-wider text-ink-muted">
+                    {t('stats.matchHistory', { count: filteredMatches.length })}
+                  </p>
+                  <div className="flex gap-1 p-0.5 terminal-surface rounded-md">
+                    <button
+                      type="button"
+                      onClick={() => setFilter('all')}
+                      className={filterBtn(filter === 'all')}
+                    >
+                      {t('common.all')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFilter('x01')}
+                      className={filterBtn(filter === 'x01')}
+                    >
+                      X01
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFilter('cricket')}
+                      className={filterBtn(filter === 'cricket')}
+                    >
+                      Cricket
+                    </button>
+                  </div>
+                </div>
+
+                {filteredMatches.length === 0 ? (
+                  <div className="terminal-surface p-4 rounded-md text-center text-sm text-ink-muted">
+                    {t('stats.matchHistoryEmpty')}
+                  </div>
+                ) : (
+                  <div className="terminal-surface rounded-md overflow-hidden max-h-44 overflow-y-auto">
+                    {filteredMatches.map((m, idx) => {
+                      const won = m.winnerId === player.id;
+                      const self = m.summary.participants.find((p) => p.id === player.id);
+                      const opponents = m.summary.participants
+                        .filter((p) => p.id !== player.id)
+                        .map((p) => p.name)
+                        .join(', ');
+
+                      return (
+                        <button
+                          type="button"
+                          key={m.id ?? `${m.playedAt}-${idx}`}
+                          onClick={() => setSelectedMatch(m)}
+                          className="w-full text-left flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 py-2 border-b border-line last:border-b-0 text-xs sm:text-sm hover:bg-surface-hover focus:outline-none focus:bg-surface-hover transition-colors cursor-pointer"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span
+                              className={`px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider shrink-0 border ${
+                                won
+                                  ? 'bg-board-green/15 border-board-green text-board-green'
+                                  : 'bg-surface border-line text-ink-muted'
+                              }`}
+                            >
+                              {won ? t('common.win') : t('common.loss')}
+                            </span>
+                            <div className="min-w-0">
+                              <p className="font-bold text-ink truncate">
+                                {m.mode === 'cricket'
+                                  ? `Cricket · ${m.summary.variant}`
+                                  : m.summary.variant}
+                                {opponents ? ` vs. ${opponents}` : ` (${t('common.solo')})`}
+                              </p>
+                              <p className="text-[11px] text-ink-muted tabular-nums">
+                                {formatDate(m.playedAt, dateLocale)}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-3 text-xs tabular-nums text-ink-muted shrink-0">
+                            {m.mode === 'x01' && self && (
+                              <>
+                                <span className="font-black text-ink">
+                                  Ø {(self.average ?? 0).toFixed(1)}
+                                </span>
+                                <span>{self.legsWon ?? 0} Legs</span>
+                                {(self.highestCheckout ?? 0) > 0 && (
+                                  <span>CO {self.highestCheckout}</span>
+                                )}
+                              </>
+                            )}
+                            {m.mode === 'cricket' && self && (
+                              <>
+                                <span className="font-black text-ink">
+                                  MPR {(self.mpr ?? 0).toFixed(2)}
+                                </span>
+                                <span>{self.score ?? 0} Pkt.</span>
+                              </>
+                            )}
+                            <span className="text-ink-muted/60 text-xs">›</span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             </div>
 
-            {/* Average History Chart */}
-            <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-ink-muted mb-2">
-                {t('stats.avgHistoryTitle', { count: Math.min(20, displayedAvgHistory.length) })}
-              </p>
-              {displayedAvgHistory.length >= 2 ? (
-                <div className="terminal-surface p-3 rounded-md h-56">
-                  <AverageChart data={displayedAvgHistory} />
-                </div>
-              ) : (
-                <div className="terminal-surface p-8 rounded-md text-center text-sm text-ink-muted">
-                  {t('stats.avgHistoryEmpty')}
-                </div>
-              )}
-            </div>
-
-            {/* Dartboard Heatmap & Double Breakdown */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+            {/* Right Column: Dartboard Heatmap + Double Breakdown */}
+            <div className="lg:col-span-5 flex flex-col gap-3 min-w-0">
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-ink-muted mb-2">
+                <p className="text-xs font-bold uppercase tracking-wider text-ink-muted mb-1.5">
                   {t('stats.heatmapTitle')}
                 </p>
-                <DartboardHeatmap segmentHits={periodSegmentHits} />
+                <DartboardHeatmap segmentHits={periodSegmentHits} compact={true} />
               </div>
 
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-ink-muted mb-2">
+                <p className="text-xs font-bold uppercase tracking-wider text-ink-muted mb-1.5">
                   {t('stats.doublesTitle')}
                 </p>
                 <DoubleBreakdown doubleStats={periodDoubleStats} />
               </div>
             </div>
-
-            {/* Match History */}
-            <div>
-              <div className="flex items-center justify-between gap-2 mb-2">
-                <p className="text-xs font-bold uppercase tracking-wider text-ink-muted">
-                  {t('stats.matchHistory', { count: filteredMatches.length })}
-                </p>
-                <div className="flex gap-1 p-0.5 terminal-surface rounded-md">
-                  <button
-                    type="button"
-                    onClick={() => setFilter('all')}
-                    className={filterBtn(filter === 'all')}
-                  >
-                    {t('common.all')}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setFilter('x01')}
-                    className={filterBtn(filter === 'x01')}
-                  >
-                    X01
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setFilter('cricket')}
-                    className={filterBtn(filter === 'cricket')}
-                  >
-                    Cricket
-                  </button>
-                </div>
-              </div>
-
-              {filteredMatches.length === 0 ? (
-                <div className="terminal-surface p-6 rounded-md text-center text-sm text-ink-muted">
-                  {t('stats.matchHistoryEmpty')}
-                </div>
-              ) : (
-                <div className="terminal-surface rounded-md overflow-hidden max-h-72 overflow-y-auto">
-                  {filteredMatches.map((m, idx) => {
-                    const won = m.winnerId === player.id;
-                    const self = m.summary.participants.find((p) => p.id === player.id);
-                    const opponents = m.summary.participants
-                      .filter((p) => p.id !== player.id)
-                      .map((p) => p.name)
-                      .join(', ');
-
-                    return (
-                      <button
-                        type="button"
-                        key={m.id ?? `${m.playedAt}-${idx}`}
-                        onClick={() => setSelectedMatch(m)}
-                        className="w-full text-left flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 py-2.5 border-b border-line last:border-b-0 text-xs sm:text-sm hover:bg-surface-hover focus:outline-none focus:bg-surface-hover transition-colors cursor-pointer"
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <span
-                            className={`px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider shrink-0 border ${
-                              won
-                                ? 'bg-board-green/15 border-board-green text-board-green'
-                                : 'bg-surface border-line text-ink-muted'
-                            }`}
-                          >
-                            {won ? t('common.win') : t('common.loss')}
-                          </span>
-                          <div className="min-w-0">
-                            <p className="font-bold text-ink truncate">
-                              {m.mode === 'cricket'
-                                ? `Cricket · ${m.summary.variant}`
-                                : m.summary.variant}
-                              {opponents ? ` vs. ${opponents}` : ` (${t('common.solo')})`}
-                            </p>
-                            <p className="text-[11px] text-ink-muted tabular-nums">
-                              {formatDate(m.playedAt, dateLocale)}
-                            </p>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-3 text-xs tabular-nums text-ink-muted shrink-0">
-                          {m.mode === 'x01' && self && (
-                            <>
-                              <span className="font-black text-ink">
-                                Ø {(self.average ?? 0).toFixed(1)}
-                              </span>
-                              <span>{self.legsWon ?? 0} Legs</span>
-                              {(self.highestCheckout ?? 0) > 0 && (
-                                <span>CO {self.highestCheckout}</span>
-                              )}
-                            </>
-                          )}
-                          {m.mode === 'cricket' && self && (
-                            <>
-                              <span className="font-black text-ink">
-                                MPR {(self.mpr ?? 0).toFixed(2)}
-                              </span>
-                              <span>{self.score ?? 0} Pkt.</span>
-                            </>
-                          )}
-                          <span className="text-ink-muted/60 text-xs">›</span>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </>
+          </div>
         )
       ) : (
         /* Head-to-Head (H2H) Tab */

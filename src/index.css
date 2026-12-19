@@ -38,15 +38,15 @@
   /* Default: Dartboard Green */
   --color-accent-rgb: 31 138 76;
 
-  /* Dark Hardware Terminal (#0F1115 matte anthracite) */
-  --bg-canvas: #0f1115;
-  --bg-panel: #161a20;
-  --bg-surface: #1e232c;
-  --bg-surface-hover: #272e3a;
-  --border-line: #2a313d;
-  --border-line-strong: #3e4756;
+  /* Dark Hardware Terminal (#0B0D11 matte obsidian with #151821 cards) */
+  --bg-canvas: #0b0d11;
+  --bg-panel: #151821;
+  --bg-surface: #1b202b;
+  --bg-surface-hover: #242a38;
+  --border-line: rgba(255, 255, 255, 0.15);
+  --border-line-strong: rgba(255, 255, 255, 0.25);
   --text-ink: #f4f1ea;
-  --text-ink-muted: #939cab;
+  --text-ink-muted: #d4d4d8;
   color-scheme: dark;
 }
 
@@ -59,7 +59,7 @@
   --border-line: #cfc9bc;
   --border-line-strong: #ada596;
   --text-ink: #12151a;
-  --text-ink-muted: #555e6b;
+  --text-ink-muted: #44403c;
   color-scheme: light;
 }
 

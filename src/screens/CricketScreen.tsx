@@ -14,6 +14,7 @@ import WinnerModal from '../components/WinnerModal';
 import CricketScoreboard from '../components/CricketScoreboard';
 import ConfirmationModal from '../components/ConfirmationModal';
 import DartSlotBar from '../components/ui/DartSlotBar';
+import WakeLockIcon from '../components/ui/WakeLockIcon';
 
 interface CricketScreenProps {
   players: SpielerProfil[];
@@ -97,15 +98,7 @@ const CricketScreen: React.FC<CricketScreenProps> = ({
         </div>
 
         <div className="flex items-center gap-2">
-          {wakeLock.isActive && (
-            <span
-              title={t('game.awakeTitle')}
-              className="inline-flex items-center gap-1.5 px-2 py-1 rounded border border-line bg-panel text-[10px] font-bold uppercase tracking-wider text-ink-muted"
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-board-green" />
-              {t('game.awake')}
-            </span>
-          )}
+          <WakeLockIcon active={wakeLock.isActive} />
           <span className="hidden sm:inline text-[11px] font-semibold text-ink-muted">
             {t('game.hintCricket')}
           </span>
@@ -143,7 +136,11 @@ const CricketScreen: React.FC<CricketScreenProps> = ({
                     </div>
                     <p className="text-[11px] text-ink-muted tabular-nums">MPR {mpr}</p>
                   </div>
-                  <span className="font-black text-2xl sm:text-3xl tabular-nums text-ink">
+                  <span
+                    className={`font-black tabular-nums text-ink leading-none ${
+                      isActive ? 'text-[clamp(2.5rem,4.5vw,4rem)]' : 'text-2xl sm:text-3xl'
+                    }`}
+                  >
                     {p.score}
                   </span>
                 </div>

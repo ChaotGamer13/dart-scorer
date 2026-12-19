@@ -22,15 +22,17 @@ const ActionButton: React.FC<{
   children: React.ReactNode;
   className?: string;
   label: string;
-}> = ({ onClick, children, className = '', label }) => (
+  text: string;
+}> = ({ onClick, children, className = '', label, text }) => (
   <button
     type="button"
     onClick={onClick}
     aria-label={label}
     title={label}
-    className={`h-10 w-10 flex items-center justify-center border border-line bg-surface hover:bg-surface-hover text-ink rounded-md transition-colors ${className}`}
+    className={`min-h-[36px] px-2.5 flex items-center justify-center gap-1.5 border border-line bg-surface hover:bg-surface-hover text-ink text-[11px] font-bold uppercase tracking-wider rounded-md transition-colors flex-1 whitespace-nowrap ${className}`}
   >
     {children}
+    <span>{text}</span>
   </button>
 );
 
@@ -64,29 +66,41 @@ const PlayerCard: React.FC<PlayerCardProps> = ({ player, onEdit, onDelete, onVie
 
   return (
     <div
-      className="terminal-panel px-4 py-3 rounded-lg flex flex-col sm:flex-row items-center justify-between gap-3 cursor-pointer transition-colors hover:border-accent"
+      className="terminal-panel p-4 rounded-lg flex flex-col gap-3 cursor-pointer transition-colors hover:border-accent"
       onClick={() => onViewStats(player)}
     >
-      <div className="flex-grow text-center sm:text-left min-w-0">
-        <h3 className="text-lg font-bold text-ink truncate">{player.name}</h3>
+      <div className="flex items-center justify-between gap-2 min-w-0">
+        <h3 className="text-lg font-black text-ink truncate">{player.name}</h3>
+        <span className="text-[10px] font-bold uppercase tracking-wider text-ink-muted shrink-0 tabular-nums">
+          {player.statistiken.gespielteSpiele} {t('profiles.games')}
+        </span>
       </div>
 
-      <div className="grid grid-cols-4 gap-4 sm:gap-6">
+      <div className="grid grid-cols-4 gap-2 terminal-surface rounded-md py-2 px-2">
         <Stat label={t('profiles.games')} value={player.statistiken.gespielteSpiele} />
         <Stat label={t('profiles.avg')} value={player.statistiken.threeDartAverage.toFixed(1)} />
         <Stat label={t('profiles.coPct')} value={`${player.statistiken.checkoutQuote.toFixed(0)}%`} />
         <Stat label="180s" value={player.statistiken.anzahl180er} />
       </div>
 
-      <div className="flex gap-1.5">
-        <ActionButton label={t('profiles.viewStats')} onClick={createClickHandler(() => onViewStats(player))}>
+      <div className="flex items-center gap-1.5 mt-auto">
+        <ActionButton
+          label={t('profiles.viewStats')}
+          text={t('profiles.btnStats')}
+          onClick={createClickHandler(() => onViewStats(player))}
+        >
           <StatsIcon />
         </ActionButton>
-        <ActionButton label={t('profiles.editProfile')} onClick={createClickHandler(() => onEdit(player))}>
+        <ActionButton
+          label={t('profiles.editProfile')}
+          text={t('profiles.btnRename')}
+          onClick={createClickHandler(() => onEdit(player))}
+        >
           <EditIcon />
         </ActionButton>
         <ActionButton
           label={t('profiles.deleteProfile')}
+          text={t('common.delete')}
           onClick={createClickHandler(() => onDelete(player.id))}
           className="!border-board-red/60 !bg-board-red/15 hover:!bg-board-red !text-board-red hover:!text-sisal"
         >

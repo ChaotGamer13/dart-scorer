@@ -172,7 +172,7 @@ const VisitKeypad: React.FC<VisitKeypadProps> = ({
   const errorMessage = !validation.valid ? validation.reason : externalError;
 
   return (
-    <div className="flex flex-col h-full gap-1.5 select-none">
+    <div className="flex flex-col h-full min-h-0 gap-1.5 select-none">
       {/* Numeric Readout Bar */}
       <div className="terminal-surface rounded-md px-3.5 py-2 flex items-center justify-between flex-none">
         <div className="flex flex-col">
@@ -238,14 +238,14 @@ const VisitKeypad: React.FC<VisitKeypadProps> = ({
       </div>
 
       {/* Hardware Numpad */}
-      <div className="grid grid-cols-3 gap-1.5 flex-grow min-h-0">
+      <div className="grid grid-cols-3 grid-rows-4 gap-1.5 flex-1 min-h-0">
         {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((digit) => (
           <button
             key={digit}
             type="button"
             disabled={disabled}
             onClick={() => handleDigit(digit)}
-            className="min-h-[48px] rounded-md border border-line bg-surface hover:bg-surface-hover active:bg-line text-ink text-2xl font-bold tabular-nums transition-colors disabled:opacity-30"
+            className="min-h-[40px] lg:min-h-0 rounded-md border border-line bg-surface hover:bg-surface-hover active:bg-line text-ink text-xl sm:text-2xl font-bold tabular-nums transition-colors disabled:opacity-30"
           >
             {digit}
           </button>
@@ -254,7 +254,7 @@ const VisitKeypad: React.FC<VisitKeypadProps> = ({
           type="button"
           disabled={disabled}
           onClick={handleClear}
-          className="min-h-[48px] rounded-md border border-line bg-panel hover:bg-surface-hover text-ink-muted font-bold text-base uppercase transition-colors disabled:opacity-30"
+          className="min-h-[40px] lg:min-h-0 rounded-md border-2 border-line-strong bg-panel hover:bg-surface-hover text-ink-muted font-black text-base uppercase transition-colors disabled:opacity-30"
         >
           C
         </button>
@@ -262,7 +262,7 @@ const VisitKeypad: React.FC<VisitKeypadProps> = ({
           type="button"
           disabled={disabled}
           onClick={() => handleDigit('0')}
-          className="min-h-[48px] rounded-md border border-line bg-surface hover:bg-surface-hover active:bg-line text-ink text-2xl font-bold tabular-nums transition-colors disabled:opacity-30"
+          className="min-h-[40px] lg:min-h-0 rounded-md border border-line bg-surface hover:bg-surface-hover active:bg-line text-ink text-xl sm:text-2xl font-bold tabular-nums transition-colors disabled:opacity-30"
         >
           0
         </button>
@@ -270,7 +270,7 @@ const VisitKeypad: React.FC<VisitKeypadProps> = ({
           type="button"
           disabled={disabled || input.length === 0}
           onClick={handleBackspace}
-          className="min-h-[48px] rounded-md border border-line bg-panel hover:bg-surface-hover text-ink font-bold text-xl transition-colors disabled:opacity-30"
+          className="min-h-[40px] lg:min-h-0 rounded-md border-2 border-line-strong bg-panel hover:bg-surface-hover text-ink font-black text-xl transition-colors disabled:opacity-30"
         >
           ⌫
         </button>
@@ -288,7 +288,7 @@ const VisitKeypad: React.FC<VisitKeypadProps> = ({
             setInput('');
             onUndo();
           }}
-          className="min-h-[48px] rounded-md border border-board-amber bg-board-amber/15 hover:bg-board-amber/25 text-board-amber font-bold uppercase tracking-wider text-sm transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+          className="min-h-[44px] sm:min-h-[46px] rounded-md border border-board-amber bg-board-amber/15 hover:bg-board-amber/25 text-board-amber font-bold uppercase tracking-wider text-sm transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
         >
           {t('common.undo')}
         </button>
@@ -296,7 +296,7 @@ const VisitKeypad: React.FC<VisitKeypadProps> = ({
           type="button"
           disabled={disabled || parsed === null || !validation.valid}
           onClick={() => parsed !== null && attemptSubmit(parsed)}
-          className="col-span-2 min-h-[48px] rounded-md border border-board-green bg-board-green hover:bg-board-green-hover text-sisal text-base sm:text-lg font-bold uppercase tracking-wider tabular-nums transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+          className="col-span-2 min-h-[44px] sm:min-h-[46px] rounded-md border border-board-green bg-board-green hover:bg-board-green-hover text-sisal text-base sm:text-lg font-bold uppercase tracking-wider tabular-nums transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
         >
           {t('visit.submit', { score: parsed ?? 0 })}
         </button>

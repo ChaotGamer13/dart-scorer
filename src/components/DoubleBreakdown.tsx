@@ -13,12 +13,16 @@ const DoubleBreakdown: React.FC<DoubleBreakdownProps> = ({ doubleStats }) => {
   const { t } = useI18n();
   const [sortKey, setSortKey] = useState<SortKey>('attempts');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
+  const [onlyThrown, setOnlyThrown] = useState<boolean>(true);
 
   const breakdown = useMemo(() => computeDoubleBreakdown(doubleStats), [doubleStats]);
 
   const sortedRows = useMemo(() => {
     const dir = sortDir === 'asc' ? 1 : -1;
-    return [...breakdown.rows].sort((a, b) => {
+    const filtered = onlyThrown
+      ? breakdown.rows.filter((r) => r.attempts > 0)
+      : breakdown.rows;
+    return [...filtered].sort((a, b) => {
       if (sortKey === 'field') return (a.value - b.value) * dir;
       if (sortKey === 'attempts') return (a.attempts - b.attempts) * dir || a.value - b.value;
       if (sortKey === 'hits') return (a.hits - b.hits) * dir || a.value - b.value;
@@ -28,7 +32,7 @@ const DoubleBreakdown: React.FC<DoubleBreakdownProps> = ({ doubleStats }) => {
       if (b.rate === null) return -1;
       return (a.rate - b.rate) * dir || b.attempts - a.attempts;
     });
-  }, [breakdown.rows, sortKey, sortDir]);
+  }, [breakdown.rows, onlyThrown, sortKey, sortDir]);
 
   const handleSort = (key: SortKey) => {
     if (sortKey === key) {
@@ -51,7 +55,31 @@ const DoubleBreakdown: React.FC<DoubleBreakdownProps> = ({ doubleStats }) => {
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-2.5">
+      {/* Filter: Thrown Only / All Doubles */}
+      <div className="flex justify-end">
+        <div className="flex gap-1 p-0.5 terminal-surface rounded-md">
+          <button
+            type="button"
+            onClick={() => setOnlyThrown(true)}
+            className={`px-2 py-1 rounded text-[10px] font-bold uppercase tracking-wider transition-colors ${
+              onlyThrown ? 'bg-accent text-sisal' : 'text-ink-muted hover:text-ink'
+            }`}
+          >
+            {t('stats.doublesOnlyThrown')}
+          </button>
+          <button
+            type="button"
+            onClick={() => setOnlyThrown(false)}
+            className={`px-2 py-1 rounded text-[10px] font-bold uppercase tracking-wider transition-colors ${
+              !onlyThrown ? 'bg-accent text-sisal' : 'text-ink-muted hover:text-ink'
+            }`}
+          >
+            {t('stats.doublesShowAll')}
+          </button>
+        </div>
+      </div>
+
       {/* Highlights: Favorite & Practice Double */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
         <div className="terminal-surface p-3 rounded-md flex items-center justify-between gap-2 border-l-4 border-l-board-green">
@@ -98,7 +126,7 @@ const DoubleBreakdown: React.FC<DoubleBreakdownProps> = ({ doubleStats }) => {
       </div>
 
       {/* Sortable Table */}
-      <div className="terminal-surface rounded-md overflow-hidden max-h-72 overflow-y-auto">
+      <div className="terminal-surface rounded-md overflow-hidden max-h-56 overflow-y-auto">
         <table className="w-full text-left border-collapse text-xs sm:text-sm tabular-nums">
           <thead className="sticky top-0 bg-panel border-b border-line text-[10px] font-bold uppercase tracking-wider text-ink-muted">
             <tr>

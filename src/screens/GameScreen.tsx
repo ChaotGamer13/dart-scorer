@@ -15,6 +15,7 @@ import WinnerModal from '../components/WinnerModal';
 import LiveStats from '../components/LiveStats';
 import ConfirmationModal from '../components/ConfirmationModal';
 import DartSlotBar from '../components/ui/DartSlotBar';
+import WakeLockIcon from '../components/ui/WakeLockIcon';
 
 interface GameScreenProps {
   players: SpielerProfil[];
@@ -158,17 +159,9 @@ const GameScreen: React.FC<GameScreenProps> = ({
           </div>
         )}
 
-        {/* Input Mode Toggle + Wake Lock Indicator */}
+        {/* Input Mode Toggle + Wake Lock Icon */}
         <div className="flex items-center gap-2 shrink-0">
-          {wakeLock.isActive && (
-            <span
-              title={t('game.awakeTitle')}
-              className="hidden sm:inline-flex items-center gap-1.5 px-2 py-1 rounded border border-line bg-panel text-[10px] font-bold uppercase tracking-wider text-ink-muted"
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-board-green" />
-              {t('game.awake')}
-            </span>
-          )}
+          <WakeLockIcon active={wakeLock.isActive} />
           <div className="flex terminal-surface rounded-md p-0.5">
           <button
             type="button"
@@ -257,11 +250,11 @@ const GameScreen: React.FC<GameScreenProps> = ({
             })}
           </div>
 
-          {/* Desktop Redesigned Left Column: Active Player Hero -> Recent Visits -> Opponents -> Live Stats */}
-          <div className="hidden lg:flex lg:flex-col gap-2.5 flex-grow min-h-0 overflow-y-auto">
+          {/* Desktop Redesigned Left Column: Active Player Hero -> Checkout -> Recent Visits -> Opponents -> Live Stats */}
+          <div className="hidden lg:flex lg:flex-col gap-2.5 flex-1 min-h-0 overflow-y-auto">
             {/* Active Player Hero Card */}
             <div
-              className="terminal-panel rounded-xl p-4 xl:p-5 border-l-4 flex flex-col justify-between gap-3"
+              className="terminal-panel rounded-xl p-4 xl:p-5 border-l-4 flex flex-col justify-between gap-3 flex-1 min-h-0"
               style={{ borderLeftColor: currentAccentHex }}
             >
               <div className="flex items-start justify-between gap-3">
@@ -294,17 +287,18 @@ const GameScreen: React.FC<GameScreenProps> = ({
                 )}
               </div>
 
-              <div className="flex items-baseline justify-between gap-3 pt-1">
+              {/* Large Remaining Score (readable from 2.5m) + Prominent Checkout Route */}
+              <div className="flex flex-col gap-2 my-auto py-1">
                 <div>
                   <p className="text-[10px] font-bold uppercase tracking-widest text-ink-muted">
                     {t('game.remaining')}
                   </p>
-                  <p className="text-6xl xl:text-7xl font-black tracking-tight tabular-nums text-ink leading-none mt-0.5">
+                  <p className="text-[clamp(4.5rem,7.5vw,7.5rem)] font-black tracking-tight tabular-nums text-ink leading-none mt-0.5">
                     {liveStats.remainingScore}
                   </p>
                 </div>
                 {checkoutSuggestion && (
-                  <div className="px-3 py-1.5 rounded-md bg-board-green/15 border border-board-green text-board-green font-black text-sm xl:text-base tabular-nums whitespace-nowrap">
+                  <div className="w-full px-3.5 py-2 rounded-lg bg-board-green/15 border-2 border-board-green text-board-green font-black text-base xl:text-lg tabular-nums tracking-wide text-center">
                     {checkoutSuggestion}
                   </div>
                 )}
@@ -320,7 +314,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
                     {currentPlayer.lastVisitDisplay.map((v, i) => (
                       <span
                         key={`${i}-${v}`}
-                        className="px-2 py-0.5 rounded bg-surface border border-line font-mono text-xs font-bold tabular-nums text-ink"
+                        className="px-2.5 py-1 rounded bg-surface border border-line font-mono text-xs font-bold tabular-nums text-ink"
                       >
                         {v}
                       </span>

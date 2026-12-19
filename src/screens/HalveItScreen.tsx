@@ -18,6 +18,7 @@ import { useWakeLock } from '../hooks/useWakeLock';
 import { useI18n } from '../hooks/useI18n';
 import Keypad from '../components/Keypad';
 import DartSlotBar from '../components/ui/DartSlotBar';
+import WakeLockIcon from '../components/ui/WakeLockIcon';
 import ConfirmationModal from '../components/ConfirmationModal';
 import WinnerModal from '../components/WinnerModal';
 
@@ -152,15 +153,7 @@ const HalveItScreen: React.FC<HalveItScreenProps> = ({
             <span className="text-accent font-black">{targetDisplayLabel(currentTarget)}</span>
           </div>
         </div>
-        {wakeLock.isActive && (
-          <span
-            title={t('game.awakeTitle')}
-            className="hidden sm:inline-flex items-center gap-1.5 px-2 py-1 rounded border border-line bg-panel text-[10px] font-bold uppercase tracking-wider text-ink-muted shrink-0"
-          >
-            <span className="w-1.5 h-1.5 rounded-full bg-board-green" />
-            {t('game.awake')}
-          </span>
-        )}
+        <WakeLockIcon active={wakeLock.isActive} />
       </header>
 
       {/* Main Split Workspace */}
