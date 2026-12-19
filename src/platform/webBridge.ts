@@ -94,4 +94,27 @@ export const webBridge: PlatformBridge = {
   async exportBackup(jsonContent, suggestedFileName) {
     return exportJsonFile(jsonContent, suggestedFileName);
   },
+  supportsScoreboard: false,
+  async openScoreboardWindow() {
+    return { ok: false, error: 'Zweitmonitor-Scoreboard ist nur in der Desktop-App verfügbar.' };
+  },
+  async closeScoreboardWindow() {
+    return { ok: true };
+  },
+  async isScoreboardOpen() {
+    return false;
+  },
+  async emitGameState() {
+    // Safe no-op on Web/PWA
+  },
+  async subscribeGameState() {
+    return () => {};
+  },
+  supportsAutoUpdate: false,
+  async checkForUpdates() {
+    return null;
+  },
+  async downloadAndInstallUpdate() {
+    return { ok: false, error: 'Auto-Updates sind nur in der Desktop-App verfügbar.' };
+  },
 };

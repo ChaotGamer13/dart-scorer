@@ -28,6 +28,7 @@ export const useX01Game = (
   );
   const [visitError, setVisitError] = useState<string | null>(null);
   const botTimerRef = useRef<number | null>(null);
+  const matchStarterIndexRef = useRef<number>(initialEngineState?.legStarterIndex ?? 0);
   const engineRef = useRef<X01EngineState>(engine);
   const lastPlayedEventRef = useRef<X01Event | null>(null);
   engineRef.current = engine;
@@ -193,12 +194,18 @@ export const useX01Game = (
     commitEngine(undoLastHumanX01Action(engineRef.current));
   }, [clearBotTimer, commitEngine]);
 
-  const handleRematch = useCallback(() => {
-    clearBotTimer();
-    setVisitError(null);
-    lastPlayedEventRef.current = null;
-    commitEngine(createInitialX01State(players, config));
-  }, [clearBotTimer, commitEngine, players, config]);
+  const handleRematch = useCallback(
+    (rotateStarter: boolean = true) => {
+      clearBotTimer();
+      setVisitError(null);
+      lastPlayedEventRef.current = null;
+      if (rotateStarter && players.length > 1) {
+        matchStarterIndexRef.current = (matchStarterIndexRef.current + 1) % players.length;
+      }
+      commitEngine(createInitialX01State(players, config, matchStarterIndexRef.current));
+    },
+    [clearBotTimer, commitEngine, players, config]
+  );
 
   const matchSummary: X01MatchPlayerSummary[] = useMemo(
     () => buildMatchSummary(engine),

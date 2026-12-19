@@ -66,6 +66,10 @@ describe('statsEngine', () => {
         matchPointsScored: 1002,
         matchDartsThrown: 30,
         matchAverage: 100.2,
+        first9Darts: 9,
+        first9Points: 360,
+        first9Average: 120,
+        bestLegDarts: 14,
         count180: 1,
         count140Plus: 2,
         count100Plus: 4,
@@ -82,6 +86,10 @@ describe('statsEngine', () => {
         matchPointsScored: 500,
         matchDartsThrown: 30,
         matchAverage: 50,
+        first9Darts: 9,
+        first9Points: 150,
+        first9Average: 50,
+        bestLegDarts: null,
         count180: 0,
         count140Plus: 0,
         count100Plus: 1,
@@ -106,6 +114,10 @@ describe('statsEngine', () => {
     expect(uAlice.anzahl100Plus).toBe(4);
     expect(uAlice.highestScore).toBe(180);
     expect(uAlice.highestCheckout).toBe(110);
+    expect(uAlice.first9Darts).toBe(9);
+    expect(uAlice.first9Points).toBe(360);
+    expect(uAlice.first9Average).toBeCloseTo(120, 5);
+    expect(uAlice.bestLegDarts).toBe(14);
     expect(uAlice.averageHistory).toHaveLength(20);
     expect(uAlice.averageHistory[19]).toBe(100.2);
 

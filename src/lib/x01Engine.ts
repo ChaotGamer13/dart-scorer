@@ -26,6 +26,9 @@ export interface X01PlayerState {
   legPointsScored: number;
   matchDartsThrown: number;
   matchPointsScored: number;
+  first9Darts: number;
+  first9Points: number;
+  bestLegDarts: number | null;
   count180: number;
   count140Plus: number;
   count100Plus: number;
@@ -145,8 +148,13 @@ function cloneSnapshot(state: X01Snapshot): X01Snapshot {
 
 export function createInitialX01State(
   profiles: SpielerProfil[],
-  config: X01Config
+  config: X01Config,
+  startingPlayerIndex: number = 0
 ): X01EngineState {
+  const safeStarter =
+    profiles.length > 0
+      ? ((startingPlayerIndex % profiles.length) + profiles.length) % profiles.length
+      : 0;
   const players: X01PlayerState[] = profiles.map((p) => ({
     id: p.id,
     name: p.name,
@@ -159,6 +167,9 @@ export function createInitialX01State(
     legPointsScored: 0,
     matchDartsThrown: 0,
     matchPointsScored: 0,
+    first9Darts: 0,
+    first9Points: 0,
+    bestLegDarts: null,
     count180: 0,
     count140Plus: 0,
     count100Plus: 0,
@@ -173,8 +184,8 @@ export function createInitialX01State(
   return {
     config,
     players,
-    currentPlayerIndex: 0,
-    legStarterIndex: 0,
+    currentPlayerIndex: safeStarter,
+    legStarterIndex: safeStarter,
     currentLegNumber: 1,
     currentThrows: [],
     turnStartScore: config.mode,
@@ -183,6 +194,37 @@ export function createInitialX01State(
     lastEvent: null,
     matchWinnerId: null,
     history: [],
+  };
+}
+
+function addFirst9ForThrows(
+  player: X01PlayerState,
+  throws: readonly DartThrow[]
+): { first9Darts: number; first9Points: number } {
+  const room = Math.max(0, 9 - player.legDartsThrown);
+  if (room === 0) {
+    return { first9Darts: player.first9Darts, first9Points: player.first9Points };
+  }
+  const counted = throws.slice(0, room);
+  return {
+    first9Darts: player.first9Darts + counted.length,
+    first9Points: player.first9Points + counted.reduce((sum, t) => sum + t.points, 0),
+  };
+}
+
+function addFirst9ForVisit(
+  player: X01PlayerState,
+  dartsCount: number,
+  points: number
+): { first9Darts: number; first9Points: number } {
+  const room = Math.max(0, 9 - player.legDartsThrown);
+  if (room === 0) {
+    return { first9Darts: player.first9Darts, first9Points: player.first9Points };
+  }
+  const addedDarts = Math.min(dartsCount, room);
+  return {
+    first9Darts: player.first9Darts + addedDarts,
+    first9Points: player.first9Points + points,
   };
 }
 
@@ -238,6 +280,7 @@ function handleLegWon(
           ...p,
           score: 0,
           legsWon: newLegsWon,
+          bestLegDarts: p.bestLegDarts === null ? legDarts : Math.min(p.bestLegDarts, legDarts),
           checkoutHits: p.checkoutHits + 1,
           highestCheckout: Math.max(p.highestCheckout, checkoutScore),
         }
@@ -308,6 +351,7 @@ function applyDartBust(
           hasDoubledIn: state.turnStartDoubledIn,
           legDartsThrown: p.legDartsThrown + MAX_THROWS_PER_TURN,
           matchDartsThrown: p.matchDartsThrown + MAX_THROWS_PER_TURN,
+          ...addFirst9ForVisit(p, MAX_THROWS_PER_TURN, 0),
           checkoutAttempts: p.checkoutAttempts + turnCheckoutAttempts,
           lastVisitDisplay: [...newThrows.map((t) => t.display), 'BUST'],
           lastVisitTotal: 0,
@@ -390,6 +434,7 @@ export function applyDartThrow(
           legPointsScored: p.legPointsScored + visitTotal,
           matchDartsThrown: p.matchDartsThrown + dartsInTurn,
           matchPointsScored: p.matchPointsScored + visitTotal,
+          ...addFirst9ForThrows(p, newThrows),
           checkoutAttempts: p.checkoutAttempts + turnCheckoutAttempts,
           lastVisitDisplay: newThrows.map((t) => t.display),
           lastVisitTotal: visitTotal,
@@ -426,6 +471,7 @@ export function applyDartThrow(
         legPointsScored: p.legPointsScored + visitTotal,
         matchDartsThrown: p.matchDartsThrown + MAX_THROWS_PER_TURN,
         matchPointsScored: p.matchPointsScored + visitTotal,
+        ...addFirst9ForThrows(p, newThrows),
         checkoutAttempts: p.checkoutAttempts + turnCheckoutAttempts,
         lastVisitDisplay: newThrows.map((t) => t.display),
         lastVisitTotal: visitTotal,
@@ -475,6 +521,7 @@ export function commitCurrentTurn(state: X01EngineState): X01EngineState {
       legPointsScored: p.legPointsScored + visitTotal,
       matchDartsThrown: p.matchDartsThrown + dartsInTurn,
       matchPointsScored: p.matchPointsScored + visitTotal,
+      ...addFirst9ForThrows(p, state.currentThrows),
       checkoutAttempts: p.checkoutAttempts + state.turnCheckoutAttempts,
       lastVisitDisplay: state.currentThrows.map((t) => t.display),
       lastVisitTotal: visitTotal,
@@ -517,6 +564,7 @@ export function applyVisitScore(
             ...p,
             legDartsThrown: p.legDartsThrown + MAX_THROWS_PER_TURN,
             matchDartsThrown: p.matchDartsThrown + MAX_THROWS_PER_TURN,
+            ...addFirst9ForVisit(p, MAX_THROWS_PER_TURN, 0),
             checkoutAttempts: p.checkoutAttempts + (options.hadCheckoutAttempt ? 1 : 0),
             lastVisitDisplay: ['BUST'],
             lastVisitTotal: 0,
@@ -564,6 +612,7 @@ export function applyVisitScore(
         legPointsScored: p.legPointsScored + visitScore,
         matchDartsThrown: p.matchDartsThrown + dartsUsed,
         matchPointsScored: p.matchPointsScored + visitScore,
+        ...addFirst9ForVisit(p, dartsUsed, visitScore),
         checkoutAttempts: p.checkoutAttempts + 1,
         lastVisitDisplay: [`${visitScore} (${dartsUsed}D)`],
         lastVisitTotal: visitScore,
@@ -596,6 +645,7 @@ export function applyVisitScore(
             ...p,
             legDartsThrown: p.legDartsThrown + MAX_THROWS_PER_TURN,
             matchDartsThrown: p.matchDartsThrown + MAX_THROWS_PER_TURN,
+            ...addFirst9ForVisit(p, MAX_THROWS_PER_TURN, 0),
             checkoutAttempts: p.checkoutAttempts + (checkoutAttempt ? 1 : 0),
             lastVisitDisplay: ['BUST'],
             lastVisitTotal: 0,
@@ -623,6 +673,7 @@ export function applyVisitScore(
       legPointsScored: p.legPointsScored + visitScore,
       matchDartsThrown: p.matchDartsThrown + MAX_THROWS_PER_TURN,
       matchPointsScored: p.matchPointsScored + visitScore,
+      ...addFirst9ForVisit(p, MAX_THROWS_PER_TURN, visitScore),
       checkoutAttempts: p.checkoutAttempts + (checkoutAttempt ? 1 : 0),
       lastVisitDisplay: [`${visitScore}`],
       lastVisitTotal: visitScore,
@@ -706,6 +757,10 @@ export function buildMatchSummary(state: X01EngineState): X01MatchPlayerSummary[
     matchPointsScored: p.matchPointsScored,
     matchDartsThrown: p.matchDartsThrown,
     matchAverage: p.matchDartsThrown > 0 ? (p.matchPointsScored / p.matchDartsThrown) * 3 : 0,
+    first9Darts: p.first9Darts,
+    first9Points: p.first9Points,
+    first9Average: p.first9Darts > 0 ? (p.first9Points / p.first9Darts) * 3 : 0,
+    bestLegDarts: p.bestLegDarts,
     count180: p.count180,
     count140Plus: p.count140Plus,
     count100Plus: p.count100Plus,

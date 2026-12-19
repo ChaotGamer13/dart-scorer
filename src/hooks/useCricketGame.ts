@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { CricketConfig, CricketMatchPlayerSummary, Multiplier, SpielerProfil } from '../types';
 import {
   CricketEngineState,
@@ -19,6 +19,7 @@ export const useCricketGame = (
   const [engine, setEngine] = useState<CricketEngineState>(() =>
     initialEngineState ? initialEngineState : createInitialCricketState(players, config)
   );
+  const matchStarterIndexRef = useRef<number>(0);
 
   useEffect(() => {
     onEngineChange?.(engine);
@@ -60,9 +61,15 @@ export const useCricketGame = (
     setEngine((prev) => undoLastCricketAction(prev));
   }, []);
 
-  const handleRematch = useCallback(() => {
-    setEngine(createInitialCricketState(players, config));
-  }, [players, config]);
+  const handleRematch = useCallback(
+    (rotateStarter: boolean = true) => {
+      if (rotateStarter && players.length > 1) {
+        matchStarterIndexRef.current = (matchStarterIndexRef.current + 1) % players.length;
+      }
+      setEngine(createInitialCricketState(players, config, matchStarterIndexRef.current));
+    },
+    [players, config]
+  );
 
   const matchSummary: CricketMatchPlayerSummary[] = useMemo(
     () =>

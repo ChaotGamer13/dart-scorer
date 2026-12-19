@@ -3,6 +3,7 @@ import { MatchRecord, SpielerProfil } from '../types';
 import { getPlatformBridge } from '../platform';
 import AverageChart from '../components/AverageChart';
 import ScreenHeader from '../components/ui/ScreenHeader';
+import MatchDetailModal from '../components/MatchDetailModal';
 
 interface StatisticsScreenProps {
   player: SpielerProfil;
@@ -44,6 +45,7 @@ const StatisticsScreen: React.FC<StatisticsScreenProps> = ({ player, onBack }) =
   const { statistiken } = player;
   const [matches, setMatches] = useState<MatchRecord[]>([]);
   const [filter, setFilter] = useState<'all' | 'x01' | 'cricket'>('all');
+  const [selectedMatch, setSelectedMatch] = useState<MatchRecord | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -104,11 +106,19 @@ const StatisticsScreen: React.FC<StatisticsScreenProps> = ({ player, onBack }) =
       />
 
       {/* Overall & X01 Stats */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
         <StatTile label="Spiele" value={statistiken.gespielteSpiele} />
         <StatTile label="Siege" value={statistiken.gewonneneSpiele} />
         <StatTile label="Siegquote" value={winRate} />
         <StatTile label="3-Dart Avg" value={statistiken.threeDartAverage.toFixed(2)} accent />
+        <StatTile
+          label="First-9 Avg"
+          value={statistiken.first9Darts > 0 ? statistiken.first9Average.toFixed(2) : '—'}
+        />
+        <StatTile
+          label="Bestes Leg"
+          value={statistiken.bestLegDarts !== null ? `${statistiken.bestLegDarts} D` : '—'}
+        />
         <StatTile label="Checkout %" value={checkoutRate} />
         <StatTile label="180er" value={statistiken.anzahl180er} />
         <StatTile label="140+" value={statistiken.anzahl140Plus} />
@@ -188,9 +198,11 @@ const StatisticsScreen: React.FC<StatisticsScreenProps> = ({ player, onBack }) =
                 .join(', ');
 
               return (
-                <div
+                <button
+                  type="button"
                   key={m.id ?? `${m.playedAt}-${idx}`}
-                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 py-2.5 border-b border-line last:border-b-0 text-xs sm:text-sm"
+                  onClick={() => setSelectedMatch(m)}
+                  className="w-full text-left flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 py-2.5 border-b border-line last:border-b-0 text-xs sm:text-sm hover:bg-surface-hover focus:outline-none focus:bg-surface-hover transition-colors cursor-pointer"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span
@@ -232,13 +244,17 @@ const StatisticsScreen: React.FC<StatisticsScreenProps> = ({ player, onBack }) =
                         <span>{self.score ?? 0} Pkt.</span>
                       </>
                     )}
+                    <span className="text-ink-muted/60 text-xs">›</span>
                   </div>
-                </div>
+                </button>
               );
             })}
           </div>
         )}
       </div>
+      {selectedMatch && (
+        <MatchDetailModal match={selectedMatch} onClose={() => setSelectedMatch(null)} />
+      )}
     </div>
   );
 };

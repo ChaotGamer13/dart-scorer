@@ -237,5 +237,48 @@ describe('storage & webBridge', () => {
     expect(matches[0].id).toBe(7);
     expect(await webBridge.loadActiveMatch()).toBeNull();
     expect(loadPlayersFromStorage()).toHaveLength(MAX_IMPORTED_PLAYERS);
+
+    // Backward compatibility: legacy summary_json without First-9/Best-Leg & new summary_json with them
+    const legacyRecord = normalizeMatchRecord({
+      id: 1,
+      mode: 'x01',
+      playedAt: '2026-12-01T18:00:00Z',
+      winnerId: 1,
+      summary: {
+        variant: '501 · Double-Out',
+        winnerName: 'Alice',
+        participants: [{ id: 1, name: 'Alice', legsWon: 2, average: 58.3 }],
+      },
+    });
+    expect(legacyRecord).not.toBeNull();
+    expect(legacyRecord?.summary.participants[0].first9Average).toBeUndefined();
+    expect(legacyRecord?.summary.participants[0].bestLegDarts).toBeUndefined();
+
+    const newRecord = normalizeMatchRecord({
+      id: 2,
+      mode: 'x01',
+      playedAt: '2026-12-19T18:00:00Z',
+      winnerId: 1,
+      summary: {
+        variant: '501 · Double-Out',
+        winnerName: 'Alice',
+        participants: [
+          {
+            id: 1,
+            name: 'Alice',
+            legsWon: 2,
+            average: 62.5,
+            first9Average: 75.0,
+            checkoutPercent: 33.3,
+            bestVisit: 140,
+            bestLegDarts: 18,
+          },
+        ],
+      },
+    });
+    expect(newRecord?.summary.participants[0].first9Average).toBe(75);
+    expect(newRecord?.summary.participants[0].checkoutPercent).toBe(33.3);
+    expect(newRecord?.summary.participants[0].bestVisit).toBe(140);
+    expect(newRecord?.summary.participants[0].bestLegDarts).toBe(18);
   });
 });

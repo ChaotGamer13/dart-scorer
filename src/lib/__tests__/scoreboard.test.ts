@@ -1,0 +1,78 @@
+import { describe, it, expect } from 'vitest';
+import {
+  buildCricketScoreboardState,
+  buildX01ScoreboardState,
+  validateScoreboardState,
+} from '../scoreboard';
+import { createInitialX01State, applyDartThrow } from '../x01Engine';
+import { createInitialCricketState, applyCricketDart } from '../cricketEngine';
+import { createEmptyStats } from '../storage';
+import { webBridge } from '../../platform/webBridge';
+import { SpielerProfil } from '../../types';
+
+const makePlayer = (id: number, name: string): SpielerProfil => ({
+  id,
+  name,
+  statistiken: createEmptyStats(),
+});
+
+describe('scoreboard payloads & webBridge fallback', () => {
+  it('provides safe no-op fallbacks on webBridge', async () => {
+    expect(webBridge.supportsScoreboard).toBe(false);
+    expect(await webBridge.isScoreboardOpen?.()).toBe(false);
+
+    const openRes = await webBridge.openScoreboardWindow?.();
+    expect(openRes?.ok).toBe(false);
+
+    const closeRes = await webBridge.closeScoreboardWindow?.();
+    expect(closeRes?.ok).toBe(true);
+
+    await expect(webBridge.emitGameState?.({ mode: 'idle' })).resolves.toBeUndefined();
+    const unsub = await webBridge.subscribeGameState?.(() => {});
+    expect(typeof unsub).toBe('function');
+    unsub?.();
+  });
+
+  it('builds compact, validatable X01 scoreboard payloads without history arrays', () => {
+    const p1 = makePlayer(1, 'Alice');
+    const p2 = makePlayer(2, 'Bob');
+    const config = { mode: 501 as const, legsToWin: 2, outMode: 'double' as const, inMode: 'straight' as const };
+    let engine = createInitialX01State([p1, p2], config);
+    engine = applyDartThrow(engine, 20, 'T', true);
+
+    const payload = buildX01ScoreboardState(engine, config, 441, '');
+    expect(Object.prototype.hasOwnProperty.call(payload, 'history')).toBe(false);
+
+    const validated = validateScoreboardState(JSON.parse(JSON.stringify(payload)));
+    expect(validated).not.toBeNull();
+    expect(validated?.mode).toBe('x01');
+    if (validated?.mode === 'x01') {
+      expect(validated.players[0].score).toBe(441);
+      expect(validated.currentThrows).toEqual(['T20']);
+      expect(validated.turnScore).toBe(60);
+    }
+  });
+
+  it('builds validatable Cricket scoreboard payloads and rejects malformed data', () => {
+    const p1 = makePlayer(1, 'Alice');
+    const p2 = makePlayer(2, 'Bob');
+    const config = { mode: 'cricket' as const, variant: 'cutthroat' as const };
+    let engine = createInitialCricketState([p1, p2], config);
+    engine = applyCricketDart(engine, 20, 'T', true);
+
+    const payload = buildCricketScoreboardState(engine, config);
+    const validated = validateScoreboardState(JSON.parse(JSON.stringify(payload)));
+    expect(validated?.mode).toBe('cricket');
+    if (validated?.mode === 'cricket') {
+      expect(validated.variantLabel).toBe('Cut-Throat');
+      expect(validated.players[0].marks[20]).toBe(3);
+    }
+
+    expect(validateScoreboardState(null)).toBeNull();
+    expect(validateScoreboardState({ mode: 'unknown' })).toBeNull();
+    expect(validateScoreboardState({ mode: 'x01', players: [], currentPlayerIndex: 0 })).toBeNull();
+    expect(
+      validateScoreboardState({ mode: 'cricket', players: [{ id: 1, name: 'A', score: 0 }], currentPlayerIndex: 5 })
+    ).toBeNull();
+  });
+});

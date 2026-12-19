@@ -1,0 +1,247 @@
+import { CricketConfig, DartThrow, X01Config } from '../types';
+import { X01EngineState, X01Event, getInModeLabel, getOutModeLabel } from './x01Engine';
+import { CricketEngineState } from './cricketEngine';
+import { CRICKET_TARGETS } from './constants';
+
+export interface ScoreboardX01Player {
+  id: number;
+  name: string;
+  isBot?: boolean;
+  score: number;
+  legsWon: number;
+  matchAverage: number;
+  legDartsThrown: number;
+  lastVisitDisplay: string[];
+}
+
+export interface ScoreboardX01State {
+  mode: 'x01';
+  legNumber: number;
+  maxLegs: number;
+  legsToWin: number;
+  startMode: number;
+  outLabel: string;
+  inLabel: string;
+  currentPlayerIndex: number;
+  currentThrows: string[];
+  turnScore: number;
+  checkoutSuggestion: string;
+  lastEvent: X01Event | null;
+  players: ScoreboardX01Player[];
+}
+
+export interface ScoreboardCricketPlayer {
+  id: number;
+  name: string;
+  score: number;
+  mpr: number;
+  marks: Record<number, number>;
+}
+
+export interface ScoreboardCricketState {
+  mode: 'cricket';
+  variantLabel: string;
+  currentPlayerIndex: number;
+  currentThrows: string[];
+  winnerName: string | null;
+  players: ScoreboardCricketPlayer[];
+}
+
+export interface ScoreboardIdleState {
+  mode: 'idle';
+}
+
+export type ScoreboardStatePayload =
+  | ScoreboardIdleState
+  | ScoreboardX01State
+  | ScoreboardCricketState;
+
+export function buildX01ScoreboardState(
+  engine: X01EngineState,
+  config: X01Config,
+  remainingScore: number,
+  checkoutSuggestion: string
+): ScoreboardX01State {
+  const active = engine.players[engine.currentPlayerIndex];
+  const turnScore = engine.currentThrows.reduce((sum, t) => sum + t.points, 0);
+
+  return {
+    mode: 'x01',
+    legNumber: engine.currentLegNumber,
+    maxLegs: config.legsToWin * 2 - 1,
+    legsToWin: config.legsToWin,
+    startMode: config.mode,
+    outLabel: getOutModeLabel(config.outMode),
+    inLabel: getInModeLabel(config.inMode),
+    currentPlayerIndex: engine.currentPlayerIndex,
+    currentThrows: engine.currentThrows.map((t: DartThrow) => t.display),
+    turnScore,
+    checkoutSuggestion,
+    lastEvent: engine.lastEvent ? { ...engine.lastEvent } : null,
+    players: engine.players.map((p, idx) => {
+      const isCurrent = idx === engine.currentPlayerIndex;
+      const liveDarts = p.matchDartsThrown + (isCurrent ? engine.currentThrows.length : 0);
+      const livePoints = p.matchPointsScored + (isCurrent ? turnScore : 0);
+      return {
+        id: p.id,
+        name: p.name,
+        isBot: p.isBot,
+        score: active && p.id === active.id ? remainingScore : p.score,
+        legsWon: p.legsWon,
+        matchAverage: liveDarts > 0 ? Number(((livePoints / liveDarts) * 3).toFixed(1)) : 0,
+        legDartsThrown: p.legDartsThrown + (isCurrent ? engine.currentThrows.length : 0),
+        lastVisitDisplay: p.lastVisitDisplay.slice(0, 4),
+      };
+    }),
+  };
+}
+
+export function buildCricketScoreboardState(
+  engine: CricketEngineState,
+  config: CricketConfig
+): ScoreboardCricketState {
+  const winner =
+    engine.winnerId !== null ? engine.players.find((p) => p.id === engine.winnerId) ?? null : null;
+
+  return {
+    mode: 'cricket',
+    variantLabel: config.variant === 'cutthroat' ? 'Cut-Throat' : 'Standard',
+    currentPlayerIndex: engine.currentPlayerIndex,
+    currentThrows: engine.currentThrows.map((t: DartThrow) => t.display),
+    winnerName: winner ? winner.name : null,
+    players: engine.players.map((p) => {
+      const marks: Record<number, number> = {};
+      for (const target of CRICKET_TARGETS) {
+        marks[target] = p.marks[target] ?? 0;
+      }
+      return {
+        id: p.id,
+        name: p.name,
+        score: p.score,
+        mpr: p.dartsThrown > 0 ? Number(((p.totalMarks / p.dartsThrown) * 3).toFixed(2)) : 0,
+        marks,
+      };
+    }),
+  };
+}
+
+export function validateScoreboardState(raw: unknown): ScoreboardStatePayload | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const obj = raw as Record<string, unknown>;
+
+  if (obj.mode === 'idle') {
+    return { mode: 'idle' };
+  }
+
+  if (obj.mode === 'x01') {
+    if (!Array.isArray(obj.players) || obj.players.length === 0) return null;
+    if (
+      typeof obj.currentPlayerIndex !== 'number' ||
+      !Number.isInteger(obj.currentPlayerIndex) ||
+      obj.currentPlayerIndex < 0 ||
+      obj.currentPlayerIndex >= obj.players.length
+    ) {
+      return null;
+    }
+    if (!Array.isArray(obj.currentThrows)) return null;
+
+    const players: ScoreboardX01Player[] = [];
+    for (const entry of obj.players.slice(0, 8)) {
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return null;
+      const p = entry as Record<string, unknown>;
+      if (
+        typeof p.id !== 'number' ||
+        typeof p.name !== 'string' ||
+        typeof p.score !== 'number' ||
+        typeof p.legsWon !== 'number'
+      ) {
+        return null;
+      }
+      players.push({
+        id: p.id,
+        name: p.name.slice(0, 50),
+        isBot: typeof p.isBot === 'boolean' ? p.isBot : undefined,
+        score: p.score,
+        legsWon: p.legsWon,
+        matchAverage: typeof p.matchAverage === 'number' && Number.isFinite(p.matchAverage) ? p.matchAverage : 0,
+        legDartsThrown:
+          typeof p.legDartsThrown === 'number' && Number.isFinite(p.legDartsThrown)
+            ? p.legDartsThrown
+            : 0,
+        lastVisitDisplay: Array.isArray(p.lastVisitDisplay)
+          ? p.lastVisitDisplay.filter((v): v is string => typeof v === 'string').slice(0, 4)
+          : [],
+      });
+    }
+
+    return {
+      mode: 'x01',
+      legNumber: typeof obj.legNumber === 'number' ? obj.legNumber : 1,
+      maxLegs: typeof obj.maxLegs === 'number' ? obj.maxLegs : 1,
+      legsToWin: typeof obj.legsToWin === 'number' ? obj.legsToWin : 1,
+      startMode: typeof obj.startMode === 'number' ? obj.startMode : 501,
+      outLabel: typeof obj.outLabel === 'string' ? obj.outLabel.slice(0, 30) : 'Double-Out',
+      inLabel: typeof obj.inLabel === 'string' ? obj.inLabel.slice(0, 30) : 'Straight-In',
+      currentPlayerIndex: obj.currentPlayerIndex,
+      currentThrows: obj.currentThrows
+        .filter((t): t is string => typeof t === 'string')
+        .slice(0, 3),
+      turnScore: typeof obj.turnScore === 'number' && Number.isFinite(obj.turnScore) ? obj.turnScore : 0,
+      checkoutSuggestion:
+        typeof obj.checkoutSuggestion === 'string' ? obj.checkoutSuggestion.slice(0, 40) : '',
+      lastEvent:
+        obj.lastEvent && typeof obj.lastEvent === 'object' ? (obj.lastEvent as X01Event) : null,
+      players,
+    };
+  }
+
+  if (obj.mode === 'cricket') {
+    if (!Array.isArray(obj.players) || obj.players.length === 0) return null;
+    if (
+      typeof obj.currentPlayerIndex !== 'number' ||
+      !Number.isInteger(obj.currentPlayerIndex) ||
+      obj.currentPlayerIndex < 0 ||
+      obj.currentPlayerIndex >= obj.players.length
+    ) {
+      return null;
+    }
+
+    const players: ScoreboardCricketPlayer[] = [];
+    for (const entry of obj.players.slice(0, 8)) {
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return null;
+      const p = entry as Record<string, unknown>;
+      if (typeof p.id !== 'number' || typeof p.name !== 'string' || typeof p.score !== 'number') {
+        return null;
+      }
+      const rawMarks =
+        p.marks && typeof p.marks === 'object' && !Array.isArray(p.marks)
+          ? (p.marks as Record<string, unknown>)
+          : {};
+      const marks: Record<number, number> = {};
+      for (const target of CRICKET_TARGETS) {
+        const val = rawMarks[String(target)];
+        marks[target] = typeof val === 'number' && Number.isFinite(val) ? Math.max(0, Math.min(3, val)) : 0;
+      }
+      players.push({
+        id: p.id,
+        name: p.name.slice(0, 50),
+        score: p.score,
+        mpr: typeof p.mpr === 'number' && Number.isFinite(p.mpr) ? p.mpr : 0,
+        marks,
+      });
+    }
+
+    return {
+      mode: 'cricket',
+      variantLabel: typeof obj.variantLabel === 'string' ? obj.variantLabel.slice(0, 30) : 'Standard',
+      currentPlayerIndex: obj.currentPlayerIndex,
+      currentThrows: Array.isArray(obj.currentThrows)
+        ? obj.currentThrows.filter((t): t is string => typeof t === 'string').slice(0, 3)
+        : [],
+      winnerName: typeof obj.winnerName === 'string' ? obj.winnerName.slice(0, 50) : null,
+      players,
+    };
+  }
+
+  return null;
+}

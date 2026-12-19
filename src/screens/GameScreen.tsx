@@ -1,7 +1,9 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { InputMode, SpielerProfil, X01Config, X01MatchPlayerSummary } from '../types';
 import { PLAYER_ACCENT_COLORS } from '../lib/constants';
 import { getInModeLabel, getOutModeLabel, X01EngineState } from '../lib/x01Engine';
+import { buildX01ScoreboardState } from '../lib/scoreboard';
+import { getPlatformBridge } from '../platform';
 import { useX01Game } from '../hooks/useX01Game';
 import { useSettings } from '../hooks/useSettings';
 import { useWakeLock } from '../hooks/useWakeLock';
@@ -62,6 +64,15 @@ const GameScreen: React.FC<GameScreenProps> = ({
   const isModalOpen = showCancelModal || winner !== null;
 
   useUndoShortcut(!isModalOpen && canUndo, handleUndo);
+
+  // Sync live X01 state to optional TV scoreboard window via PlatformBridge
+  useEffect(() => {
+    const bridge = getPlatformBridge();
+    if (!bridge.supportsScoreboard || !bridge.emitGameState) return;
+    void bridge.emitGameState(
+      buildX01ScoreboardState(engine, config, liveStats.remainingScore, checkoutSuggestion)
+    );
+  }, [engine, config, liveStats.remainingScore, checkoutSuggestion]);
 
   if (!currentPlayer) {
     return (
@@ -311,13 +322,14 @@ const GameScreen: React.FC<GameScreenProps> = ({
           winnerName={winner.name}
           winnerText={`gewinnt ${config.mode} (${winner.legsWon} ${winner.legsWon === 1 ? 'Leg' : 'Legs'})`}
           summary={matchSummary}
-          onRematch={() => {
+          showRotateStarterToggle={players.length > 1}
+          onRematch={(rotateStarter) => {
             if (!savedMatchRef.current) {
               onRecordMatch(matchSummary, winner.id);
               savedMatchRef.current = true;
             }
             savedMatchRef.current = false;
-            handleRematch();
+            handleRematch(rotateStarter);
           }}
           onClose={() => {
             if (!savedMatchRef.current) {

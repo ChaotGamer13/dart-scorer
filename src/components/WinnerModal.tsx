@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { X01MatchPlayerSummary } from '../types';
 import BaseModal from './ui/BaseModal';
 
@@ -6,7 +6,8 @@ interface WinnerModalProps {
   winnerName: string;
   winnerText?: string;
   summary?: X01MatchPlayerSummary[];
-  onRematch?: () => void;
+  showRotateStarterToggle?: boolean;
+  onRematch?: (rotateStarter: boolean) => void;
   onClose: () => void;
 }
 
@@ -14,9 +15,11 @@ const WinnerModal: React.FC<WinnerModalProps> = ({
   winnerName,
   winnerText,
   summary,
+  showRotateStarterToggle = true,
   onRematch,
   onClose,
 }) => {
+  const [rotateStarter, setRotateStarter] = useState(true);
   const sortedSummary = summary
     ? [...summary].sort((a, b) => b.legsWon - a.legsWon || b.matchAverage - a.matchAverage)
     : null;
@@ -61,11 +64,23 @@ const WinnerModal: React.FC<WinnerModalProps> = ({
           </div>
         )}
 
+        {onRematch && showRotateStarterToggle && (
+          <label className="mb-3 flex items-center justify-center gap-2 text-xs font-semibold text-ink-muted cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={rotateStarter}
+              onChange={(e) => setRotateStarter(e.target.checked)}
+              className="accent-accent w-4 h-4 cursor-pointer"
+            />
+            <span>Anwurf bei Revanche wechseln</span>
+          </label>
+        )}
+
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           {onRematch && (
             <button
               type="button"
-              onClick={onRematch}
+              onClick={() => onRematch(rotateStarter)}
               className="min-h-[48px] bg-surface hover:bg-surface-hover border border-line-strong text-ink font-bold uppercase tracking-wider text-sm rounded-md transition-colors"
             >
               Revanche

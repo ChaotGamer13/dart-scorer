@@ -8,6 +8,7 @@ import {
   X01_MODES,
 } from '../lib/constants';
 import { createBotProfile } from '../lib/botEngine';
+import { movePlayerOrder, shufflePlayers } from '../lib/playerOrder';
 import ScreenHeader from '../components/ui/ScreenHeader';
 import ToggleSwitch from '../components/ui/ToggleSwitch';
 
@@ -63,6 +64,14 @@ const GameSetup: React.FC<GameSetupProps> = ({
 
   const handleDeselectPlayer = (playerId: number) => {
     setSelectedPlayers((prev) => prev.filter((p) => p.id !== playerId));
+  };
+
+  const handleMovePlayer = (index: number, direction: 'up' | 'down') => {
+    setSelectedPlayers((prev) => movePlayerOrder(prev, index, direction));
+  };
+
+  const handleShufflePlayers = () => {
+    setSelectedPlayers((prev) => shufflePlayers(prev));
   };
 
   const availablePlayers = allPlayers.filter(
@@ -276,25 +285,63 @@ const GameSetup: React.FC<GameSetupProps> = ({
         </div>
 
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted border-b border-line pb-1.5 mb-2 tabular-nums">
-            Ausgewählt ({selectedPlayers.length + (isX01 && botEnabled ? 1 : 0)}/4)
-          </p>
+          <div className="flex items-center justify-between border-b border-line pb-1.5 mb-2 gap-2">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted tabular-nums">
+              Ausgewählt ({selectedPlayers.length + (isX01 && botEnabled ? 1 : 0)}/4)
+            </p>
+            {selectedPlayers.length >= 2 && (
+              <button
+                type="button"
+                onClick={handleShufflePlayers}
+                className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded border border-line bg-surface hover:bg-surface-hover text-ink-muted hover:text-ink transition-colors"
+                title="Startreihenfolge zufällig auslosen (Fisher-Yates)"
+              >
+                Zufällige Reihenfolge
+              </button>
+            )}
+          </div>
           <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
             {selectedPlayers.map((player, idx) => (
               <div
                 key={player.id}
-                className="w-full min-h-[44px] flex justify-between items-center terminal-surface px-3 py-2 rounded-md"
+                className="w-full min-h-[44px] flex justify-between items-center gap-2 terminal-surface px-3 py-2 rounded-md"
               >
-                <span className="font-bold text-sm text-ink tabular-nums">
+                <span className="font-bold text-sm text-ink tabular-nums truncate">
                   {idx + 1}. {player.name}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => handleDeselectPlayer(player.id)}
-                  className="text-xs font-bold uppercase text-board-red hover:underline"
-                >
-                  Entfernen
-                </button>
+                <div className="flex items-center gap-1 shrink-0">
+                  {selectedPlayers.length >= 2 && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => handleMovePlayer(idx, 'up')}
+                        disabled={idx === 0}
+                        aria-label={`${player.name} nach oben`}
+                        title="Nach oben"
+                        className="h-7 w-7 rounded border border-line bg-panel hover:bg-surface-hover text-ink text-xs font-bold disabled:opacity-25 disabled:cursor-not-allowed transition-colors"
+                      >
+                        ▲
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleMovePlayer(idx, 'down')}
+                        disabled={idx === selectedPlayers.length - 1}
+                        aria-label={`${player.name} nach unten`}
+                        title="Nach unten"
+                        className="h-7 w-7 rounded border border-line bg-panel hover:bg-surface-hover text-ink text-xs font-bold disabled:opacity-25 disabled:cursor-not-allowed transition-colors"
+                      >
+                        ▼
+                      </button>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => handleDeselectPlayer(player.id)}
+                    className="ml-1 text-xs font-bold uppercase text-board-red hover:underline"
+                  >
+                    Entfernen
+                  </button>
+                </div>
               </div>
             ))}
             {isX01 && botEnabled && (

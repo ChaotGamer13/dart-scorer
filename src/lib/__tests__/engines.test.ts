@@ -372,6 +372,53 @@ describe('X01 Engine Rules & Multi-Step Undo', () => {
     }
     expect(cricket.history.length).toBeLessThanOrEqual(150);
   });
+
+  it('tracks First-9-Average and Best Leg accurately and reverts them on Undo across leg boundaries', () => {
+    const p1 = makePlayer(1, 'Alice');
+    const p2 = makePlayer(2, 'Bob');
+    let state = createInitialX01State(
+      [p1, p2],
+      { mode: 501, legsToWin: 2, outMode: 'straight', inMode: 'straight' },
+      0
+    );
+
+    // Leg 1: Alice throws 100 (3D), 140 (3D), 120 (3D) -> First 9 = 360 / 9 * 3 = 120.0
+    // Then 40 (3D) -> MUST NOT affect First 9!
+    state = applyVisitScore(state, 100).state;
+    state = applyVisitScore(state, 60).state;
+    state = applyVisitScore(state, 140).state;
+    state = applyVisitScore(state, 60).state;
+    state = applyVisitScore(state, 120).state;
+    state = applyVisitScore(state, 60).state;
+    state = applyVisitScore(state, 40).state;
+
+    expect(state.players[0].first9Darts).toBe(9);
+    expect(state.players[0].first9Points).toBe(360);
+    expect(buildMatchSummary(state)[0].first9Average).toBeCloseTo(120, 5);
+
+    // Bob throws 60, Alice checks out 101 in 2 darts (14 total darts in Leg 1)
+    state = applyVisitScore(state, 60).state;
+    state = applyVisitScore(state, 101, { dartsUsed: 2 }).state;
+    expect(state.currentLegNumber).toBe(2);
+    expect(state.players[0].bestLegDarts).toBe(14);
+    expect(state.currentPlayerIndex).toBe(1); // Bob starts Leg 2
+
+    // Undo leg-winning checkout -> bestLegDarts reverts to null & leg returns to 1
+    state = undoLastX01Action(state);
+    expect(state.currentLegNumber).toBe(1);
+    expect(state.players[0].bestLegDarts).toBeNull();
+    expect(state.players[0].first9Darts).toBe(9);
+    expect(state.players[0].first9Points).toBe(360);
+
+    // Starting player index rotation on rematch init
+    const rotated = createInitialX01State(
+      [p1, p2],
+      { mode: 501, legsToWin: 1, outMode: 'double', inMode: 'straight' },
+      1
+    );
+    expect(rotated.currentPlayerIndex).toBe(1);
+    expect(rotated.legStarterIndex).toBe(1);
+  });
 });
 
 describe('Cricket Engine (Standard & Cut-Throat)', () => {

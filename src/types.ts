@@ -19,6 +19,8 @@ export interface AppSettings {
   defaultInputMode: InputMode;
   autoAdvanceTurn: boolean;
   keepScreenAwake: boolean;
+  checkoutTrainerBestQuote?: number;
+  checkoutTrainerBestStreak?: number;
 }
 
 export interface Statistiken {
@@ -37,6 +39,10 @@ export interface Statistiken {
   highestScore: number;
   highestCheckout: number;
   averageHistory: number[];
+  first9Darts: number;
+  first9Points: number;
+  first9Average: number;
+  bestLegDarts: number | null;
   cricketSpiele: number;
   cricketSiege: number;
   cricketStandardSpiele: number;
@@ -83,6 +89,10 @@ export interface X01MatchPlayerSummary {
   matchPointsScored: number;
   matchDartsThrown: number;
   matchAverage: number;
+  first9Darts: number;
+  first9Points: number;
+  first9Average: number;
+  bestLegDarts: number | null;
   count180: number;
   count140Plus: number;
   count100Plus: number;
@@ -108,6 +118,10 @@ export interface MatchParticipantRecord {
   // X01 fields
   legsWon?: number;
   average?: number;
+  first9Average?: number;
+  checkoutPercent?: number;
+  bestVisit?: number;
+  bestLegDarts?: number;
   count180?: number;
   highestCheckout?: number;
   // Cricket fields

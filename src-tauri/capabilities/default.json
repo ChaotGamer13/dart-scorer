@@ -1,11 +1,12 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Minimale Capabilities für Dart Scorer Pro",
-  "windows": ["main"],
+  "description": "Minimale Capabilities für Haupt- und Scoreboard-Fenster",
+  "windows": ["main", "scoreboard"],
   "permissions": [
     "core:default",
     "core:window:allow-set-fullscreen",
-    "core:window:allow-is-fullscreen"
+    "core:window:allow-is-fullscreen",
+    "core:event:default"
   ]
 }

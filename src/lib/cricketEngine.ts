@@ -43,8 +43,13 @@ function cloneSnapshot(state: CricketSnapshot): CricketSnapshot {
 
 export function createInitialCricketState(
   profiles: SpielerProfil[],
-  config: CricketConfig
+  config: CricketConfig,
+  startingPlayerIndex: number = 0
 ): CricketEngineState {
+  const safeStarter =
+    profiles.length > 0
+      ? ((startingPlayerIndex % profiles.length) + profiles.length) % profiles.length
+      : 0;
   const initialMarks = (): Record<number, number> =>
     CRICKET_TARGETS.reduce<Record<number, number>>((acc, target) => {
       acc[target] = 0;
@@ -61,7 +66,7 @@ export function createInitialCricketState(
       dartsThrown: 0,
       totalMarks: 0,
     })),
-    currentPlayerIndex: 0,
+    currentPlayerIndex: safeStarter,
     currentThrows: [],
     winnerId: null,
     history: [],

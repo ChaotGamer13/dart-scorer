@@ -1,10 +1,12 @@
 import React, { useEffect } from 'react';
 import { useSettings } from '../hooks/useSettings';
 import { useIsDesktop } from '../hooks/usePlatform';
-import { BotIcon, GameIcon, ProfileIcon, SettingsIcon } from '../components/MenuIcons';
+import { BotIcon, GameIcon, ProfileIcon, SettingsIcon, TargetIcon } from '../components/MenuIcons';
 
 interface MainMenuProps {
-  onNavigate: (screen: 'setup' | 'bot-setup' | 'profiles' | 'settings') => void;
+  onNavigate: (
+    screen: 'setup' | 'bot-setup' | 'checkout-trainer' | 'profiles' | 'settings'
+  ) => void;
   resumableMatchLabel?: string | null;
   onResumeMatch?: () => void;
   onDiscardMatch?: () => void;
@@ -52,12 +54,14 @@ const MainMenu: React.FC<MainMenuProps> = ({
   const { playSound } = useSettings();
   const isDesktop = useIsDesktop();
 
-  const handleNavigation = (screen: 'setup' | 'bot-setup' | 'profiles' | 'settings') => {
+  const handleNavigation = (
+    screen: 'setup' | 'bot-setup' | 'checkout-trainer' | 'profiles' | 'settings'
+  ) => {
     playSound('click', 'ui');
     onNavigate(screen);
   };
 
-  // Desktop keyboard-first navigation: 1-4 open menu items, Enter resumes active match
+  // Desktop keyboard-first navigation: 1-5 open menu items, Enter resumes active match
   useEffect(() => {
     if (!isDesktop) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -75,8 +79,12 @@ const MainMenu: React.FC<MainMenuProps> = ({
       } else if (e.key === '3') {
         e.preventDefault();
         playSound('click', 'ui');
-        onNavigate('profiles');
+        onNavigate('checkout-trainer');
       } else if (e.key === '4') {
+        e.preventDefault();
+        playSound('click', 'ui');
+        onNavigate('profiles');
+      } else if (e.key === '5') {
         e.preventDefault();
         playSound('click', 'ui');
         onNavigate('settings');
@@ -125,7 +133,7 @@ const MainMenu: React.FC<MainMenuProps> = ({
           </div>
         </div>
       )}
-      <div className="w-full max-w-5xl grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+      <div className="w-full max-w-5xl grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
         <MenuTile
           onClick={() => handleNavigation('setup')}
           icon={<GameIcon />}
@@ -143,10 +151,18 @@ const MainMenu: React.FC<MainMenuProps> = ({
           subtitle="Match gegen KI-Gegner mit Ziel-Average (Ø 25–110)"
         />
         <MenuTile
+          onClick={() => handleNavigation('checkout-trainer')}
+          icon={<TargetIcon />}
+          tag="Training"
+          shortcut={isDesktop ? '3' : undefined}
+          title="Checkout-Trainer"
+          subtitle="Finish-Training (41–170), Streak & Quote"
+        />
+        <MenuTile
           onClick={() => handleNavigation('profiles')}
           icon={<ProfileIcon />}
           tag="Daten"
-          shortcut={isDesktop ? '3' : undefined}
+          shortcut={isDesktop ? '4' : undefined}
           title="Profile & Statistiken"
           subtitle="Spieler, 3-Dart-Avg, Cricket-MPR & Match-Historie"
         />
@@ -154,7 +170,7 @@ const MainMenu: React.FC<MainMenuProps> = ({
           onClick={() => handleNavigation('settings')}
           icon={<SettingsIcon />}
           tag="System"
-          shortcut={isDesktop ? '4' : undefined}
+          shortcut={isDesktop ? '5' : undefined}
           title="Einstellungen & Speicher"
           subtitle={
             isDesktop

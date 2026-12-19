@@ -1,0 +1,300 @@
+import React, { useEffect, useState } from 'react';
+import { CRICKET_TARGETS, PLAYER_ACCENT_COLORS } from '../lib/constants';
+import { ScoreboardStatePayload } from '../lib/scoreboard';
+import { getPlatformBridge } from '../platform';
+import { useFullscreenToggle } from '../hooks/usePlatform';
+import CricketMark from '../components/CricketMark';
+
+const ScoreboardScreen: React.FC = () => {
+  const [state, setState] = useState<ScoreboardStatePayload>({ mode: 'idle' });
+  const [overlayText, setOverlayText] = useState<{ label: string; sub?: string; tone: 'win' | 'bust' } | null>(null);
+  const toggleFullscreen = useFullscreenToggle();
+
+  // Subscribe to live state updates via PlatformBridge (no direct Tauri imports!)
+  useEffect(() => {
+    let active = true;
+    let unlisten: (() => void) | null = null;
+    const bridge = getPlatformBridge();
+    if (!bridge.subscribeGameState) return;
+
+    void bridge.subscribeGameState((payload) => {
+      if (!active) return;
+      setState(payload);
+    }).then((fn) => {
+      if (!active) {
+        fn();
+      } else {
+        unlisten = fn;
+      }
+    });
+
+    return () => {
+      active = false;
+      unlisten?.();
+    };
+  }, []);
+
+  // F11 fullscreen support in the TV window
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'F11') {
+        e.preventDefault();
+        void toggleFullscreen();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [toggleFullscreen]);
+
+  // Brief animated overlay on significant X01 events
+  useEffect(() => {
+    if (state.mode !== 'x01' || !state.lastEvent) return;
+    const ev = state.lastEvent;
+    if (ev.type === 'ton_180') {
+      setOverlayText({ label: '180!', sub: ev.playerName, tone: 'win' });
+    } else if (ev.type === 'bust') {
+      setOverlayText({ label: 'BUST', sub: ev.playerName, tone: 'bust' });
+    } else if (ev.type === 'leg_won') {
+      const high = ev.checkout >= 100 ? ` · HIGH FINISH ${ev.checkout}` : ` · CO ${ev.checkout}`;
+      setOverlayText({
+        label: `LEG GEWONNEN`,
+        sub: `${ev.playerName} (${ev.darts}D${high})`,
+        tone: 'win',
+      });
+    } else if (ev.type === 'match_won') {
+      setOverlayText({
+        label: 'GAME SHOT & MATCH',
+        sub: `${ev.playerName} · CO ${ev.checkout}`,
+        tone: 'win',
+      });
+    }
+
+    const duration = ev.type === 'match_won' ? 6000 : 2200;
+    const timer = window.setTimeout(() => setOverlayText(null), duration);
+    return () => window.clearTimeout(timer);
+  }, [state]);
+
+  return (
+    <div className="h-[100dvh] w-screen overflow-hidden flex flex-col bg-canvas text-ink select-none p-6">
+      {/* Minimal Header */}
+      <header className="flex-none flex items-center justify-between border-b border-line pb-3 mb-5">
+        <div className="flex items-center gap-3">
+          <span className="inline-block w-3 h-3 rounded-full bg-board-green" />
+          <span className="text-xl font-black uppercase tracking-widest text-ink">
+            DART SCORER <span className="text-accent">PRO</span>
+          </span>
+          {state.mode === 'x01' && (
+            <span className="ml-3 text-base font-bold uppercase tracking-wider text-ink-muted tabular-nums">
+              {state.startMode} · Leg {state.legNumber}/{state.maxLegs} · {state.outLabel}
+              {state.inLabel === 'Double-In' ? ' · Double-In' : ''}
+            </span>
+          )}
+          {state.mode === 'cricket' && (
+            <span className="ml-3 text-base font-bold uppercase tracking-wider text-ink-muted">
+              Cricket · {state.variantLabel}
+            </span>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={() => void toggleFullscreen()}
+          className="px-3 py-1 rounded border border-line bg-panel text-xs font-bold uppercase tracking-wider text-ink-muted hover:text-ink transition-colors"
+        >
+          Vollbild <span className="kbd-badge ml-1">F11</span>
+        </button>
+      </header>
+
+      {/* Idle State */}
+      {state.mode === 'idle' && (
+        <div className="flex-grow flex flex-col items-center justify-center text-center gap-4">
+          <p className="text-sm font-bold uppercase tracking-[0.25em] text-accent">
+            TV-Scoreboard verbunden
+          </p>
+          <h1 className="text-5xl font-black text-ink">Bereit für das nächste Match</h1>
+          <p className="text-lg text-ink-muted max-w-xl">
+            Starte im Hauptfenster ein X01- oder Cricket-Match — die Anzeige synchronisiert sich live.
+          </p>
+        </div>
+      )}
+
+      {/* X01 TV View */}
+      {state.mode === 'x01' && (
+        <div className="flex-grow min-h-0 flex flex-col gap-5">
+          <div
+            className={`flex-grow min-h-0 grid gap-5 ${
+              state.players.length <= 2 ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-2'
+            }`}
+          >
+            {state.players.map((p, idx) => {
+              const isActive = idx === state.currentPlayerIndex;
+              const accentHex = PLAYER_ACCENT_COLORS[idx % PLAYER_ACCENT_COLORS.length];
+              return (
+                <div
+                  key={p.id}
+                  className={`rounded-xl border-2 p-7 flex flex-col justify-between transition-all ${
+                    isActive
+                      ? 'bg-panel border-line-strong border-l-8 shadow-xl'
+                      : 'bg-panel/50 border-line opacity-70'
+                  }`}
+                  style={{ borderLeftColor: isActive ? accentHex : undefined }}
+                >
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="min-w-0">
+                      <p
+                        className={`text-3xl lg:text-4xl font-black truncate ${
+                          isActive ? 'text-ink' : 'text-ink-muted'
+                        }`}
+                      >
+                        {p.name}
+                      </p>
+                      <p className="text-lg font-bold text-ink-muted tabular-nums mt-1">
+                        Ø {p.matchAverage.toFixed(1)} · {p.legDartsThrown}D
+                        {p.lastVisitDisplay.length > 0 && (
+                          <span className="ml-3 text-ink/70">
+                            Letzte: {p.lastVisitDisplay.join(' ')}
+                          </span>
+                        )}
+                      </p>
+                    </div>
+                    {state.legsToWin > 1 && (
+                      <div className="px-4 py-2 rounded-lg bg-surface border border-line text-center shrink-0">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+                          Legs
+                        </p>
+                        <p className="text-3xl font-black tabular-nums text-accent leading-none mt-0.5">
+                          {p.legsWon}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex items-baseline justify-between gap-4 mt-4">
+                    <span className="text-8xl lg:text-[9rem] font-black tracking-tight tabular-nums leading-none text-ink">
+                      {p.score}
+                    </span>
+                    {isActive && state.checkoutSuggestion && (
+                      <div className="px-5 py-3 rounded-lg bg-board-green/20 border-2 border-board-green text-board-green text-2xl lg:text-3xl font-black tabular-nums whitespace-nowrap">
+                        {state.checkoutSuggestion}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Current Turn Bar */}
+          <div className="flex-none terminal-panel rounded-xl px-7 py-4 flex items-center justify-between gap-6">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-widest text-ink-muted">
+                Aktuelle Aufnahme
+              </p>
+              <p className="text-4xl font-black tabular-nums text-accent leading-none mt-1">
+                {state.turnScore}
+              </p>
+            </div>
+            <div className="flex gap-3">
+              {[0, 1, 2].map((i) => (
+                <div
+                  key={i}
+                  className="w-28 h-16 terminal-surface rounded-lg flex items-center justify-center"
+                >
+                  <span className="text-3xl font-black tabular-nums text-ink">
+                    {state.currentThrows[i] || (
+                      <span className="text-ink-muted/35 text-lg font-normal">D{i + 1}</span>
+                    )}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Cricket TV View */}
+      {state.mode === 'cricket' && (
+        <div className="flex-grow min-h-0 flex flex-col gap-5">
+          <div className="flex-grow min-h-0 terminal-panel rounded-xl overflow-hidden flex flex-col">
+            <table className="w-full h-full text-center border-collapse tabular-nums">
+              <thead>
+                <tr className="border-b-2 border-line bg-surface">
+                  <th className="py-4 px-5 text-xl font-black uppercase tracking-wider text-ink-muted w-32">
+                    Ziel
+                  </th>
+                  {state.players.map((p, idx) => (
+                    <th
+                      key={p.id}
+                      className={`py-4 px-4 border-l border-line ${
+                        idx === state.currentPlayerIndex ? 'bg-accent/15 text-ink' : 'text-ink-muted'
+                      }`}
+                    >
+                      <p className="text-2xl lg:text-3xl font-black truncate">{p.name}</p>
+                      <p className="text-lg font-bold text-accent mt-1">
+                        {p.score} Pkt. · MPR {p.mpr.toFixed(2)}
+                      </p>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {CRICKET_TARGETS.map((target) => {
+                  const allClosed = state.players.every((p) => (p.marks[target] ?? 0) >= 3);
+                  return (
+                    <tr
+                      key={target}
+                      className={`border-b border-line last:border-b-0 ${allClosed ? 'opacity-35' : ''}`}
+                    >
+                      <td className="py-2 px-5 text-3xl lg:text-4xl font-black text-ink bg-surface/50">
+                        {target === 25 ? 'BULL' : target}
+                      </td>
+                      {state.players.map((p, idx) => (
+                        <td
+                          key={p.id}
+                          className={`py-2 px-4 border-l border-line text-3xl ${
+                            idx === state.currentPlayerIndex ? 'bg-accent/10' : ''
+                          }`}
+                        >
+                          <div className="scale-150 inline-block">
+                            <CricketMark count={p.marks[target] ?? 0} />
+                          </div>
+                        </td>
+                      ))}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {state.winnerName && (
+            <div className="flex-none text-center py-4 rounded-xl bg-board-green/20 border-2 border-board-green text-board-green text-3xl font-black uppercase tracking-wider">
+              SIEG · {state.winnerName}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Event Overlay */}
+      {overlayText && (
+        <div className="fixed inset-0 pointer-events-none flex items-center justify-center z-50">
+          <div
+            className={`px-14 py-9 rounded-2xl border-4 shadow-2xl text-center animate-event-pulse backdrop-blur-sm ${
+              overlayText.tone === 'bust'
+                ? 'bg-canvas/90 border-board-red text-board-red'
+                : 'bg-canvas/90 border-board-green text-board-green'
+            }`}
+          >
+            <p className="text-7xl lg:text-8xl font-black tracking-tight leading-none">
+              {overlayText.label}
+            </p>
+            {overlayText.sub && (
+              <p className="text-2xl lg:text-3xl font-bold text-ink mt-3">{overlayText.sub}</p>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default ScoreboardScreen;

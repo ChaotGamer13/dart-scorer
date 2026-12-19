@@ -2,7 +2,7 @@ import React, { ChangeEvent, useEffect, useRef, useState } from 'react';
 import { useSettings } from '../hooks/useSettings';
 import { AppSettings, BackupEntry, SpielerProfil } from '../types';
 import { MAX_BACKUP_BYTES, buildBackupJson, parseBackupJson } from '../lib/storage';
-import { StorageInfo, getPlatformBridge } from '../platform';
+import { StorageInfo, UpdateInfo, getPlatformBridge } from '../platform';
 import ConfirmationModal from '../components/ConfirmationModal';
 import ScreenHeader from '../components/ui/ScreenHeader';
 import ToggleSwitch from '../components/ui/ToggleSwitch';
@@ -79,6 +79,41 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const [backups, setBackups] = useState<BackupEntry[]>([]);
   const [pendingRestoreFile, setPendingRestoreFile] = useState<string | null>(null);
   const [storageBusy, setStorageBusy] = useState(false);
+  const [updateChecking, setUpdateChecking] = useState(false);
+  const [foundUpdate, setFoundUpdate] = useState<UpdateInfo | null>(null);
+  const [updateStatus, setUpdateStatus] = useState<string | null>(null);
+  const [installingUpdate, setInstallingUpdate] = useState(false);
+
+  const handleCheckUpdates = async () => {
+    if (!bridge.checkForUpdates) return;
+    setUpdateChecking(true);
+    setUpdateStatus(null);
+    try {
+      const info = await bridge.checkForUpdates();
+      if (info) {
+        setFoundUpdate(info);
+        setUpdateStatus(`Neue Version v${info.version} verfügbar.`);
+      } else {
+        setFoundUpdate(null);
+        setUpdateStatus('Du nutzt bereits die aktuellste Version (oder bist offline).');
+      }
+    } finally {
+      setUpdateChecking(false);
+    }
+  };
+
+  const handleInstallFoundUpdate = async () => {
+    if (!bridge.downloadAndInstallUpdate) return;
+    setInstallingUpdate(true);
+    setUpdateStatus('Lade Update herunter…');
+    const res = await bridge.downloadAndInstallUpdate((pct) => {
+      setUpdateStatus(pct !== null ? `Lade Update herunter… ${pct}%` : 'Installiere Update…');
+    });
+    if (!res.ok) {
+      setInstallingUpdate(false);
+      setUpdateStatus(res.error ?? 'Update konnte nicht installiert werden.');
+    }
+  };
 
   const refreshStorageInfo = async () => {
     if (bridge.getStorageInfo) {
@@ -540,6 +575,39 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
                       </div>
                     ))}
                   </div>
+                </div>
+              )}
+
+              {bridge.supportsAutoUpdate && (
+                <div className="mt-3 pt-3 border-t border-line">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-ink-muted mb-2">
+                    App-Updates (GitHub Releases)
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={updateChecking || installingUpdate}
+                      onClick={() => void handleCheckUpdates()}
+                      className="min-h-[38px] px-4 rounded-md font-bold text-xs uppercase tracking-wider border border-line bg-surface hover:bg-surface-hover text-ink transition-colors disabled:opacity-40"
+                    >
+                      {updateChecking ? 'Prüfe…' : 'Nach Updates suchen'}
+                    </button>
+                    {foundUpdate && (
+                      <button
+                        type="button"
+                        disabled={installingUpdate}
+                        onClick={() => void handleInstallFoundUpdate()}
+                        className="min-h-[38px] px-4 rounded-md font-bold text-xs uppercase tracking-wider bg-board-green hover:bg-board-green-hover text-sisal transition-colors disabled:opacity-40"
+                      >
+                        {installingUpdate
+                          ? 'Installiere…'
+                          : `v${foundUpdate.version} installieren`}
+                      </button>
+                    )}
+                  </div>
+                  {updateStatus && (
+                    <p className="mt-2 text-xs text-ink-muted font-medium">{updateStatus}</p>
+                  )}
                 </div>
               )}
             </>

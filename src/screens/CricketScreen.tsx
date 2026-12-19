@@ -1,7 +1,9 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { CricketConfig, CricketMatchPlayerSummary, SpielerProfil } from '../types';
 import { CRICKET_TARGETS } from '../lib/constants';
 import { CricketEngineState } from '../lib/cricketEngine';
+import { buildCricketScoreboardState } from '../lib/scoreboard';
+import { getPlatformBridge } from '../platform';
 import { useCricketGame } from '../hooks/useCricketGame';
 import { useSettings } from '../hooks/useSettings';
 import { useWakeLock } from '../hooks/useWakeLock';
@@ -36,6 +38,7 @@ const CricketScreen: React.FC<CricketScreenProps> = ({
   const savedMatchRef = useRef(false);
 
   const {
+    engine,
     playerStates,
     currentPlayer,
     currentThrows,
@@ -53,6 +56,13 @@ const CricketScreen: React.FC<CricketScreenProps> = ({
   const isModalOpen = showCancelModal || winner !== null;
 
   useUndoShortcut(!isModalOpen && canUndo, handleUndo);
+
+  // Sync live Cricket state to optional TV scoreboard window via PlatformBridge
+  useEffect(() => {
+    const bridge = getPlatformBridge();
+    if (!bridge.supportsScoreboard || !bridge.emitGameState) return;
+    void bridge.emitGameState(buildCricketScoreboardState(engine, config));
+  }, [engine, config]);
 
   if (!currentPlayer) {
     return (
@@ -166,13 +176,14 @@ const CricketScreen: React.FC<CricketScreenProps> = ({
         <WinnerModal
           winnerName={winner.name}
           winnerText={`gewinnt Cricket (${config.variant === 'cutthroat' ? 'Cut-Throat' : 'Standard'}) mit ${winner.score} Punkten`}
-          onRematch={() => {
+          showRotateStarterToggle={players.length > 1}
+          onRematch={(rotateStarter) => {
             if (!savedMatchRef.current) {
               onRecordMatch(winner.id, matchSummary);
               savedMatchRef.current = true;
             }
             savedMatchRef.current = false;
-            handleRematch();
+            handleRematch(rotateStarter);
           }}
           onClose={() => {
             if (!savedMatchRef.current) {

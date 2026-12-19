@@ -1,5 +1,13 @@
 import { invoke } from '@tauri-apps/api/core';
+import { emit, listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
+import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
+import { check } from '@tauri-apps/plugin-updater';
+import { relaunch } from '@tauri-apps/plugin-process';
+import {
+  ScoreboardStatePayload,
+  validateScoreboardState,
+} from '../lib/scoreboard';
 import {
   ActiveMatchSnapshot,
   AppSettings,
@@ -22,6 +30,7 @@ import {
   SaveResult,
   StorageChangeResult,
   StorageInfo,
+  UpdateInfo,
 } from './PlatformBridge';
 
 interface RawMatchPayload {
@@ -33,6 +42,13 @@ interface RawMatchPayload {
 }
 
 export { isTauriRuntime };
+
+const SCOREBOARD_LABEL = 'scoreboard';
+const SCOREBOARD_EVENT = 'dart-scorer:scoreboard-state';
+const SCOREBOARD_READY_EVENT = 'dart-scorer:scoreboard-ready';
+
+let lastEmittedScoreboardState: ScoreboardStatePayload = { mode: 'idle' };
+let readyUnlisten: (() => void) | null = null;
 
 export const tauriBridge: PlatformBridge = {
   runtime: 'desktop',
@@ -231,5 +247,158 @@ export const tauriBridge: PlatformBridge = {
     const isFull = await win.isFullscreen();
     await win.setFullscreen(!isFull);
     return !isFull;
+  },
+
+  supportsScoreboard: true,
+
+  async openScoreboardWindow(): Promise<SaveResult> {
+    try {
+      const existing = await WebviewWindow.getByLabel(SCOREBOARD_LABEL);
+      if (existing) {
+        await existing.setFocus();
+        await emit(SCOREBOARD_EVENT, lastEmittedScoreboardState);
+        return { ok: true };
+      }
+
+      if (!readyUnlisten) {
+        readyUnlisten = await listen(SCOREBOARD_READY_EVENT, () => {
+          void emit(SCOREBOARD_EVENT, lastEmittedScoreboardState);
+        });
+      }
+
+      const win = new WebviewWindow(SCOREBOARD_LABEL, {
+        url: '/?view=scoreboard',
+        title: 'Dart Scorer Pro — TV Scoreboard',
+        width: 1280,
+        height: 720,
+        minWidth: 800,
+        minHeight: 500,
+        center: true,
+        resizable: true,
+      });
+
+      await new Promise<void>((resolve, reject) => {
+        void win.once('tauri://created', () => resolve());
+        void win.once('tauri://error', (e) =>
+          reject(new Error(typeof e.payload === 'string' ? e.payload : 'Fenster konnte nicht geöffnet werden.'))
+        );
+      });
+
+      return { ok: true };
+    } catch (error) {
+      console.error('Failed to open scoreboard window', error);
+      return {
+        ok: false,
+        error: error instanceof Error ? error.message : 'Scoreboard-Fenster konnte nicht geöffnet werden.',
+      };
+    }
+  },
+
+  async closeScoreboardWindow(): Promise<SaveResult> {
+    try {
+      const existing = await WebviewWindow.getByLabel(SCOREBOARD_LABEL);
+      if (existing) {
+        await existing.close();
+      }
+      return { ok: true };
+    } catch (error) {
+      console.error('Failed to close scoreboard window', error);
+      return { ok: false, error: 'Scoreboard-Fenster konnte nicht geschlossen werden.' };
+    }
+  },
+
+  async isScoreboardOpen(): Promise<boolean> {
+    try {
+      const existing = await WebviewWindow.getByLabel(SCOREBOARD_LABEL);
+      return existing !== null;
+    } catch {
+      return false;
+    }
+  },
+
+  async emitGameState(payload: ScoreboardStatePayload): Promise<void> {
+    lastEmittedScoreboardState = payload;
+    try {
+      await emit(SCOREBOARD_EVENT, payload);
+    } catch (error) {
+      console.error('Failed to emit scoreboard state', error);
+    }
+  },
+
+  async subscribeGameState(
+    callback: (payload: ScoreboardStatePayload) => void
+  ): Promise<() => void> {
+    const unlisten = await listen<unknown>(SCOREBOARD_EVENT, (event) => {
+      const validated = validateScoreboardState(event.payload);
+      if (validated) {
+        callback(validated);
+      }
+    });
+    // Ask main window for the latest live state immediately
+    void emit(SCOREBOARD_READY_EVENT, {});
+    return unlisten;
+  },
+
+  supportsAutoUpdate: true,
+
+  async checkForUpdates(): Promise<UpdateInfo | null> {
+    try {
+      const update = await check();
+      if (!update) return null;
+      return {
+        version: update.version,
+        body: update.body ?? '',
+        date: update.date,
+      };
+    } catch (error) {
+      // Offline mode at the dartboard or GitHub unreachable — fail silently without crashing
+      console.warn('Update check skipped/failed (offline or unreachable):', error);
+      return null;
+    }
+  },
+
+  async downloadAndInstallUpdate(
+    onProgress?: (percent: number | null) => void
+  ): Promise<SaveResult> {
+    try {
+      const update = await check();
+      if (!update) {
+        return { ok: false, error: 'Kein Update verfügbar.' };
+      }
+
+      let totalBytes: number | null = null;
+      let downloadedBytes = 0;
+
+      await update.downloadAndInstall((event) => {
+        if (event.event === 'Started') {
+          totalBytes =
+            typeof event.data.contentLength === 'number' && event.data.contentLength > 0
+              ? event.data.contentLength
+              : null;
+          onProgress?.(totalBytes ? 0 : null);
+        } else if (event.event === 'Progress') {
+          downloadedBytes += event.data.chunkLength;
+          if (totalBytes) {
+            onProgress?.(Math.min(100, Math.round((downloadedBytes / totalBytes) * 100)));
+          } else {
+            onProgress?.(null);
+          }
+        } else if (event.event === 'Finished') {
+          onProgress?.(100);
+        }
+      });
+
+      await relaunch();
+      return { ok: true };
+    } catch (error) {
+      console.error('Update download/install failed:', error);
+      return {
+        ok: false,
+        error:
+          error instanceof Error
+            ? `Update fehlgeschlagen: ${error.message}`
+            : 'Update konnte nicht installiert werden.',
+      };
+    }
   },
 };

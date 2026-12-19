@@ -5,6 +5,7 @@ import {
   MatchRecord,
   SpielerProfil,
 } from '../types';
+import { ScoreboardStatePayload } from '../lib/scoreboard';
 
 export interface SaveResult {
   ok: boolean;
@@ -33,6 +34,12 @@ export interface BackupCreateResult {
   error?: string;
 }
 
+export interface UpdateInfo {
+  version: string;
+  body: string;
+  date?: string;
+}
+
 export interface PlatformBridge {
   readonly runtime: 'web' | 'desktop';
   loadPlayersSync?: () => SpielerProfil[];
@@ -55,4 +62,13 @@ export interface PlatformBridge {
   listBackups?: () => Promise<BackupEntry[]>;
   restoreBackup?: (fileName: string) => Promise<SaveResult>;
   toggleFullscreen?: () => Promise<boolean>;
+  supportsScoreboard?: boolean;
+  openScoreboardWindow?: () => Promise<SaveResult>;
+  closeScoreboardWindow?: () => Promise<SaveResult>;
+  isScoreboardOpen?: () => Promise<boolean>;
+  emitGameState?: (payload: ScoreboardStatePayload) => Promise<void>;
+  subscribeGameState?: (callback: (payload: ScoreboardStatePayload) => void) => Promise<() => void>;
+  supportsAutoUpdate?: boolean;
+  checkForUpdates?: () => Promise<UpdateInfo | null>;
+  downloadAndInstallUpdate?: (onProgress?: (percent: number | null) => void) => Promise<SaveResult>;
 }

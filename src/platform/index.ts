@@ -4,6 +4,7 @@ import {
   SaveResult,
   StorageChangeResult,
   StorageInfo,
+  UpdateInfo,
 } from './PlatformBridge';
 import { webBridge } from './webBridge';
 
@@ -23,4 +24,5 @@ export type {
   SaveResult,
   StorageChangeResult,
   StorageInfo,
+  UpdateInfo,
 };

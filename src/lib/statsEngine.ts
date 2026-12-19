@@ -72,6 +72,18 @@ export function applyX01MatchToProfiles(
     const checkoutQuote =
       checkoutVersuche > 0 ? (checkoutTreffer / checkoutVersuche) * 100 : prev.checkoutQuote;
 
+    const first9Darts = prev.first9Darts + matchData.first9Darts;
+    const first9Points = prev.first9Points + matchData.first9Points;
+    const first9Average =
+      first9Darts > 0 ? (first9Points / first9Darts) * 3 : prev.first9Average;
+
+    const bestLegDarts =
+      matchData.bestLegDarts !== null
+        ? prev.bestLegDarts === null
+          ? matchData.bestLegDarts
+          : Math.min(prev.bestLegDarts, matchData.bestLegDarts)
+        : prev.bestLegDarts;
+
     return {
       ...profile,
       statistiken: {
@@ -91,6 +103,10 @@ export function applyX01MatchToProfiles(
         highestScore: Math.max(prev.highestScore, matchData.highestVisit),
         highestCheckout: Math.max(prev.highestCheckout, matchData.highestCheckout),
         averageHistory: [...prev.averageHistory.slice(-19), matchData.matchAverage],
+        first9Darts,
+        first9Points,
+        first9Average,
+        bestLegDarts,
       },
     };
   });

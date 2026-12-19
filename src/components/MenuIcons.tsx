@@ -27,3 +27,11 @@ export const BotIcon: React.FC = () => (
     <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v4M9 13h.01M15 13h.01M9 16h6" />
   </svg>
 );
+
+export const TargetIcon: React.FC = () => (
+  <svg xmlns="http://www.w3.org/2000/svg" className="h-full w-full" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+    <path strokeLinecap="round" strokeLinejoin="round" d="M12 3v3m0 12v3M3 12h3m12 0h3" />
+    <circle cx="12" cy="12" r="6" />
+    <circle cx="12" cy="12" r="1.5" fill="currentColor" />
+  </svg>
+);

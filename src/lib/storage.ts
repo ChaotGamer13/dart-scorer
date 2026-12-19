@@ -93,6 +93,18 @@ export function sanitizeSettings(
     defaultInputMode,
     autoAdvanceTurn: bool('autoAdvanceTurn', fallback.autoAdvanceTurn),
     keepScreenAwake: bool('keepScreenAwake', fallback.keepScreenAwake),
+    checkoutTrainerBestQuote: hasOwn('checkoutTrainerBestQuote')
+      ? clampNumber(obj.checkoutTrainerBestQuote, 0, 100, fallback.checkoutTrainerBestQuote ?? 0)
+      : (fallback.checkoutTrainerBestQuote ?? 0),
+    checkoutTrainerBestStreak: hasOwn('checkoutTrainerBestStreak')
+      ? clampNumber(
+          obj.checkoutTrainerBestStreak,
+          0,
+          100000,
+          fallback.checkoutTrainerBestStreak ?? 0,
+          true
+        )
+      : (fallback.checkoutTrainerBestStreak ?? 0),
   };
 }
 
@@ -108,6 +120,8 @@ export const defaultSettings: AppSettings = {
   defaultInputMode: 'dart',
   autoAdvanceTurn: true,
   keepScreenAwake: true,
+  checkoutTrainerBestQuote: 0,
+  checkoutTrainerBestStreak: 0,
 };
 
 export function createEmptyStats(): Statistiken {
@@ -127,6 +141,10 @@ export function createEmptyStats(): Statistiken {
     highestScore: 0,
     highestCheckout: 0,
     averageHistory: [],
+    first9Darts: 0,
+    first9Points: 0,
+    first9Average: 0,
+    bestLegDarts: null,
     cricketSpiele: 0,
     cricketSiege: 0,
     cricketStandardSpiele: 0,
@@ -192,6 +210,18 @@ export function normalizePlayer(raw: unknown): SpielerProfil | null {
       ? (checkoutTreffer / checkoutVersuche) * 100
       : nonNegNum(rawStats.checkoutQuote, 100);
 
+  const first9Darts = nonNegInt(rawStats.first9Darts);
+  const first9Points = nonNegInt(rawStats.first9Points);
+  const first9Average =
+    first9Darts > 0
+      ? Math.min(180, (first9Points / first9Darts) * 3)
+      : nonNegNum(rawStats.first9Average, 180);
+  const rawBestLeg = rawStats.bestLegDarts;
+  const bestLegDarts =
+    typeof rawBestLeg === 'number' && Number.isFinite(rawBestLeg) && rawBestLeg >= 1
+      ? Math.round(rawBestLeg)
+      : null;
+
   return {
     id: Math.round(obj.id),
     name: trimmedName,
@@ -211,6 +241,10 @@ export function normalizePlayer(raw: unknown): SpielerProfil | null {
       highestScore: nonNegNum(rawStats.highestScore, 180),
       highestCheckout: nonNegNum(rawStats.highestCheckout, 180),
       averageHistory: history.slice(-20),
+      first9Darts,
+      first9Points,
+      first9Average,
+      bestLegDarts,
       cricketSpiele,
       cricketSiege,
       cricketStandardSpiele,
@@ -393,6 +427,22 @@ export function normalizeMatchRecord(raw: unknown): MatchRecord | null {
       isBot: typeof p.isBot === 'boolean' ? p.isBot : undefined,
       legsWon: typeof p.legsWon === 'number' && Number.isFinite(p.legsWon) ? p.legsWon : undefined,
       average: typeof p.average === 'number' && Number.isFinite(p.average) ? p.average : undefined,
+      first9Average:
+        typeof p.first9Average === 'number' && Number.isFinite(p.first9Average)
+          ? Math.max(0, Math.min(180, p.first9Average))
+          : undefined,
+      checkoutPercent:
+        typeof p.checkoutPercent === 'number' && Number.isFinite(p.checkoutPercent)
+          ? Math.max(0, Math.min(100, p.checkoutPercent))
+          : undefined,
+      bestVisit:
+        typeof p.bestVisit === 'number' && Number.isFinite(p.bestVisit)
+          ? Math.max(0, Math.min(180, p.bestVisit))
+          : undefined,
+      bestLegDarts:
+        typeof p.bestLegDarts === 'number' && Number.isFinite(p.bestLegDarts) && p.bestLegDarts > 0
+          ? Math.round(p.bestLegDarts)
+          : undefined,
       count180:
         typeof p.count180 === 'number' && Number.isFinite(p.count180) ? p.count180 : undefined,
       highestCheckout:

@@ -302,7 +302,22 @@ fn export_backup(
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .on_window_event(|window, event| {
+            if window.label() == "main" {
+                if let tauri::WindowEvent::CloseRequested { .. } = event {
+                    if let Some(sb) = window.app_handle().get_webview_window("scoreboard") {
+                        let _ = sb.close();
+                    }
+                }
+            }
+        })
         .setup(|app| {
+            #[cfg(desktop)]
+            {
+                app.handle()
+                    .plugin(tauri_plugin_updater::Builder::new().build())?;
+                app.handle().plugin(tauri_plugin_process::init())?;
+            }
             let config_dir = app
                 .path()
                 .app_config_dir()

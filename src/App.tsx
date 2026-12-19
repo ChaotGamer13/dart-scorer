@@ -7,7 +7,7 @@ import {
   SpielerProfil,
   X01MatchPlayerSummary,
 } from './types';
-import { getPlatformBridge } from './platform';
+import { UpdateInfo, getPlatformBridge } from './platform';
 import { X01EngineState, getOutModeLabel } from './lib/x01Engine';
 import { CricketEngineState } from './lib/cricketEngine';
 import MainMenu from './screens/MainMenu';
@@ -18,12 +18,22 @@ import GameScreen from './screens/GameScreen';
 import CricketScreen from './screens/CricketScreen';
 import StatisticsScreen from './screens/StatisticsScreen';
 import WelcomeScreen from './screens/WelcomeScreen';
+import CheckoutTrainerScreen from './screens/CheckoutTrainerScreen';
 import ConfirmationModal from './components/ConfirmationModal';
 import { useSettings } from './hooks/useSettings';
 import { useProfiles } from './hooks/useProfiles';
 import { useFullscreenToggle, useIsDesktop } from './hooks/usePlatform';
 
-type Screen = 'welcome' | 'main' | 'profiles' | 'settings' | 'setup' | 'bot-setup' | 'game' | 'stats';
+type Screen =
+  | 'welcome'
+  | 'main'
+  | 'profiles'
+  | 'settings'
+  | 'setup'
+  | 'bot-setup'
+  | 'checkout-trainer'
+  | 'game'
+  | 'stats';
 
 interface ActiveGameState {
   players: SpielerProfil[];
@@ -64,10 +74,64 @@ const App: React.FC = () => {
   const [resumableMatch, setResumableMatch] = useState<ActiveMatchSnapshot | null>(null);
   const [viewingPlayerId, setViewingPlayerId] = useState<number | null>(null);
   const [playerToDelete, setPlayerToDelete] = useState<SpielerProfil | null>(null);
+  const [scoreboardOpen, setScoreboardOpen] = useState(false);
+  const [availableUpdate, setAvailableUpdate] = useState<UpdateInfo | null>(null);
+  const [updateProgress, setUpdateProgress] = useState<number | null>(null);
+  const [updating, setUpdating] = useState(false);
+  const [updateError, setUpdateError] = useState<string | null>(null);
   const { replaceSettings } = useSettings();
   const gameStateRef = useRef<ActiveGameState | null>(gameState);
   const activeMatchEpochRef = useRef<number>(0);
   gameStateRef.current = gameState;
+
+  // Non-blocking background update check on Desktop startup (silent when offline)
+  useEffect(() => {
+    if (!bridge.supportsAutoUpdate || !bridge.checkForUpdates) return;
+    let cancelled = false;
+    void bridge
+      .checkForUpdates()
+      .then((info) => {
+        if (!cancelled && info) {
+          setAvailableUpdate(info);
+        }
+      })
+      .catch(() => {
+        // Offline / unreachable — never block or crash app startup
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [bridge]);
+
+  const handleInstallUpdate = async () => {
+    if (!bridge.downloadAndInstallUpdate) return;
+    setUpdating(true);
+    setUpdateError(null);
+    setUpdateProgress(0);
+    const res = await bridge.downloadAndInstallUpdate((pct) => setUpdateProgress(pct));
+    if (!res.ok) {
+      setUpdating(false);
+      setUpdateError(res.error ?? 'Update konnte nicht installiert werden.');
+    }
+  };
+
+  // Keep TV-Scoreboard button state synced when supported (Desktop only)
+  useEffect(() => {
+    if (!bridge.supportsScoreboard || !bridge.isScoreboardOpen) return;
+    void bridge.isScoreboardOpen().then(setScoreboardOpen);
+  }, [bridge, currentScreen]);
+
+  const handleToggleScoreboard = async () => {
+    if (!bridge.supportsScoreboard) return;
+    const isOpen = (await bridge.isScoreboardOpen?.()) ?? false;
+    if (isOpen) {
+      await bridge.closeScoreboardWindow?.();
+      setScoreboardOpen(false);
+    } else {
+      const res = await bridge.openScoreboardWindow?.();
+      setScoreboardOpen(Boolean(res?.ok));
+    }
+  };
 
   // Global F11 fullscreen toggle & Esc back-navigation for non-game screens (desktop keyboard-first)
   useEffect(() => {
@@ -90,6 +154,7 @@ const App: React.FC = () => {
         } else if (
           currentScreen === 'setup' ||
           currentScreen === 'bot-setup' ||
+          currentScreen === 'checkout-trainer' ||
           currentScreen === 'profiles' ||
           currentScreen === 'settings'
         ) {
@@ -219,6 +284,13 @@ const App: React.FC = () => {
               isBot: s.isBot,
               legsWon: s.legsWon,
               average: Number(s.matchAverage.toFixed(2)),
+              first9Average: Number(s.first9Average.toFixed(2)),
+              checkoutPercent:
+                s.checkoutAttempts > 0
+                  ? Number(((s.checkoutHits / s.checkoutAttempts) * 100).toFixed(1))
+                  : 0,
+              bestVisit: s.highestVisit,
+              bestLegDarts: s.bestLegDarts ?? undefined,
               count180: s.count180,
               highestCheckout: s.highestCheckout,
             })),
@@ -294,6 +366,9 @@ const App: React.FC = () => {
     setGameState(null);
     setResumableMatch(null);
     void bridge.clearActiveMatch();
+    if (bridge.supportsScoreboard) {
+      void bridge.emitGameState?.({ mode: 'idle' });
+    }
     setCurrentScreen('main');
   };
 
@@ -354,6 +429,8 @@ const App: React.FC = () => {
             onBack={() => setCurrentScreen('main')}
           />
         );
+      case 'checkout-trainer':
+        return <CheckoutTrainerScreen onBack={() => setCurrentScreen('main')} />;
       case 'game':
         if (gameState) {
           if (typeof gameState.config.mode === 'number') {
@@ -412,7 +489,7 @@ const App: React.FC = () => {
     if (currentScreen === 'main') {
       return (
         <>
-          <span className="inline-flex items-center gap-1"><span className="kbd-badge">1–4</span> Menü</span>
+          <span className="inline-flex items-center gap-1"><span className="kbd-badge">1–5</span> Menü</span>
           {resumableMatch && (
             <span className="inline-flex items-center gap-1"><span className="kbd-badge">↵</span> Fortsetzen</span>
           )}
@@ -452,6 +529,45 @@ const App: React.FC = () => {
         </div>
       )}
 
+      {availableUpdate && !isGameScreen && (
+        <div
+          role="status"
+          className="flex-none mx-5 mt-3 px-4 py-2.5 rounded-md border border-accent bg-accent/15 text-ink text-xs flex flex-wrap items-center justify-between gap-3 animate-panel-enter"
+        >
+          <div className="min-w-0">
+            <span className="font-black text-accent">
+              Update auf v{availableUpdate.version} verfügbar
+            </span>
+            {updating && (
+              <span className="ml-2 text-ink-muted tabular-nums">
+                {updateProgress !== null ? `Lade herunter… ${updateProgress}%` : 'Installiere…'}
+              </span>
+            )}
+            {updateError && (
+              <span className="ml-2 text-board-red font-semibold">{updateError}</span>
+            )}
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              disabled={updating}
+              onClick={() => void handleInstallUpdate()}
+              className="min-h-[32px] px-3 rounded bg-board-green hover:bg-board-green-hover text-sisal font-bold uppercase tracking-wider text-[11px] transition-colors disabled:opacity-40"
+            >
+              {updating ? 'Bitte warten…' : 'Jetzt installieren & neu starten'}
+            </button>
+            <button
+              type="button"
+              disabled={updating}
+              onClick={() => setAvailableUpdate(null)}
+              className="min-h-[32px] px-3 rounded border border-line bg-surface hover:bg-surface-hover text-ink-muted hover:text-ink font-bold uppercase tracking-wider text-[11px] transition-colors disabled:opacity-40"
+            >
+              Später
+            </button>
+          </div>
+        </div>
+      )}
+
       {!isGameScreen && players.length > 0 && (
         <header
           className={
@@ -473,15 +589,36 @@ const App: React.FC = () => {
           </div>
           <div className="flex items-center gap-2">
             {isDesktop ? (
-              <button
-                type="button"
-                onClick={() => void toggleFullscreen()}
-                title="Vollbild umschalten (F11)"
-                className="h-7 px-2.5 rounded border border-line bg-surface hover:bg-surface-hover text-[11px] font-bold uppercase tracking-wider text-ink-muted hover:text-ink flex items-center gap-1.5 transition-colors"
-              >
-                <span>Vollbild</span>
-                <span className="kbd-badge">F11</span>
-              </button>
+              <>
+                {bridge.supportsScoreboard && (
+                  <button
+                    type="button"
+                    onClick={() => void handleToggleScoreboard()}
+                    title="Zweitmonitor-TV-Scoreboard öffnen oder schließen"
+                    className={`h-7 px-2.5 rounded border text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors ${
+                      scoreboardOpen
+                        ? 'border-board-green bg-board-green/15 text-board-green'
+                        : 'border-line bg-surface hover:bg-surface-hover text-ink-muted hover:text-ink'
+                    }`}
+                  >
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        scoreboardOpen ? 'bg-board-green' : 'bg-ink-muted/50'
+                      }`}
+                    />
+                    <span>TV-Scoreboard</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => void toggleFullscreen()}
+                  title="Vollbild umschalten (F11)"
+                  className="h-7 px-2.5 rounded border border-line bg-surface hover:bg-surface-hover text-[11px] font-bold uppercase tracking-wider text-ink-muted hover:text-ink flex items-center gap-1.5 transition-colors"
+                >
+                  <span>Vollbild</span>
+                  <span className="kbd-badge">F11</span>
+                </button>
+              </>
             ) : (
               <span className="text-[11px] font-bold uppercase tracking-widest text-ink-muted hidden sm:inline">
                 Tournament Terminal

@@ -1,0 +1,171 @@
+import React from 'react';
+import { MatchRecord } from '../types';
+import BaseModal from './ui/BaseModal';
+
+interface MatchDetailModalProps {
+  match: MatchRecord;
+  onClose: () => void;
+}
+
+const formatDateTime = (iso: string): string => {
+  try {
+    return new Date(iso).toLocaleString('de-DE', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  } catch {
+    return iso;
+  }
+};
+
+const MatchDetailModal: React.FC<MatchDetailModalProps> = ({ match, onClose }) => {
+  const isX01 = match.mode === 'x01';
+  const participants = [...(match.summary.participants ?? [])].sort((a, b) => {
+    if (a.id === match.winnerId) return -1;
+    if (b.id === match.winnerId) return 1;
+    if (isX01) return (b.legsWon ?? 0) - (a.legsWon ?? 0) || (b.average ?? 0) - (a.average ?? 0);
+    return (b.mpr ?? 0) - (a.mpr ?? 0);
+  });
+
+  return (
+    <BaseModal
+      isOpen={true}
+      ariaLabel={`Match-Details: ${match.summary.variant}`}
+      onClose={onClose}
+      panelClassName="max-w-3xl max-h-[90vh] overflow-y-auto"
+    >
+      <div className="flex items-start justify-between gap-3 border-b border-line pb-3 mb-4">
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-widest text-accent">
+            Match-Details · {isX01 ? 'X01' : 'Cricket'}
+          </p>
+          <h2 className="text-lg sm:text-xl font-black text-ink mt-0.5">
+            {isX01 ? match.summary.variant : `Cricket · ${match.summary.variant}`}
+          </h2>
+          <p className="text-xs text-ink-muted tabular-nums mt-0.5">
+            {formatDateTime(match.playedAt)} · Sieger:{' '}
+            <span className="font-bold text-board-green">{match.summary.winnerName}</span>
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Schließen"
+          className="h-8 w-8 rounded border border-line bg-surface hover:bg-surface-hover text-ink-muted hover:text-ink flex items-center justify-center transition-colors shrink-0"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            className="h-4 w-4"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            strokeWidth={2.5}
+          >
+            <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div className="overflow-x-auto terminal-surface rounded-md">
+        <table className="w-full text-left border-collapse text-xs sm:text-sm tabular-nums">
+          <thead>
+            <tr className="border-b border-line bg-panel text-[10px] font-bold uppercase tracking-wider text-ink-muted">
+              <th className="py-2 px-3">Spieler</th>
+              {isX01 ? (
+                <>
+                  <th className="py-2 px-2.5 text-right">Legs</th>
+                  <th className="py-2 px-2.5 text-right">3-Dart-Avg</th>
+                  <th className="py-2 px-2.5 text-right">First-9-Avg</th>
+                  <th className="py-2 px-2.5 text-right">CO %</th>
+                  <th className="py-2 px-2.5 text-right">Best Visit</th>
+                  <th className="py-2 px-2.5 text-right">Best CO</th>
+                  <th className="py-2 px-2.5 text-right">Best Leg</th>
+                </>
+              ) : (
+                <>
+                  <th className="py-2 px-2.5 text-right">Punkte</th>
+                  <th className="py-2 px-2.5 text-right">MPR</th>
+                  <th className="py-2 px-2.5 text-right">Marks</th>
+                </>
+              )}
+            </tr>
+          </thead>
+          <tbody>
+            {participants.map((p) => {
+              const isWinner = p.id === match.winnerId;
+              return (
+                <tr
+                  key={p.id}
+                  className={`border-b border-line last:border-b-0 ${
+                    isWinner ? 'bg-board-green/10' : ''
+                  }`}
+                >
+                  <td className="py-2.5 px-3 font-bold text-ink whitespace-nowrap">
+                    {p.name}
+                    {isWinner && (
+                      <span className="ml-2 text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-board-green/20 border border-board-green text-board-green">
+                        Sieg
+                      </span>
+                    )}
+                  </td>
+                  {isX01 ? (
+                    <>
+                      <td className="py-2.5 px-2.5 text-right font-black text-ink">
+                        {p.legsWon ?? '—'}
+                      </td>
+                      <td className="py-2.5 px-2.5 text-right font-bold text-accent">
+                        {p.average !== undefined ? p.average.toFixed(2) : '—'}
+                      </td>
+                      <td className="py-2.5 px-2.5 text-right text-ink">
+                        {p.first9Average !== undefined ? p.first9Average.toFixed(2) : '—'}
+                      </td>
+                      <td className="py-2.5 px-2.5 text-right text-ink-muted">
+                        {p.checkoutPercent !== undefined ? `${p.checkoutPercent.toFixed(1)}%` : '—'}
+                      </td>
+                      <td className="py-2.5 px-2.5 text-right text-ink-muted">
+                        {p.bestVisit !== undefined ? p.bestVisit : '—'}
+                      </td>
+                      <td className="py-2.5 px-2.5 text-right text-ink-muted">
+                        {p.highestCheckout && p.highestCheckout > 0 ? p.highestCheckout : '—'}
+                      </td>
+                      <td className="py-2.5 px-2.5 text-right text-ink-muted">
+                        {p.bestLegDarts !== undefined ? `${p.bestLegDarts}D` : '—'}
+                      </td>
+                    </>
+                  ) : (
+                    <>
+                      <td className="py-2.5 px-2.5 text-right font-black text-ink">
+                        {p.score ?? '—'}
+                      </td>
+                      <td className="py-2.5 px-2.5 text-right font-bold text-accent">
+                        {p.mpr !== undefined ? p.mpr.toFixed(2) : '—'}
+                      </td>
+                      <td className="py-2.5 px-2.5 text-right text-ink-muted">
+                        {p.totalMarks ?? '—'}
+                      </td>
+                    </>
+                  )}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="mt-4 flex justify-end">
+        <button
+          type="button"
+          onClick={onClose}
+          className="min-h-[42px] px-5 rounded-md border border-line bg-surface hover:bg-surface-hover text-sm font-bold text-ink transition-colors"
+        >
+          Schließen
+        </button>
+      </div>
+    </BaseModal>
+  );
+};
+
+export default MatchDetailModal;
