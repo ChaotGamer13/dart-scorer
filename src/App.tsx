@@ -19,6 +19,7 @@ import CricketScreen from './screens/CricketScreen';
 import StatisticsScreen from './screens/StatisticsScreen';
 import WelcomeScreen from './screens/WelcomeScreen';
 import CheckoutTrainerScreen from './screens/CheckoutTrainerScreen';
+import Bobs27Screen from './screens/Bobs27Screen';
 import ConfirmationModal from './components/ConfirmationModal';
 import { useSettings } from './hooks/useSettings';
 import { useProfiles } from './hooks/useProfiles';
@@ -33,6 +34,7 @@ type Screen =
   | 'setup'
   | 'bot-setup'
   | 'checkout-trainer'
+  | 'bobs27'
   | 'game'
   | 'stats';
 
@@ -157,6 +159,7 @@ const App: React.FC = () => {
           currentScreen === 'setup' ||
           currentScreen === 'bot-setup' ||
           currentScreen === 'checkout-trainer' ||
+          currentScreen === 'bobs27' ||
           currentScreen === 'profiles' ||
           currentScreen === 'settings'
         ) {
@@ -440,6 +443,8 @@ const App: React.FC = () => {
         );
       case 'checkout-trainer':
         return <CheckoutTrainerScreen onBack={() => setCurrentScreen('main')} />;
+      case 'bobs27':
+        return <Bobs27Screen onBack={() => setCurrentScreen('main')} />;
       case 'game':
         if (gameState) {
           if (typeof gameState.config.mode === 'number') {
@@ -498,7 +503,7 @@ const App: React.FC = () => {
     if (currentScreen === 'main') {
       return (
         <>
-          <span className="inline-flex items-center gap-1"><span className="kbd-badge">1–5</span> {t('footer.menu')}</span>
+          <span className="inline-flex items-center gap-1"><span className="kbd-badge">1–6</span> {t('footer.menu')}</span>
           {resumableMatch && (
             <span className="inline-flex items-center gap-1"><span className="kbd-badge">↵</span> {t('footer.resume')}</span>
           )}

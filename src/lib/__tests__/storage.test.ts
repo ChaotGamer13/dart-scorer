@@ -334,5 +334,30 @@ describe('storage & webBridge', () => {
       },
     });
     expect(setsRecord?.summary.participants[0].setsWon).toBe(3);
+
+    // Bob's 27 settings sanitization
+    const bobsClean = sanitizeSettings(
+      {
+        bobs27BestScore: 245,
+        bobs27BestRound: 99,
+        bobs27BestCompletionRate: 150,
+      },
+      defaultSettings
+    );
+    expect(bobsClean.bobs27BestScore).toBe(245);
+    expect(bobsClean.bobs27BestRound).toBe(21);
+    expect(bobsClean.bobs27BestCompletionRate).toBe(100);
+
+    const bobsNeg = sanitizeSettings(
+      {
+        bobs27BestScore: -42,
+        bobs27BestRound: -3,
+        bobs27BestCompletionRate: -10,
+      },
+      defaultSettings
+    );
+    expect(bobsNeg.bobs27BestScore).toBe(-42);
+    expect(bobsNeg.bobs27BestRound).toBe(0);
+    expect(bobsNeg.bobs27BestCompletionRate).toBe(0);
   });
 });

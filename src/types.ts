@@ -23,6 +23,9 @@ export interface AppSettings {
   keepScreenAwake: boolean;
   checkoutTrainerBestQuote?: number;
   checkoutTrainerBestStreak?: number;
+  bobs27BestScore?: number;
+  bobs27BestRound?: number;
+  bobs27BestCompletionRate?: number;
 }
 
 export interface Statistiken {

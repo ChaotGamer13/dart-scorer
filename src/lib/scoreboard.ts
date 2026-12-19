@@ -1,6 +1,14 @@
 import { CricketConfig, DartThrow, X01Config } from '../types';
 import { X01EngineState, X01Event, getInModeLabel, getOutModeLabel } from './x01Engine';
 import { CricketEngineState } from './cricketEngine';
+import {
+  BOBS27_TARGETS,
+  Bobs27EngineState,
+  Bobs27Status,
+  getBobs27DoubleValue,
+  getBobs27Summary,
+  getBobs27TargetLabel,
+} from './bobs27Engine';
 import { CRICKET_TARGETS } from './constants';
 
 export interface ScoreboardX01Player {
@@ -51,6 +59,22 @@ export interface ScoreboardCricketState {
   players: ScoreboardCricketPlayer[];
 }
 
+export interface ScoreboardBobs27State {
+  mode: 'bobs27';
+  status: Bobs27Status;
+  score: number;
+  roundNumber: number;
+  totalRounds: number;
+  targetLabel: string;
+  doubleValue: number;
+  currentThrows: string[];
+  hitsThisRound: number;
+  lastDelta: number | null;
+  totalHits: number;
+  hitRate: number;
+  continueBelowZero: boolean;
+}
+
 export interface ScoreboardIdleState {
   mode: 'idle';
 }
@@ -58,7 +82,8 @@ export interface ScoreboardIdleState {
 export type ScoreboardStatePayload =
   | ScoreboardIdleState
   | ScoreboardX01State
-  | ScoreboardCricketState;
+  | ScoreboardCricketState
+  | ScoreboardBobs27State;
 
 export function buildX01ScoreboardState(
   engine: X01EngineState,
@@ -132,6 +157,31 @@ export function buildCricketScoreboardState(
         marks,
       };
     }),
+  };
+}
+
+export function buildBobs27ScoreboardState(engine: Bobs27EngineState): ScoreboardBobs27State {
+  const target = BOBS27_TARGETS[engine.roundIndex] ?? 25;
+  const summary = getBobs27Summary(engine);
+  const lastRound = engine.rounds.length > 0 ? engine.rounds[engine.rounds.length - 1] : null;
+  const hitsThisRound = engine.currentThrows.filter(
+    (t) => t.value === target && t.multiplier === 'D'
+  ).length;
+
+  return {
+    mode: 'bobs27',
+    status: engine.status,
+    score: engine.score,
+    roundNumber: engine.roundIndex + 1,
+    totalRounds: BOBS27_TARGETS.length,
+    targetLabel: getBobs27TargetLabel(target),
+    doubleValue: getBobs27DoubleValue(target),
+    currentThrows: engine.currentThrows.map((t: DartThrow) => t.display),
+    hitsThisRound,
+    lastDelta: lastRound ? lastRound.delta : null,
+    totalHits: engine.totalHits,
+    hitRate: Number(summary.hitRate.toFixed(1)),
+    continueBelowZero: engine.config.continueBelowZero,
   };
 }
 
@@ -266,6 +316,50 @@ export function validateScoreboardState(raw: unknown): ScoreboardStatePayload | 
         : [],
       winnerName: typeof obj.winnerName === 'string' ? obj.winnerName.slice(0, 50) : null,
       players,
+    };
+  }
+
+  if (obj.mode === 'bobs27') {
+    if (typeof obj.score !== 'number' || !Number.isFinite(obj.score)) return null;
+    const status: Bobs27Status =
+      obj.status === 'completed' || obj.status === 'game_over' ? obj.status : 'active';
+    return {
+      mode: 'bobs27',
+      status,
+      score: Math.round(obj.score),
+      roundNumber:
+        typeof obj.roundNumber === 'number' && Number.isFinite(obj.roundNumber)
+          ? Math.max(1, Math.min(BOBS27_TARGETS.length, Math.round(obj.roundNumber)))
+          : 1,
+      totalRounds:
+        typeof obj.totalRounds === 'number' && Number.isFinite(obj.totalRounds)
+          ? Math.max(1, Math.min(BOBS27_TARGETS.length, Math.round(obj.totalRounds)))
+          : BOBS27_TARGETS.length,
+      targetLabel: typeof obj.targetLabel === 'string' ? obj.targetLabel.slice(0, 12) : 'D1',
+      doubleValue:
+        typeof obj.doubleValue === 'number' && Number.isFinite(obj.doubleValue)
+          ? Math.max(2, Math.min(50, Math.round(obj.doubleValue)))
+          : 2,
+      currentThrows: Array.isArray(obj.currentThrows)
+        ? obj.currentThrows.filter((t): t is string => typeof t === 'string').slice(0, 3)
+        : [],
+      hitsThisRound:
+        typeof obj.hitsThisRound === 'number' && Number.isFinite(obj.hitsThisRound)
+          ? Math.max(0, Math.min(3, Math.round(obj.hitsThisRound)))
+          : 0,
+      lastDelta:
+        typeof obj.lastDelta === 'number' && Number.isFinite(obj.lastDelta)
+          ? Math.round(obj.lastDelta)
+          : null,
+      totalHits:
+        typeof obj.totalHits === 'number' && Number.isFinite(obj.totalHits)
+          ? Math.max(0, Math.round(obj.totalHits))
+          : 0,
+      hitRate:
+        typeof obj.hitRate === 'number' && Number.isFinite(obj.hitRate)
+          ? Math.max(0, Math.min(100, obj.hitRate))
+          : 0,
+      continueBelowZero: typeof obj.continueBelowZero === 'boolean' ? obj.continueBelowZero : false,
     };
   }
 

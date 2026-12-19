@@ -1,9 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import {
+  buildBobs27ScoreboardState,
   buildCricketScoreboardState,
   buildX01ScoreboardState,
   validateScoreboardState,
 } from '../scoreboard';
+import { createInitialBobs27State, applyBobs27Hits } from '../bobs27Engine';
 import { createInitialX01State, applyDartThrow } from '../x01Engine';
 import { createInitialCricketState, applyCricketDart } from '../cricketEngine';
 import { createEmptyStats } from '../storage';
@@ -124,5 +126,26 @@ describe('scoreboard payloads & webBridge fallback', () => {
     expect(
       validateScoreboardState({ mode: 'cricket', players: [{ id: 1, name: 'A', score: 0 }], currentPlayerIndex: 5 })
     ).toBeNull();
+  });
+
+  it("builds and validates Bob's 27 scoreboard payloads", () => {
+    let engine = createInitialBobs27State({ continueBelowZero: false });
+    engine = applyBobs27Hits(engine, 2); // D1: +4 -> 31
+
+    const payload = buildBobs27ScoreboardState(engine);
+    expect(Object.prototype.hasOwnProperty.call(payload, 'history')).toBe(false);
+
+    const validated = validateScoreboardState(JSON.parse(JSON.stringify(payload)));
+    expect(validated?.mode).toBe('bobs27');
+    if (validated?.mode === 'bobs27') {
+      expect(validated.score).toBe(31);
+      expect(validated.roundNumber).toBe(2);
+      expect(validated.targetLabel).toBe('D2');
+      expect(validated.doubleValue).toBe(4);
+      expect(validated.lastDelta).toBe(4);
+      expect(validated.totalHits).toBe(2);
+    }
+
+    expect(validateScoreboardState({ mode: 'bobs27', score: 'bad' })).toBeNull();
   });
 });

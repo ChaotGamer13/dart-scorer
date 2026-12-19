@@ -69,7 +69,7 @@ export const en = {
   // Main menu
   'menu.dashboardTag': 'Tournament Control Center',
   'menu.dashboardTitle': 'Ready to throw.',
-  'menu.dashboardSubtitle': 'Select a mode with your mouse or keys 1–5.',
+  'menu.dashboardSubtitle': 'Select a mode with your mouse or keys 1–6.',
   'menu.resumeLabel': 'Active Match Found',
   'menu.play.tag': 'Match',
   'menu.play.title': 'Start Match',
@@ -80,6 +80,9 @@ export const en = {
   'menu.trainer.tag': 'Training',
   'menu.trainer.title': 'Checkout Trainer',
   'menu.trainer.subtitle': 'Finish practice (41–170), streak & hit rate',
+  'menu.bobs27.tag': 'Training',
+  'menu.bobs27.title': "Bob's 27",
+  'menu.bobs27.subtitle': 'Doubles practice (D1–Bull) starting at 27 points',
   'menu.profiles.tag': 'Data',
   'menu.profiles.title': 'Profiles & Stats',
   'menu.profiles.subtitle': 'Players, 3-Dart Avg, Cricket MPR & match history',
@@ -247,6 +250,27 @@ export const en = {
   'trainer.streak': 'Streak',
   'trainer.bestStreakSession': 'Best Streak (Session)',
 
+  // Bob's 27
+  'bobs27.title': "Bob's 27",
+  'bobs27.continueBelowZero': 'Continue Below Zero',
+  'bobs27.continueBelowZeroDesc': 'Keep playing through all 21 doubles even if your score drops below 0.',
+  'bobs27.start': "Start Bob's 27",
+  'bobs27.round': 'Round',
+  'bobs27.target': 'Target Double',
+  'bobs27.score': 'Score',
+  'bobs27.quickSelect': 'Quick Select (Hits in 3 Darts)',
+  'bobs27.hitsOption': '{count} Hit(s)',
+  'bobs27.missOption': '0 Hits (Miss)',
+  'bobs27.gameOver': 'Game Over',
+  'bobs27.completed': 'Completed!',
+  'bobs27.bestScore': 'Highscore',
+  'bobs27.bestRound': 'Best Round',
+  'bobs27.completionRate': 'Completion Rate',
+  'bobs27.hitRate': 'Hit Rate',
+  'bobs27.playAgain': 'Play Again',
+  'bobs27.recentRounds': 'Round History',
+  'bobs27.noRoundsYet': 'No rounds completed yet',
+
   // Settings
   'settings.title': 'System & Settings',
   'settings.display': 'Display & Interface',
@@ -303,6 +327,7 @@ export const en = {
   'tv.highFinish': 'HIGH FINISH',
   'tv.matchWon': 'GAME SHOT & MATCH',
   'tv.winBanner': 'WIN · {name}',
+  'tv.bobs27Title': "Bob's 27",
 } as const;
 
 export type TranslationKey = keyof typeof en;

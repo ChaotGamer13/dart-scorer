@@ -114,6 +114,20 @@ export function sanitizeSettings(
           true
         )
       : (fallback.checkoutTrainerBestStreak ?? 0),
+    bobs27BestScore: hasOwn('bobs27BestScore')
+      ? clampNumber(obj.bobs27BestScore, -1000, 10000, fallback.bobs27BestScore ?? 0, true)
+      : (fallback.bobs27BestScore ?? 0),
+    bobs27BestRound: hasOwn('bobs27BestRound')
+      ? clampNumber(obj.bobs27BestRound, 0, 21, fallback.bobs27BestRound ?? 0, true)
+      : (fallback.bobs27BestRound ?? 0),
+    bobs27BestCompletionRate: hasOwn('bobs27BestCompletionRate')
+      ? clampNumber(
+          obj.bobs27BestCompletionRate,
+          0,
+          100,
+          fallback.bobs27BestCompletionRate ?? 0
+        )
+      : (fallback.bobs27BestCompletionRate ?? 0),
   };
 }
 
@@ -132,6 +146,9 @@ export const defaultSettings: AppSettings = {
   keepScreenAwake: true,
   checkoutTrainerBestQuote: 0,
   checkoutTrainerBestStreak: 0,
+  bobs27BestScore: 0,
+  bobs27BestRound: 0,
+  bobs27BestCompletionRate: 0,
 };
 
 export function createEmptyStats(): Statistiken {

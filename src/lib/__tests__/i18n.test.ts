@@ -59,4 +59,42 @@ describe('i18n helpers & persistence', () => {
     expect(translate('en', 'tv.setWon')).toBe('SET WON');
     expect(translate('de', 'tv.setWon')).toBe('SET GEWONNEN');
   });
+
+  it("provides EN and DE translations for Bob's 27 keys", () => {
+    const keys = [
+      'menu.bobs27.tag',
+      'menu.bobs27.title',
+      'menu.bobs27.subtitle',
+      'bobs27.title',
+      'bobs27.continueBelowZero',
+      'bobs27.continueBelowZeroDesc',
+      'bobs27.start',
+      'bobs27.round',
+      'bobs27.target',
+      'bobs27.score',
+      'bobs27.quickSelect',
+      'bobs27.hitsOption',
+      'bobs27.missOption',
+      'bobs27.gameOver',
+      'bobs27.completed',
+      'bobs27.bestScore',
+      'bobs27.bestRound',
+      'bobs27.completionRate',
+      'bobs27.hitRate',
+      'bobs27.playAgain',
+      'bobs27.recentRounds',
+      'bobs27.noRoundsYet',
+      'tv.bobs27Title',
+    ] as const;
+
+    for (const key of keys) {
+      expect(translate('en', key)).not.toBe(key);
+      expect(translate('de', key)).not.toBe(key);
+    }
+
+    expect(translate('en', 'bobs27.gameOver')).toBe('Game Over');
+    expect(translate('de', 'bobs27.gameOver')).toBe('Game Over');
+    expect(translate('de', 'bobs27.continueBelowZero')).toBe('Weiterspielen bei Minus');
+    expect(translate('en', 'bobs27.continueBelowZero')).toBe('Continue Below Zero');
+  });
 });

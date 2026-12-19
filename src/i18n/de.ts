@@ -71,7 +71,7 @@ export const de: Record<TranslationKey, string> = {
   // Main menu
   'menu.dashboardTag': 'Turnier-Zentrale',
   'menu.dashboardTitle': 'Bereit zum Anwurf.',
-  'menu.dashboardSubtitle': 'Wähle einen Modus per Maus oder direkt mit den Tasten 1–5.',
+  'menu.dashboardSubtitle': 'Wähle einen Modus per Maus oder direkt mit den Tasten 1–6.',
   'menu.resumeLabel': 'Laufendes Match gefunden',
   'menu.play.tag': 'Match',
   'menu.play.title': 'Spiel starten',
@@ -82,6 +82,9 @@ export const de: Record<TranslationKey, string> = {
   'menu.trainer.tag': 'Training',
   'menu.trainer.title': 'Checkout-Trainer',
   'menu.trainer.subtitle': 'Finish-Training (41–170), Streak & Quote',
+  'menu.bobs27.tag': 'Training',
+  'menu.bobs27.title': "Bob’s 27",
+  'menu.bobs27.subtitle': 'Doppel-Training (D1–Bull) ab 27 Startpunkten',
   'menu.profiles.tag': 'Daten',
   'menu.profiles.title': 'Profile & Statistiken',
   'menu.profiles.subtitle': 'Spieler, 3-Dart-Avg, Cricket-MPR & Match-Historie',
@@ -249,6 +252,27 @@ export const de: Record<TranslationKey, string> = {
   'trainer.streak': 'Serie',
   'trainer.bestStreakSession': 'Beste Serie (Session)',
 
+  // Bob's 27
+  'bobs27.title': "Bob’s 27",
+  'bobs27.continueBelowZero': 'Weiterspielen bei Minus',
+  'bobs27.continueBelowZeroDesc': 'Spiele alle 21 Doppel weiter, auch wenn die Punktzahl unter 0 fällt.',
+  'bobs27.start': "Bob’s 27 starten",
+  'bobs27.round': 'Runde',
+  'bobs27.target': 'Ziel-Doppel',
+  'bobs27.score': 'Punktestand',
+  'bobs27.quickSelect': 'Schnellauswahl (Treffer in 3 Darts)',
+  'bobs27.hitsOption': '{count} Treffer',
+  'bobs27.missOption': '0 Treffer (Fehlwurf)',
+  'bobs27.gameOver': 'Game Over',
+  'bobs27.completed': 'Abgeschlossen!',
+  'bobs27.bestScore': 'Highscore',
+  'bobs27.bestRound': 'Beste Runde',
+  'bobs27.completionRate': 'Abschlussquote',
+  'bobs27.hitRate': 'Trefferquote',
+  'bobs27.playAgain': 'Nochmal spielen',
+  'bobs27.recentRounds': 'Rundenverlauf',
+  'bobs27.noRoundsYet': 'Noch keine Runden gespielt',
+
   // Settings
   'settings.title': 'System & Einstellungen',
   'settings.display': 'Anzeige & Oberfläche',
@@ -305,4 +329,5 @@ export const de: Record<TranslationKey, string> = {
   'tv.highFinish': 'HIGH FINISH',
   'tv.matchWon': 'GAME SHOT & MATCH',
   'tv.winBanner': 'SIEG · {name}',
+  'tv.bobs27Title': "Bob’s 27",
 };

@@ -107,6 +107,11 @@ const ScoreboardScreen: React.FC = () => {
               Cricket · {state.variantLabel}
             </span>
           )}
+          {state.mode === 'bobs27' && (
+            <span className="ml-3 text-base font-bold uppercase tracking-wider text-ink-muted tabular-nums">
+              {t('tv.bobs27Title')} · {t('bobs27.round')} {state.roundNumber}/{state.totalRounds}
+            </span>
+          )}
         </div>
         <button
           type="button"
@@ -303,6 +308,91 @@ const ScoreboardScreen: React.FC = () => {
               {t('tv.winBanner', { name: state.winnerName })}
             </div>
           )}
+        </div>
+      )}
+
+      {/* Bob's 27 TV View */}
+      {state.mode === 'bobs27' && (
+        <div className="flex-grow min-h-0 flex flex-col justify-between gap-6">
+          <div className="flex-grow grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="terminal-panel rounded-2xl border-2 border-line p-8 flex flex-col items-center justify-center text-center">
+              <p className="text-lg font-bold uppercase tracking-widest text-ink-muted">
+                {t('bobs27.target')}
+              </p>
+              <p className="text-9xl font-black text-accent leading-none tabular-nums mt-2">
+                {state.targetLabel}
+              </p>
+              <p className="text-2xl font-bold text-ink-muted tabular-nums mt-4">
+                +{state.doubleValue} / −{state.doubleValue}
+              </p>
+            </div>
+            <div className="terminal-panel rounded-2xl border-2 border-line p-8 flex flex-col items-center justify-center text-center">
+              <p className="text-lg font-bold uppercase tracking-widest text-ink-muted">
+                {t('bobs27.score')}
+              </p>
+              <p
+                className={`text-9xl font-black leading-none tabular-nums mt-2 ${
+                  state.score < 0 ? 'text-board-red' : 'text-ink'
+                }`}
+              >
+                {state.score}
+              </p>
+              {state.lastDelta !== null && (
+                <p
+                  className={`text-3xl font-black tabular-nums mt-4 ${
+                    state.lastDelta > 0 ? 'text-board-green' : 'text-board-red'
+                  }`}
+                >
+                  {state.lastDelta > 0 ? `+${state.lastDelta}` : state.lastDelta}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="flex-none terminal-panel rounded-xl px-7 py-4 flex items-center justify-between gap-6">
+            <div className="flex items-center gap-6 tabular-nums">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-widest text-ink-muted">
+                  {t('bobs27.round')}
+                </p>
+                <p className="text-3xl font-black text-ink">
+                  {state.roundNumber}/{state.totalRounds}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs font-bold uppercase tracking-widest text-ink-muted">
+                  {t('bobs27.hitRate')}
+                </p>
+                <p className="text-3xl font-black text-accent">{state.hitRate.toFixed(1)}%</p>
+              </div>
+            </div>
+            {state.status !== 'active' ? (
+              <div
+                className={`px-6 py-2 rounded-lg border-2 text-2xl font-black uppercase tracking-wider ${
+                  state.status === 'completed'
+                    ? 'bg-board-green/20 border-board-green text-board-green'
+                    : 'bg-board-red/20 border-board-red text-board-red'
+                }`}
+              >
+                {state.status === 'completed' ? t('bobs27.completed') : t('bobs27.gameOver')}
+              </div>
+            ) : (
+              <div className="flex gap-3">
+                {[0, 1, 2].map((i) => (
+                  <div
+                    key={i}
+                    className="w-24 h-14 terminal-surface rounded-lg flex items-center justify-center"
+                  >
+                    <span className="text-2xl font-black tabular-nums text-ink">
+                      {state.currentThrows[i] || (
+                        <span className="text-ink-muted/35 text-base font-normal">D{i + 1}</span>
+                      )}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       )}
 
