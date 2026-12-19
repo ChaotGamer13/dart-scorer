@@ -40,3 +40,4 @@ Verbindliche Leitplanken für alle zukünftigen Änderungen (insbesondere durch 
   - `npm test`
   - `npm run build` & `npm run build:desktop`
   - `cargo test --manifest-path src-tauri/Cargo.toml` & `cargo check --manifest-path src-tauri/Cargo.toml`
+- **Versionierung:** Bei Versions-Updates immer `package.json`, `src-tauri/tauri.conf.json` und `src-tauri/Cargo.toml` synchron anpassen.
