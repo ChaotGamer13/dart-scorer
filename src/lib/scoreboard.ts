@@ -45,6 +45,15 @@ import {
   getJdcCurrentTarget,
   getJdcGrade,
 } from './jdcChallengeEngine';
+import {
+  CUSTOM_SEGMENT_MAX_DARTS,
+  CUSTOM_SEGMENT_MIN_DARTS,
+  CustomSegmentEngineState,
+  CustomSegmentOutcome,
+  CustomSegmentStatus,
+  formatCustomSegmentLabel,
+  getCustomSegmentSummary,
+} from './customSegmentEngine';
 import { CRICKET_TARGETS } from './constants';
 
 export interface ScoreboardX01Player {
@@ -225,6 +234,23 @@ export interface ScoreboardJdcState {
   lastShanghai: boolean;
 }
 
+export interface ScoreboardCustomSegmentState {
+  mode: 'custom_segment';
+  status: CustomSegmentStatus;
+  targetLabel: string;
+  dartLimit: number;
+  dartsThrown: number;
+  dartsRemaining: number;
+  hits: number;
+  neighbors: number;
+  misses: number;
+  totalScore: number;
+  hitRate: number;
+  countNeighborSingles: boolean;
+  lastOutcome: CustomSegmentOutcome | null;
+  currentThrows: string[];
+}
+
 export interface ScoreboardIdleState {
   mode: 'idle';
 }
@@ -237,6 +263,7 @@ export type ScoreboardStatePayload =
   | ScoreboardBobs27State
   | ScoreboardAtcState
   | ScoreboardJdcState
+  | ScoreboardCustomSegmentState
   | ScoreboardShanghaiState
   | ScoreboardKillerState
   | ScoreboardHalveItState;
@@ -353,6 +380,28 @@ export function buildJdcScoreboardState(engine: JdcEngineState): ScoreboardJdcSt
     grade: getJdcGrade(engine.totalScore),
     currentThrows: engine.currentThrows.map((t: DartThrow) => t.display),
     lastShanghai: engine.lastShanghai,
+  };
+}
+
+export function buildCustomSegmentScoreboardState(
+  engine: CustomSegmentEngineState
+): ScoreboardCustomSegmentState {
+  const summary = getCustomSegmentSummary(engine);
+  return {
+    mode: 'custom_segment',
+    status: engine.status,
+    targetLabel: formatCustomSegmentLabel(engine.config.target),
+    dartLimit: engine.config.dartLimit,
+    dartsThrown: summary.dartsThrown,
+    dartsRemaining: summary.dartsRemaining,
+    hits: summary.hits,
+    neighbors: summary.neighbors,
+    misses: summary.misses,
+    totalScore: summary.totalScore,
+    hitRate: Number(summary.hitRate.toFixed(1)),
+    countNeighborSingles: engine.config.countNeighborSingles,
+    lastOutcome: engine.lastOutcome,
+    currentThrows: engine.currentThrows.map((t: DartThrow) => t.display),
   };
 }
 
@@ -698,6 +747,52 @@ export function validateScoreboardState(raw: unknown): ScoreboardStatePayload | 
         ? obj.currentThrows.filter((t): t is string => typeof t === 'string').slice(0, 3)
         : [],
       lastShanghai: typeof obj.lastShanghai === 'boolean' ? obj.lastShanghai : false,
+    };
+  }
+
+  if (obj.mode === 'custom_segment') {
+    if (
+      typeof obj.targetLabel !== 'string' ||
+      typeof obj.dartLimit !== 'number' ||
+      !Number.isFinite(obj.dartLimit) ||
+      typeof obj.dartsThrown !== 'number' ||
+      !Number.isFinite(obj.dartsThrown)
+    ) {
+      return null;
+    }
+    const status: CustomSegmentStatus = obj.status === 'completed' ? 'completed' : 'active';
+    const dartLimit = Math.max(
+      CUSTOM_SEGMENT_MIN_DARTS,
+      Math.min(CUSTOM_SEGMENT_MAX_DARTS, Math.round(obj.dartLimit))
+    );
+    const dartsThrown = Math.max(0, Math.min(dartLimit, Math.round(obj.dartsThrown)));
+    const safeCount = (val: unknown) =>
+      typeof val === 'number' && Number.isFinite(val) ? Math.max(0, Math.round(val)) : 0;
+    const lastOutcome: CustomSegmentOutcome | null =
+      obj.lastOutcome === 'hit' || obj.lastOutcome === 'neighbor' || obj.lastOutcome === 'miss'
+        ? obj.lastOutcome
+        : null;
+    return {
+      mode: 'custom_segment',
+      status,
+      targetLabel: obj.targetLabel.slice(0, 10),
+      dartLimit,
+      dartsThrown,
+      dartsRemaining: Math.max(0, dartLimit - dartsThrown),
+      hits: Math.min(dartLimit, safeCount(obj.hits)),
+      neighbors: Math.min(dartLimit, safeCount(obj.neighbors)),
+      misses: Math.min(dartLimit, safeCount(obj.misses)),
+      totalScore: safeCount(obj.totalScore),
+      hitRate:
+        typeof obj.hitRate === 'number' && Number.isFinite(obj.hitRate)
+          ? Math.max(0, Math.min(100, Number(obj.hitRate.toFixed(1))))
+          : 0,
+      countNeighborSingles:
+        typeof obj.countNeighborSingles === 'boolean' ? obj.countNeighborSingles : false,
+      lastOutcome,
+      currentThrows: Array.isArray(obj.currentThrows)
+        ? obj.currentThrows.filter((t): t is string => typeof t === 'string').slice(0, 3)
+        : [],
     };
   }
 

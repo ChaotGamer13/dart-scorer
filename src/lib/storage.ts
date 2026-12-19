@@ -9,6 +9,7 @@ import {
   Statistiken,
 } from '../types';
 import { sanitizeDoubleStats, sanitizeSegmentHits } from './dartboardStats';
+import { sanitizeCustomSegmentBests } from './customSegmentEngine';
 
 export const PLAYERS_STORAGE_KEY = 'dart-scorer-players';
 export const SETTINGS_STORAGE_KEY = 'dart-scorer-settings';
@@ -142,6 +143,9 @@ export function sanitizeSettings(
             .map((n) => Math.max(0, Math.min(5000, Math.round(n))))
             .slice(-20)
         : (fallback.jdcHistory ?? []),
+    customSegmentBests: hasOwn('customSegmentBests')
+      ? sanitizeCustomSegmentBests(obj.customSegmentBests)
+      : sanitizeCustomSegmentBests(fallback.customSegmentBests),
   };
 }
 
@@ -166,6 +170,7 @@ export const defaultSettings: AppSettings = {
   atcBestDarts: 0,
   jdcBestScore: 0,
   jdcHistory: [],
+  customSegmentBests: {},
 };
 
 export function createEmptyStats(): Statistiken {

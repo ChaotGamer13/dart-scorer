@@ -4,6 +4,7 @@ import {
   buildBobs27ScoreboardState,
   buildCheckoutTrainerScoreboardState,
   buildCricketScoreboardState,
+  buildCustomSegmentScoreboardState,
   buildHalveItScoreboardState,
   buildJdcScoreboardState,
   buildKillerScoreboardState,
@@ -12,6 +13,7 @@ import {
   validateScoreboardState,
 } from '../scoreboard';
 import { createInitialTrainerState, applyTrainerDart } from '../checkoutTrainerEngine';
+import { createInitialCustomSegmentState, applyCustomSegmentDart } from '../customSegmentEngine';
 import { createInitialJdcState, applyJdcDart } from '../jdcChallengeEngine';
 import { createInitialHalveItState, applyHalveItDart } from '../halveItEngine';
 import { createInitialKillerState, applyKillerDart } from '../killerEngine';
@@ -302,5 +304,39 @@ describe('scoreboard payloads & webBridge fallback', () => {
     }
 
     expect(validateScoreboardState({ mode: 'jdc', totalScore: 'bad' })).toBeNull();
+  });
+
+  it('builds and validates Custom Segment Practice scoreboard payloads', () => {
+    let engine = createInitialCustomSegmentState({
+      target: { number: 20, multiplier: 'T' },
+      dartLimit: 30,
+      countNeighborSingles: true,
+    });
+    engine = applyCustomSegmentDart(engine, 20, 'T'); // hit (+60)
+    engine = applyCustomSegmentDart(engine, 20, 'S'); // neighbor
+    engine = applyCustomSegmentDart(engine, 5, 'S'); // miss
+
+    const payload = buildCustomSegmentScoreboardState(engine);
+    expect(Object.prototype.hasOwnProperty.call(payload, 'history')).toBe(false);
+
+    const validated = validateScoreboardState(JSON.parse(JSON.stringify(payload)));
+    expect(validated?.mode).toBe('custom_segment');
+    if (validated?.mode === 'custom_segment') {
+      expect(validated.targetLabel).toBe('T20');
+      expect(validated.dartLimit).toBe(30);
+      expect(validated.dartsThrown).toBe(3);
+      expect(validated.dartsRemaining).toBe(27);
+      expect(validated.hits).toBe(1);
+      expect(validated.neighbors).toBe(1);
+      expect(validated.misses).toBe(1);
+      expect(validated.totalScore).toBe(60);
+      expect(validated.hitRate).toBe(33.3);
+      expect(validated.countNeighborSingles).toBe(true);
+      expect(validated.lastOutcome).toBe('miss');
+    }
+
+    expect(
+      validateScoreboardState({ mode: 'custom_segment', targetLabel: 123, dartLimit: 'bad' })
+    ).toBeNull();
   });
 });

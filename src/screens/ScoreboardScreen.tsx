@@ -118,6 +118,11 @@ const ScoreboardScreen: React.FC = () => {
               {t('jdc.title')} · {state.totalDartsThrown}/{state.totalDarts}D
             </span>
           )}
+          {state.mode === 'custom_segment' && (
+            <span className="ml-3 text-base font-bold uppercase tracking-wider text-ink-muted tabular-nums">
+              {t('customSegment.title')} · {state.targetLabel} · {state.dartsThrown}/{state.dartLimit}D
+            </span>
+          )}
           {state.mode === 'bobs27' && (
             <span className="ml-3 text-base font-bold uppercase tracking-wider text-ink-muted tabular-nums">
               {t('tv.bobs27Title')} · {t('bobs27.round')} {state.roundNumber}/{state.totalRounds}
@@ -509,6 +514,92 @@ const ScoreboardScreen: React.FC = () => {
             {state.status === 'completed' ? (
               <div className="px-6 py-2 rounded-lg border-2 bg-board-green/20 border-board-green text-board-green text-2xl font-black uppercase tracking-wider">
                 {t('jdc.completed')}
+              </div>
+            ) : (
+              <div className="flex gap-3">
+                {[0, 1, 2].map((i) => (
+                  <div
+                    key={i}
+                    className="w-24 h-14 terminal-surface rounded-lg flex items-center justify-center"
+                  >
+                    <span className="text-2xl font-black tabular-nums text-ink">
+                      {state.currentThrows[i] || (
+                        <span className="text-ink-muted/35 text-base font-normal">D{i + 1}</span>
+                      )}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Custom Segment Practice TV View */}
+      {state.mode === 'custom_segment' && (
+        <div className="flex-grow min-h-0 flex flex-col justify-between gap-6">
+          <div className="flex-grow grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="terminal-panel rounded-2xl border-2 border-line p-8 flex flex-col items-center justify-center text-center">
+              <p className="text-lg font-bold uppercase tracking-widest text-ink-muted">
+                {t('customSegment.target')}
+              </p>
+              <p className="text-9xl lg:text-[10rem] font-black text-accent leading-none tabular-nums mt-2">
+                {state.targetLabel}
+              </p>
+              {state.lastOutcome && (
+                <span
+                  className={`mt-5 px-5 py-1.5 rounded-lg border-2 text-2xl font-black uppercase tracking-wider ${
+                    state.lastOutcome === 'hit'
+                      ? 'bg-board-green/20 border-board-green text-board-green'
+                      : state.lastOutcome === 'neighbor'
+                        ? 'bg-board-amber/20 border-board-amber text-board-amber'
+                        : 'bg-board-red/20 border-board-red text-board-red'
+                  }`}
+                >
+                  {state.lastOutcome === 'hit' && t('customSegment.lastHit')}
+                  {state.lastOutcome === 'neighbor' && t('customSegment.lastNeighbor')}
+                  {state.lastOutcome === 'miss' && t('customSegment.lastMiss')}
+                </span>
+              )}
+            </div>
+            <div className="terminal-panel rounded-2xl border-2 border-line p-8 flex flex-col items-center justify-center text-center">
+              <p className="text-lg font-bold uppercase tracking-widest text-ink-muted">
+                {t('customSegment.hitRate')}
+              </p>
+              <p className="text-9xl lg:text-[10rem] font-black text-ink leading-none tabular-nums mt-2">
+                {state.hitRate.toFixed(1)}%
+              </p>
+              <p className="text-2xl font-bold text-ink-muted tabular-nums mt-4">
+                {t('customSegment.hits')}: {state.hits}/{state.dartsThrown} ·{' '}
+                {t('customSegment.totalScore')}: {state.totalScore}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex-none terminal-panel rounded-xl px-7 py-4 flex items-center justify-between gap-6">
+            <div className="flex items-center gap-8 tabular-nums">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-widest text-ink-muted">
+                  {t('customSegment.dartsLeft')}
+                </p>
+                <p className="text-3xl font-black text-ink">{state.dartsRemaining}</p>
+              </div>
+              <div>
+                <p className="text-xs font-bold uppercase tracking-widest text-ink-muted">
+                  {t('customSegment.neighbors')}
+                </p>
+                <p className="text-3xl font-black text-board-amber">{state.neighbors}</p>
+              </div>
+              <div>
+                <p className="text-xs font-bold uppercase tracking-widest text-ink-muted">
+                  {t('customSegment.misses')}
+                </p>
+                <p className="text-3xl font-black text-board-red">{state.misses}</p>
+              </div>
+            </div>
+            {state.status === 'completed' ? (
+              <div className="px-6 py-2 rounded-lg border-2 bg-board-green/20 border-board-green text-board-green text-2xl font-black uppercase tracking-wider">
+                {t('customSegment.completed')}
               </div>
             ) : (
               <div className="flex gap-3">

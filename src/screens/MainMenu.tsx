@@ -6,7 +6,15 @@ import { BotIcon, GameIcon, ProfileIcon, SettingsIcon, TargetIcon } from '../com
 
 interface MainMenuProps {
   onNavigate: (
-    screen: 'setup' | 'bot-setup' | 'checkout-trainer' | 'bobs27' | 'jdc' | 'profiles' | 'settings'
+    screen:
+      | 'setup'
+      | 'bot-setup'
+      | 'checkout-trainer'
+      | 'bobs27'
+      | 'jdc'
+      | 'custom-segment'
+      | 'profiles'
+      | 'settings'
   ) => void;
   resumableMatchLabel?: string | null;
   onResumeMatch?: () => void;
@@ -68,7 +76,15 @@ const MainMenu: React.FC<MainMenuProps> = ({
   const { t } = useI18n();
 
   const handleNavigation = (
-    screen: 'setup' | 'bot-setup' | 'checkout-trainer' | 'bobs27' | 'jdc' | 'profiles' | 'settings'
+    screen:
+      | 'setup'
+      | 'bot-setup'
+      | 'checkout-trainer'
+      | 'bobs27'
+      | 'jdc'
+      | 'custom-segment'
+      | 'profiles'
+      | 'settings'
   ) => {
     playSound('click', 'ui');
     onNavigate(screen);
@@ -109,6 +125,10 @@ const MainMenu: React.FC<MainMenuProps> = ({
         e.preventDefault();
         playSound('click', 'ui');
         onNavigate('settings');
+      } else if (e.key === '8') {
+        e.preventDefault();
+        playSound('click', 'ui');
+        onNavigate('custom-segment');
       } else if (e.key === 'Enter' && resumableMatchLabel && onResumeMatch) {
         e.preventDefault();
         playSound('click', 'ui');
@@ -200,7 +220,7 @@ const MainMenu: React.FC<MainMenuProps> = ({
       </div>
 
       {/* Secondary training, data & system row */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
         <MenuTile
           onClick={() => handleNavigation('bobs27')}
           icon={<TargetIcon />}
@@ -232,6 +252,14 @@ const MainMenu: React.FC<MainMenuProps> = ({
           shortcut={isDesktop ? '7' : undefined}
           title={t('menu.settings.title')}
           subtitle={isDesktop ? t('menu.settings.subtitleDesktop') : t('menu.settings.subtitleWeb')}
+        />
+        <MenuTile
+          onClick={() => handleNavigation('custom-segment')}
+          icon={<TargetIcon />}
+          tag={t('menu.customSegment.tag')}
+          shortcut={isDesktop ? '8' : undefined}
+          title={t('menu.customSegment.title')}
+          subtitle={t('menu.customSegment.subtitle')}
         />
       </div>
     </div>

@@ -25,6 +25,7 @@ import WelcomeScreen from './screens/WelcomeScreen';
 import CheckoutTrainerScreen from './screens/CheckoutTrainerScreen';
 import Bobs27Screen from './screens/Bobs27Screen';
 import JdcChallengeScreen from './screens/JdcChallengeScreen';
+import CustomSegmentScreen from './screens/CustomSegmentScreen';
 import AroundTheClockScreen from './screens/AroundTheClockScreen';
 import ShanghaiScreen from './screens/ShanghaiScreen';
 import KillerScreen from './screens/KillerScreen';
@@ -45,6 +46,7 @@ type Screen =
   | 'checkout-trainer'
   | 'bobs27'
   | 'jdc'
+  | 'custom-segment'
   | 'game'
   | 'stats';
 
@@ -183,6 +185,7 @@ const App: React.FC = () => {
           currentScreen === 'checkout-trainer' ||
           currentScreen === 'bobs27' ||
           currentScreen === 'jdc' ||
+          currentScreen === 'custom-segment' ||
           currentScreen === 'profiles' ||
           currentScreen === 'settings'
         ) {
@@ -484,6 +487,8 @@ const App: React.FC = () => {
         return <Bobs27Screen onBack={() => setCurrentScreen('main')} />;
       case 'jdc':
         return <JdcChallengeScreen onBack={() => setCurrentScreen('main')} />;
+      case 'custom-segment':
+        return <CustomSegmentScreen onBack={() => setCurrentScreen('main')} />;
       case 'game':
         if (gameState) {
           if (typeof gameState.config.mode === 'number') {
@@ -587,7 +592,7 @@ const App: React.FC = () => {
     if (currentScreen === 'main') {
       return (
         <>
-          <span className="inline-flex items-center gap-1"><span className="kbd-badge">1–7</span> {t('footer.menu')}</span>
+          <span className="inline-flex items-center gap-1"><span className="kbd-badge">1–8</span> {t('footer.menu')}</span>
           {resumableMatch && (
             <span className="inline-flex items-center gap-1"><span className="kbd-badge">↵</span> {t('footer.resume')}</span>
           )}

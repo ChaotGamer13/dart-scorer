@@ -6,6 +6,7 @@ import {
   ShanghaiGameMode,
   X01GameMode,
 } from './lib/constants';
+import { CustomSegmentBestMap } from './lib/customSegmentEngine';
 
 export type Multiplier = 'S' | 'D' | 'T';
 
@@ -38,6 +39,7 @@ export interface AppSettings {
   atcBestDarts?: number;
   jdcBestScore?: number;
   jdcHistory?: number[];
+  customSegmentBests?: CustomSegmentBestMap;
 }
 
 export interface Statistiken {
