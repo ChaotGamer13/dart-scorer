@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Multiplier } from '../types';
 import { useSettings } from '../hooks/useSettings';
+import { useIsDesktop } from '../hooks/usePlatform';
 
 interface KeypadProps {
   onThrow: (value: number, multiplier: Multiplier) => void;
@@ -28,7 +29,9 @@ const Keypad: React.FC<KeypadProps> = ({
   showEndTurnButton = true,
 }) => {
   const [multiplier, setMultiplier] = useState<Multiplier>('S');
+  const [keyBuffer, setKeyBuffer] = useState<string>('');
   const { playSound } = useSettings();
+  const isDesktop = useIsDesktop();
 
   const handleNumberClick = useCallback(
     (value: number) => {
@@ -37,6 +40,7 @@ const Keypad: React.FC<KeypadProps> = ({
       if (allowedNumbers !== undefined && !allowedNumbers.includes(value)) return;
       onThrow(value, multiplier);
       setMultiplier('S');
+      setKeyBuffer('');
     },
     [allowedNumbers, disabled, multiplier, onThrow, throwsMade]
   );
@@ -53,13 +57,16 @@ const Keypad: React.FC<KeypadProps> = ({
   const handleAction = useCallback(
     (action: () => void) => {
       playSound('click', 'ui');
+      setKeyBuffer('');
       action();
     },
     [playSound]
   );
 
   // Desktop keyboard shortcuts for single-dart mode:
-  // D = Double, T = Triple, B = Bull, M = Miss, Enter = End Turn
+  // S = Single, D = Double, T = Triple, B = Bull, M = Miss
+  // 0-9 = segment number buffer (1..20, 25), Enter = throw buffered segment or End Turn
+  // Backspace / Esc = edit/clear buffer
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (disabled) return;
@@ -67,7 +74,11 @@ const Keypad: React.FC<KeypadProps> = ({
       if (e.ctrlKey || e.metaKey || e.altKey) return;
 
       const key = e.key.toLowerCase();
-      if (key === 'd') {
+      if (key === 's') {
+        e.preventDefault();
+        playSound('click', 'ui');
+        setMultiplier('S');
+      } else if (key === 'd') {
         e.preventDefault();
         handleMultiplierClick('D');
       } else if (key === 't') {
@@ -79,14 +90,52 @@ const Keypad: React.FC<KeypadProps> = ({
       } else if (key === 'b') {
         e.preventDefault();
         handleNumberClick(25);
-      } else if (key === 'enter' && throwsMade > 0) {
+      } else if (e.key >= '0' && e.key <= '9' && throwsMade < 3) {
         e.preventDefault();
-        handleAction(onEndTurn);
+        playSound('click', 'ui');
+        setKeyBuffer((prev) => {
+          const next = prev.length >= 2 ? e.key : prev + e.key;
+          const num = parseInt(next, 10);
+          if (num >= 1 && num <= 25) return next;
+          return e.key === '0' ? '' : e.key;
+        });
+      } else if (e.key === 'backspace' || key === 'backspace') {
+        if (keyBuffer.length > 0) {
+          e.preventDefault();
+          playSound('click', 'ui');
+          setKeyBuffer((prev) => prev.slice(0, -1));
+        }
+      } else if (key === 'escape' && keyBuffer.length > 0) {
+        e.preventDefault();
+        setKeyBuffer('');
+      } else if (key === 'enter') {
+        if (keyBuffer.length > 0 && throwsMade < 3) {
+          e.preventDefault();
+          const num = parseInt(keyBuffer, 10);
+          if ((num >= 1 && num <= 20) || num === 25) {
+            handleNumberClick(num);
+          } else {
+            setKeyBuffer('');
+          }
+        } else if (throwsMade > 0) {
+          e.preventDefault();
+          handleAction(onEndTurn);
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [disabled, handleAction, handleMultiplierClick, handleNumberClick, onEndTurn, onMiss, throwsMade]);
+  }, [
+    disabled,
+    handleAction,
+    handleMultiplierClick,
+    handleNumberClick,
+    keyBuffer,
+    onEndTurn,
+    onMiss,
+    playSound,
+    throwsMade,
+  ]);
 
   const isBullDisabled =
     disabled ||
@@ -95,48 +144,65 @@ const Keypad: React.FC<KeypadProps> = ({
     (allowedNumbers !== undefined && !allowedNumbers.includes(25));
 
   const baseKey =
-    'min-h-[48px] rounded-md border border-line bg-surface hover:bg-surface-hover active:bg-line text-ink font-bold tabular-nums flex items-center justify-center transition-colors disabled:opacity-30 disabled:cursor-not-allowed';
+    'min-h-[42px] sm:min-h-[48px] rounded-md border border-line bg-surface hover:bg-surface-hover active:scale-[0.97] active:bg-line text-ink font-bold tabular-nums flex items-center justify-center transition-all duration-100 disabled:opacity-30 disabled:cursor-not-allowed';
+
+  const bufferedNum = keyBuffer ? parseInt(keyBuffer, 10) : null;
 
   return (
     <div className="flex flex-col h-full gap-1.5 select-none">
+      {/* Desktop Keyboard Segment Input Bar (only shown when desktop user types a number) */}
+      {isDesktop && keyBuffer && (
+        <div className="flex-none flex items-center justify-between px-3 py-1 rounded-md border border-accent bg-accent/15 text-xs font-bold animate-panel-enter">
+          <span className="text-ink-muted uppercase tracking-wider">Tastatur-Eingabe</span>
+          <span className="font-mono text-sm font-black text-ink tabular-nums">
+            {multiplier !== 'S' ? multiplier : ''}
+            {keyBuffer}{' '}
+            <span className="text-ink-muted font-normal text-[10px] ml-1">Enter bestätigen · Esc</span>
+          </span>
+        </div>
+      )}
+
       {/* Multiplier Bar */}
       <div className="grid grid-cols-3 gap-1.5 flex-none">
         <button
           type="button"
           onClick={() => handleMultiplierClick('D')}
           disabled={disabled || throwsMade >= 3}
-          className={`min-h-[48px] rounded-md border font-bold tracking-wider uppercase text-sm transition-colors disabled:opacity-30 ${
+          className={`min-h-[42px] sm:min-h-[48px] rounded-md border font-bold tracking-wider uppercase text-sm flex items-center justify-center gap-2 transition-all duration-100 active:scale-[0.98] disabled:opacity-30 ${
             multiplier === 'D'
-              ? 'bg-board-green border-board-green text-sisal'
+              ? 'bg-board-green border-board-green text-sisal shadow-sm'
               : 'bg-surface hover:bg-surface-hover border-line text-ink'
           }`}
         >
-          Double
+          <span>Double</span>
+          {isDesktop && <span className="kbd-badge">D</span>}
         </button>
         <button
           type="button"
           onClick={() => handleMultiplierClick('T')}
           disabled={disabled || throwsMade >= 3}
-          className={`min-h-[48px] rounded-md border font-bold tracking-wider uppercase text-sm transition-colors disabled:opacity-30 ${
+          className={`min-h-[42px] sm:min-h-[48px] rounded-md border font-bold tracking-wider uppercase text-sm flex items-center justify-center gap-2 transition-all duration-100 active:scale-[0.98] disabled:opacity-30 ${
             multiplier === 'T'
-              ? 'bg-board-red border-board-red text-sisal'
+              ? 'bg-board-red border-board-red text-sisal shadow-sm'
               : 'bg-surface hover:bg-surface-hover border-line text-ink'
           }`}
         >
-          Triple
+          <span>Triple</span>
+          {isDesktop && <span className="kbd-badge">T</span>}
         </button>
         <button
           type="button"
           onClick={() => handleNumberClick(25)}
           disabled={isBullDisabled}
           title={multiplier === 'T' ? 'Triple Bull existiert nicht' : 'Outer Bull (25) / Bullseye (50)'}
-          className={`min-h-[48px] rounded-md border font-bold tracking-wider uppercase text-sm tabular-nums transition-colors disabled:opacity-30 disabled:cursor-not-allowed ${
+          className={`min-h-[42px] sm:min-h-[48px] rounded-md border font-bold tracking-wider uppercase text-sm tabular-nums flex items-center justify-center gap-2 transition-all duration-100 active:scale-[0.98] disabled:opacity-30 disabled:cursor-not-allowed ${
             multiplier === 'D'
-              ? 'bg-board-red border-board-red text-sisal'
+              ? 'bg-board-red border-board-red text-sisal shadow-sm'
               : 'bg-surface hover:bg-surface-hover border-line text-ink'
           }`}
         >
-          {multiplier === 'D' ? 'Bull 50' : 'Bull 25'}
+          <span>{multiplier === 'D' ? 'Bull 50' : 'Bull 25'}</span>
+          {isDesktop && <span className="kbd-badge">B</span>}
         </button>
       </div>
 
@@ -153,11 +219,13 @@ const Keypad: React.FC<KeypadProps> = ({
               (allowedNumbers !== undefined && !allowedNumbers.includes(num))
             }
             className={`${baseKey} text-base sm:text-lg ${
-              multiplier === 'D'
-                ? 'border-board-green/60'
-                : multiplier === 'T'
-                  ? 'border-board-red/60'
-                  : ''
+              bufferedNum === num
+                ? '!border-accent !bg-accent/20 ring-1 ring-accent'
+                : multiplier === 'D'
+                  ? 'border-board-green/60'
+                  : multiplier === 'T'
+                    ? 'border-board-red/60'
+                    : ''
             }`}
           >
             {multiplier !== 'S' ? `${multiplier}${num}` : num}
@@ -171,27 +239,30 @@ const Keypad: React.FC<KeypadProps> = ({
           type="button"
           onClick={() => handleAction(onMiss)}
           disabled={disabled || throwsMade >= 3}
-          className={`${baseKey} text-sm uppercase tracking-wider text-ink-muted`}
+          className={`${baseKey} text-sm uppercase tracking-wider text-ink-muted gap-1.5`}
         >
-          Miss (0)
+          <span>Miss (0)</span>
+          {isDesktop && <span className="kbd-badge">M</span>}
         </button>
         <button
           type="button"
           onClick={() => handleAction(onUndo)}
           disabled={!canUndo}
           title="Rückgängig (Strg+Z)"
-          className="min-h-[48px] rounded-md border border-board-amber bg-board-amber/15 hover:bg-board-amber/25 text-board-amber font-bold uppercase tracking-wider text-sm transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+          className="min-h-[42px] sm:min-h-[48px] rounded-md border border-board-amber bg-board-amber/15 hover:bg-board-amber/25 active:scale-[0.98] text-board-amber font-bold uppercase tracking-wider text-sm flex items-center justify-center gap-1.5 transition-all duration-100 disabled:opacity-30 disabled:cursor-not-allowed"
         >
-          Undo
+          <span>Undo</span>
+          {isDesktop && <span className="kbd-badge">^Z</span>}
         </button>
         {showEndTurnButton && (
           <button
             type="button"
             onClick={() => handleAction(onEndTurn)}
             disabled={disabled || throwsMade === 0}
-            className="col-span-2 min-h-[48px] rounded-md border border-board-green bg-board-green hover:bg-board-green-hover text-sisal font-bold uppercase tracking-wider text-sm sm:text-base transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+            className="col-span-2 min-h-[42px] sm:min-h-[48px] rounded-md border border-board-green bg-board-green hover:bg-board-green-hover active:scale-[0.98] text-sisal font-bold uppercase tracking-wider text-sm sm:text-base flex items-center justify-center gap-2 transition-all duration-100 disabled:opacity-30 disabled:cursor-not-allowed"
           >
-            Zug beenden
+            <span>Zug beenden</span>
+            {isDesktop && <span className="kbd-badge">↵</span>}
           </button>
         )}
       </div>

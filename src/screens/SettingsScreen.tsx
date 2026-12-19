@@ -13,7 +13,7 @@ interface SettingsScreenProps {
   onBack: () => void;
 }
 
-type VolumeKey = 'masterVolume' | 'announcerVolume' | 'sfxVolume' | 'uiVolume';
+type VolumeKey = 'masterVolume' | 'sfxVolume' | 'uiVolume';
 type ToggleKey = 'showCheckoutSuggestion' | 'autoAdvanceTurn' | 'keepScreenAwake';
 
 // Functional tournament accent palette (no neon/playful colors)
@@ -361,13 +361,10 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
         {/* Audio */}
         <div className="terminal-panel rounded-lg p-4 h-min">
           <p className="text-xs font-bold uppercase tracking-wider text-accent border-b border-line pb-2 mb-1">
-            Audio
+            Audio (Klick- &amp; Spiel-Effekte)
           </p>
           <SettingsRow label="Master">
             <Slider value={settings.masterVolume} onChange={handleVolumeChange('masterVolume')} />
-          </SettingsRow>
-          <SettingsRow label="Ansager">
-            <Slider value={settings.announcerVolume} onChange={handleVolumeChange('announcerVolume')} />
           </SettingsRow>
           <SettingsRow label="Soundeffekte">
             <Slider value={settings.sfxVolume} onChange={handleVolumeChange('sfxVolume')} />

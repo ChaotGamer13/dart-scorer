@@ -36,7 +36,7 @@ export const useCricketGame = (
 
   useEffect(() => {
     if (winner) {
-      playSound('win', 'announcer');
+      playSound('win', 'sfx');
     }
   }, [winner, playSound]);
 

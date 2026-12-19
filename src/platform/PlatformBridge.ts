@@ -54,4 +54,5 @@ export interface PlatformBridge {
   createBackupNow?: () => Promise<BackupCreateResult>;
   listBackups?: () => Promise<BackupEntry[]>;
   restoreBackup?: (fileName: string) => Promise<SaveResult>;
+  toggleFullscreen?: () => Promise<boolean>;
 }

@@ -21,6 +21,7 @@ import WelcomeScreen from './screens/WelcomeScreen';
 import ConfirmationModal from './components/ConfirmationModal';
 import { useSettings } from './hooks/useSettings';
 import { useProfiles } from './hooks/useProfiles';
+import { useFullscreenToggle, useIsDesktop } from './hooks/usePlatform';
 
 type Screen = 'welcome' | 'main' | 'profiles' | 'settings' | 'setup' | 'bot-setup' | 'game' | 'stats';
 
@@ -54,6 +55,8 @@ const App: React.FC = () => {
   } = useProfiles();
 
   const bridge = getPlatformBridge();
+  const isDesktop = useIsDesktop();
+  const toggleFullscreen = useFullscreenToggle();
   const [currentScreen, setCurrentScreen] = useState<Screen>(() =>
     players.length === 0 ? 'welcome' : 'main'
   );
@@ -64,6 +67,39 @@ const App: React.FC = () => {
   const { replaceSettings } = useSettings();
   const gameStateRef = useRef<ActiveGameState | null>(gameState);
   gameStateRef.current = gameState;
+
+  // Global F11 fullscreen toggle & Esc back-navigation for non-game screens (desktop keyboard-first)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'F11') {
+        e.preventDefault();
+        void toggleFullscreen();
+        return;
+      }
+      if (
+        isDesktop &&
+        e.key === 'Escape' &&
+        !playerToDelete &&
+        !document.querySelector('[role="dialog"]') &&
+        !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)
+      ) {
+        if (currentScreen === 'stats') {
+          e.preventDefault();
+          setCurrentScreen('profiles');
+        } else if (
+          currentScreen === 'setup' ||
+          currentScreen === 'bot-setup' ||
+          currentScreen === 'profiles' ||
+          currentScreen === 'settings'
+        ) {
+          e.preventDefault();
+          setCurrentScreen('main');
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [currentScreen, isDesktop, playerToDelete, toggleFullscreen]);
 
   // Keep welcome screen synchronized with player count after hydration
   useEffect(() => {
@@ -353,16 +389,39 @@ const App: React.FC = () => {
     }
   };
 
+  const shortcutHint = (() => {
+    if (!isDesktop || isGameScreen || players.length === 0) return null;
+    if (currentScreen === 'main') {
+      return (
+        <>
+          <span className="inline-flex items-center gap-1"><span className="kbd-badge">1–4</span> Menü</span>
+          {resumableMatch && (
+            <span className="inline-flex items-center gap-1"><span className="kbd-badge">↵</span> Fortsetzen</span>
+          )}
+          <span className="inline-flex items-center gap-1"><span className="kbd-badge">F11</span> Vollbild</span>
+        </>
+      );
+    }
+    return (
+      <>
+        <span className="inline-flex items-center gap-1"><span className="kbd-badge">Esc</span> Zurück</span>
+        <span className="inline-flex items-center gap-1"><span className="kbd-badge">F11</span> Vollbild</span>
+      </>
+    );
+  })();
+
   return (
     <div
       className={`min-h-screen flex flex-col bg-canvas text-ink ${
-        isGameScreen ? '' : 'p-4 sm:p-6 safe-area'
+        isGameScreen ? '' : isDesktop ? 'h-[100dvh] overflow-hidden' : 'p-4 sm:p-6 safe-area'
       }`}
     >
       {storageError && (
         <div
           role="alert"
-          className="flex-none max-w-5xl w-full mx-auto mb-3 px-3 py-2 rounded-md border border-board-red bg-board-red/15 text-board-red text-xs font-semibold flex items-center justify-between gap-2"
+          className={`flex-none ${
+            isDesktop ? 'mx-5 mt-3' : 'max-w-5xl w-full mx-auto mb-3'
+          } px-3 py-2 rounded-md border border-board-red bg-board-red/15 text-board-red text-xs font-semibold flex items-center justify-between gap-2`}
         >
           <span>{storageError}</span>
           <button
@@ -376,20 +435,61 @@ const App: React.FC = () => {
       )}
 
       {!isGameScreen && players.length > 0 && (
-        <header className="flex-none max-w-5xl w-full mx-auto flex items-center justify-between border-b border-line pb-3 mb-5">
+        <header
+          className={
+            isDesktop
+              ? 'flex-none w-full bg-panel border-b border-line px-5 h-12 flex items-center justify-between'
+              : 'flex-none max-w-5xl w-full mx-auto flex items-center justify-between border-b border-line pb-3 mb-5'
+          }
+        >
           <div className="flex items-center gap-2.5">
             <span className="inline-block w-2.5 h-2.5 rounded-full bg-board-green" />
-            <h1 className="text-lg sm:text-xl font-black tracking-wider uppercase text-ink">
+            <h1 className="text-base sm:text-lg font-black tracking-wider uppercase text-ink">
               DART SCORER <span className="text-accent">PRO</span>
             </h1>
+            {isDesktop && (
+              <span className="ml-2 text-[10px] font-bold uppercase tracking-widest text-ink-muted border border-line bg-surface px-2 py-0.5 rounded">
+                Desktop · SQLite
+              </span>
+            )}
           </div>
-          <span className="text-[11px] font-bold uppercase tracking-widest text-ink-muted hidden sm:inline">
-            Tournament Terminal
-          </span>
+          <div className="flex items-center gap-2">
+            {isDesktop ? (
+              <button
+                type="button"
+                onClick={() => void toggleFullscreen()}
+                title="Vollbild umschalten (F11)"
+                className="h-7 px-2.5 rounded border border-line bg-surface hover:bg-surface-hover text-[11px] font-bold uppercase tracking-wider text-ink-muted hover:text-ink flex items-center gap-1.5 transition-colors"
+              >
+                <span>Vollbild</span>
+                <span className="kbd-badge">F11</span>
+              </button>
+            ) : (
+              <span className="text-[11px] font-bold uppercase tracking-widest text-ink-muted hidden sm:inline">
+                Tournament Terminal
+              </span>
+            )}
+          </div>
         </header>
       )}
 
-      <main className="flex-grow flex flex-col min-h-0">{renderScreen()}</main>
+      <main
+        key={currentScreen}
+        className={`flex-grow flex flex-col min-h-0 animate-panel-enter ${
+          !isGameScreen && isDesktop ? 'overflow-y-auto p-5' : ''
+        }`}
+      >
+        {renderScreen()}
+      </main>
+
+      {shortcutHint && (
+        <footer className="flex-none w-full bg-panel border-t border-line px-5 h-8 flex items-center justify-between text-[11px] text-ink-muted">
+          <div className="flex items-center gap-4">{shortcutHint}</div>
+          <span className="tabular-nums font-semibold">
+            {players.length} Profil{players.length === 1 ? '' : 'e'}
+          </span>
+        </footer>
+      )}
 
       {playerToDelete && (
         <ConfirmationModal

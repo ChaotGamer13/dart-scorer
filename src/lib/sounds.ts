@@ -1,28 +1,93 @@
-// Base64 encoded, royalty-free, short sound files to avoid external requests.
-const SOUND_DATA = {
-  click: 'data:audio/wav;base64,UklGRlgAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhCAAAAEB/AIA/',
-  hit: 'data:audio/wav;base64,UklGRlIAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhWgAAAP//AAD/AP8A/wD/AP4A/gD9AP4A/QD9APwA/AD7APwA+wD7APoA+gD6APkA+gD5APkA+QD4APgA+AD4APcA+AD3APgA9wD3APYA9wD2APYA9gD1APUA9QD1APQA9ADzAPMA8wDyAPIA8QDxAPAA8ADvAO8A7gDtAO0A6wDrAOkA6QDoAOgA5wDnAOYA5QDKAOUAygDKAMgAyADG',
-  bust: 'data:audio/wav;base64,UklGRkAAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhQgAAAEB/AIA/gACAPwAAgD8AAIA/AACAPwAAgD8AAIA/AACAPwAAgD8AAIA/AACAPwAAgD8AAIA/AACAPwAAgD8AAIA/AABA',
-  win: 'data:audio/wav;base64,UklGRlYBAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhVAEAAIAAAP//9f/vP/E/8j/zf/Y/+38FwBqAUsB/wJBAvADDQRoBH4FMAcCB+kH3QjJCZkJrAnTCg8L2gwvDSgOJA5bDrQPCg/KD/EQFxEFEfMStxNbE/4UfBXIFqYWzxe2GBoZpBnOGx4c0x1XHgIe5x8AIAIgKiEcIdYidiYgJ+MogCn+KzAsxS3DLvEv+TChMcQyqDOhNIA1mDXJNzY4fTknOvw7eDyNPTU+1UAlQjFE+UanSC9LI0x3TjtQRVFnUn9Ty1RrVdJXjlj+WflbcF29XzVhbGKcZRVnu2jsavtr6m0mbqxvZ3BccqV0rXYneNt52XrqfF59+X61gAeBx4MvhV6GH4b3iRqLAI1kjdKOUpFclHaWkZkrm1WdAp6Xn/ihAaHSoqGjYKO9pQ2m1qcHp/6p/qupraqvtbCisbW0YbZNuCa457lYuv693L9RgP+CJ4QDhaeHeYkHjEeNS498kZ2VaZden3yhpqSpp62pua2sr7SxuLO4vLq9v8HCwsXGx8jJysvMzc7P0NHS09TV1tfY2drb3N3e3+Dh4uPk5ebn6Onq6+zt7u/w8fLz9PX29/j5+vv8/f7/',
-} as const;
-
-export type SoundName = keyof typeof SOUND_DATA;
+export type SoundName = 'click' | 'hit' | 'bust' | 'win';
 export type SoundCategory = 'ui' | 'sfx' | 'announcer';
 
-const audioCache: Partial<Record<SoundName, HTMLAudioElement>> = {};
+let audioCtx: AudioContext | null = null;
 
-export function playSound(name: SoundName, volume = 1.0): void {
-  if (!Number.isFinite(volume) || volume <= 0 || typeof Audio === 'undefined') return;
+function getAudioContext(): AudioContext | null {
+  if (typeof window === 'undefined') return null;
+  const Ctor =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!Ctor) return null;
+  if (!audioCtx) {
+    try {
+      audioCtx = new Ctor();
+    } catch {
+      return null;
+    }
+  }
+  if (audioCtx.state === 'suspended') {
+    void audioCtx.resume().catch(() => {});
+  }
+  return audioCtx;
+}
 
-  let sound = audioCache[name];
-  if (!sound) {
-    sound = new Audio(SOUND_DATA[name]);
-    audioCache[name] = sound;
+function playTone(
+  ctx: AudioContext,
+  options: {
+    type: OscillatorType;
+    freq: number;
+    endFreq?: number;
+    duration: number;
+    gain: number;
+    delay?: number;
+  }
+): void {
+  const start = ctx.currentTime + (options.delay ?? 0);
+  const osc = ctx.createOscillator();
+  const amp = ctx.createGain();
+
+  osc.type = options.type;
+  osc.frequency.setValueAtTime(options.freq, start);
+  if (options.endFreq !== undefined) {
+    osc.frequency.exponentialRampToValueAtTime(Math.max(20, options.endFreq), start + options.duration);
   }
 
-  sound.currentTime = 0;
-  sound.volume = Math.max(0, Math.min(1, volume));
-  sound.play().catch(() => {
-    // Ignore autoplay restrictions before first user gesture
-  });
+  amp.gain.setValueAtTime(0.0001, start);
+  amp.gain.exponentialRampToValueAtTime(Math.max(0.0001, options.gain), start + 0.006);
+  amp.gain.exponentialRampToValueAtTime(0.0001, start + options.duration);
+
+  osc.connect(amp);
+  amp.connect(ctx.destination);
+  osc.start(start);
+  osc.stop(start + options.duration + 0.02);
+}
+
+/**
+ * Low-latency, polyphonic Web Audio synthesizer for tactile UI clicks and dart SFX.
+ * No announcer voice output — purely crisp mechanical/electronic terminal feedback.
+ */
+export function playSound(name: SoundName, volume = 1.0): void {
+  if (!Number.isFinite(volume) || volume <= 0) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  const v = Math.max(0, Math.min(1, volume));
+
+  switch (name) {
+    case 'click':
+      playTone(ctx, { type: 'triangle', freq: 780, endFreq: 320, duration: 0.032, gain: 0.14 * v });
+      break;
+    case 'hit':
+      playTone(ctx, { type: 'sine', freq: 240, endFreq: 95, duration: 0.065, gain: 0.22 * v });
+      playTone(ctx, { type: 'triangle', freq: 1120, endFreq: 680, duration: 0.03, gain: 0.07 * v });
+      break;
+    case 'bust':
+      playTone(ctx, { type: 'sawtooth', freq: 190, endFreq: 115, duration: 0.14, gain: 0.14 * v });
+      playTone(ctx, {
+        type: 'sawtooth',
+        freq: 145,
+        endFreq: 85,
+        duration: 0.18,
+        gain: 0.13 * v,
+        delay: 0.09,
+      });
+      break;
+    case 'win':
+      playTone(ctx, { type: 'triangle', freq: 523.25, duration: 0.11, gain: 0.18 * v });
+      playTone(ctx, { type: 'triangle', freq: 659.25, duration: 0.11, gain: 0.18 * v, delay: 0.09 });
+      playTone(ctx, { type: 'triangle', freq: 783.99, duration: 0.14, gain: 0.2 * v, delay: 0.18 });
+      playTone(ctx, { type: 'triangle', freq: 1046.5, duration: 0.28, gain: 0.2 * v, delay: 0.28 });
+      break;
+  }
 }

@@ -108,7 +108,8 @@ const GameScreen: React.FC<GameScreenProps> = ({
         {/* Status Pill (Bust / 180 / Leg Won) */}
         {engine.lastEvent && (
           <div
-            className={`hidden md:flex items-center px-2.5 py-1 rounded text-xs font-bold uppercase tracking-wider border ${
+            key={`${engine.history.length}-${engine.lastEvent.type}`}
+            className={`hidden md:flex items-center px-2.5 py-1 rounded text-xs font-bold uppercase tracking-wider border animate-event-pulse ${
               engine.lastEvent.type === 'bust'
                 ? 'bg-board-red/15 border-board-red text-board-red'
                 : 'bg-board-green/15 border-board-green text-board-green'
@@ -276,8 +277,8 @@ const GameScreen: React.FC<GameScreenProps> = ({
             )}
           </div>
 
-          {/* Keypad Area (fills remaining viewport height cleanly) */}
-          <div className="flex-grow min-h-0">
+          {/* Keypad Area (fills remaining viewport height cleanly with safe overflow) */}
+          <div className="flex-grow min-h-0 overflow-y-auto">
             {inputMode === 'dart' ? (
               <Keypad
                 onThrow={handleThrow}

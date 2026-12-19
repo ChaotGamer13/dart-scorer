@@ -63,7 +63,7 @@ export const useX01Game = (
       engine.lastEvent.type === 'leg_won' ||
       engine.lastEvent.type === 'ton_180'
     ) {
-      playSound('win', 'announcer');
+      playSound('win', 'sfx');
     }
   }, [engine.lastEvent, playSound]);
 

@@ -146,7 +146,7 @@ const CricketScreen: React.FC<CricketScreenProps> = ({
             <DartSlotBar throws={currentThrows} compact />
           </div>
 
-          <div className="flex-grow min-h-0">
+          <div className="flex-grow min-h-0 overflow-y-auto">
             <Keypad
               onThrow={handleThrow}
               onUndo={handleUndo}

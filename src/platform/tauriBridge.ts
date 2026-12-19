@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
+import { getCurrentWindow } from '@tauri-apps/api/window';
 import {
   ActiveMatchSnapshot,
   AppSettings,
@@ -211,5 +212,12 @@ export const tauriBridge: PlatformBridge = {
         error: typeof error === 'string' ? error : 'Backup konnte nicht wiederhergestellt werden.',
       };
     }
+  },
+
+  async toggleFullscreen(): Promise<boolean> {
+    const win = getCurrentWindow();
+    const isFull = await win.isFullscreen();
+    await win.setFullscreen(!isFull);
+    return !isFull;
   },
 };
