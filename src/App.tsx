@@ -336,6 +336,12 @@ const App: React.FC = () => {
               bestLegDarts: s.bestLegDarts ?? undefined,
               count180: s.count180,
               highestCheckout: s.highestCheckout,
+              ...(s.segmentHits && Object.keys(s.segmentHits).length > 0
+                ? { segmentHits: s.segmentHits }
+                : {}),
+              ...(s.doubleStats && Object.keys(s.doubleStats).length > 0
+                ? { doubleStats: s.doubleStats }
+                : {}),
             })),
           },
         });

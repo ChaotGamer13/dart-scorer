@@ -1,7 +1,9 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { MatchRecord } from '../types';
 import { useI18n } from '../hooks/useI18n';
 import BaseModal from './ui/BaseModal';
+import DartboardHeatmap from './DartboardHeatmap';
+import DoubleBreakdown from './DoubleBreakdown';
 
 interface MatchDetailModalProps {
   match: MatchRecord;
@@ -32,6 +34,27 @@ const MatchDetailModal: React.FC<MatchDetailModalProps> = ({ match, onClose }) =
     if (isX01) return (b.legsWon ?? 0) - (a.legsWon ?? 0) || (b.average ?? 0) - (a.average ?? 0);
     return (b.mpr ?? 0) - (a.mpr ?? 0);
   });
+
+  const [tab, setTab] = useState<'stats' | 'heatmap'>('stats');
+  const [selectedParticipantId, setSelectedParticipantId] = useState<number>(
+    participants[0]?.id ?? 0
+  );
+
+  const hasHeatmapData = useMemo(
+    () =>
+      isX01 &&
+      participants.some(
+        (p) =>
+          (p.segmentHits && Object.keys(p.segmentHits).length > 0) ||
+          (p.doubleStats && Object.keys(p.doubleStats).length > 0)
+      ),
+    [isX01, participants]
+  );
+
+  const activeParticipant = useMemo(
+    () => participants.find((p) => p.id === selectedParticipantId) ?? participants[0],
+    [participants, selectedParticipantId]
+  );
 
   return (
     <BaseModal
@@ -72,6 +95,73 @@ const MatchDetailModal: React.FC<MatchDetailModalProps> = ({ match, onClose }) =
         </button>
       </div>
 
+      {isX01 && hasHeatmapData && (
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div className="flex gap-1 p-1 terminal-surface rounded-md">
+            <button
+              type="button"
+              onClick={() => setTab('stats')}
+              className={`px-3 py-1 rounded text-xs font-bold uppercase tracking-wider transition-colors ${
+                tab === 'stats' ? 'bg-accent text-sisal' : 'text-ink-muted hover:text-ink'
+              }`}
+            >
+              {t('stats.detailTabStats')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('heatmap')}
+              className={`px-3 py-1 rounded text-xs font-bold uppercase tracking-wider transition-colors ${
+                tab === 'heatmap' ? 'bg-accent text-sisal' : 'text-ink-muted hover:text-ink'
+              }`}
+            >
+              {t('stats.detailTabHeatmap')}
+            </button>
+          </div>
+
+          {tab === 'heatmap' && participants.length > 1 && (
+            <select
+              value={activeParticipant?.id ?? ''}
+              onChange={(e) => setSelectedParticipantId(Number(e.target.value))}
+              className="px-2.5 py-1.5 rounded-md border border-line bg-canvas text-ink text-xs font-bold focus:outline-none focus:border-accent"
+            >
+              {participants.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+      )}
+
+      {tab === 'heatmap' && isX01 ? (
+        activeParticipant &&
+        ((activeParticipant.segmentHits && Object.keys(activeParticipant.segmentHits).length > 0) ||
+          (activeParticipant.doubleStats &&
+            Object.keys(activeParticipant.doubleStats).length > 0)) ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-ink-muted mb-2">
+                {t('stats.heatmapTitle')} · {activeParticipant.name}
+              </p>
+              <DartboardHeatmap
+                segmentHits={activeParticipant.segmentHits ?? {}}
+                compact={true}
+              />
+            </div>
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-ink-muted mb-2">
+                {t('stats.doublesTitle')}
+              </p>
+              <DoubleBreakdown doubleStats={activeParticipant.doubleStats ?? {}} />
+            </div>
+          </div>
+        ) : (
+          <div className="terminal-surface p-8 rounded-md text-center text-sm text-ink-muted">
+            {t('stats.detailNoHeatmap')}
+          </div>
+        )
+      ) : (
       <div className="overflow-x-auto terminal-surface rounded-md">
         <table className="w-full text-left border-collapse text-xs sm:text-sm tabular-nums">
           <thead>
@@ -157,6 +247,7 @@ const MatchDetailModal: React.FC<MatchDetailModalProps> = ({ match, onClose }) =
           </tbody>
         </table>
       </div>
+      )}
 
       <div className="mt-4 flex justify-end">
         <button

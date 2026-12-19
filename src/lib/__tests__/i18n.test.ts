@@ -305,4 +305,39 @@ describe('i18n helpers & persistence', () => {
     expect(translate('de', 'stats.h2hEmpty', { a: 'Alice', b: 'Bob' })).toContain('Alice');
     expect(translate('en', 'stats.h2hDuels', { count: 5 })).toContain('5');
   });
+
+  it('provides EN and DE translations for Dartboard Heatmap and Double Breakdown keys', () => {
+    const keys = [
+      'stats.heatmapTitle',
+      'stats.heatmapAll',
+      'stats.heatmapTriples',
+      'stats.heatmapDoubles',
+      'stats.heatmapEmpty',
+      'stats.heatmapHits',
+      'stats.doublesTitle',
+      'stats.doublesEmpty',
+      'stats.doublesField',
+      'stats.doublesAttempts',
+      'stats.doublesHits',
+      'stats.doublesRate',
+      'stats.doublesFavorite',
+      'stats.doublesPractice',
+      'stats.doublesMisses',
+      'stats.detailTabStats',
+      'stats.detailTabHeatmap',
+      'stats.detailNoHeatmap',
+    ] as const;
+
+    for (const key of keys) {
+      expect(translate('en', key)).not.toBe(key);
+      expect(translate('de', key)).not.toBe(key);
+    }
+
+    expect(translate('de', 'stats.heatmapAll')).toBe('Alle Würfe');
+    expect(translate('en', 'stats.heatmapAll')).toBe('All Throws');
+    expect(translate('de', 'stats.heatmapTriples')).toBe('Nur Triples');
+    expect(translate('de', 'stats.heatmapDoubles')).toBe('Nur Doubles');
+    expect(translate('de', 'stats.doublesFavorite')).toBe('Lieblingsdoppel');
+    expect(translate('de', 'stats.doublesPractice')).toBe('Trainings-Doppel');
+  });
 });

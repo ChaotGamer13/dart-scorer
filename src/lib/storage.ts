@@ -8,6 +8,7 @@ import {
   SpielerProfil,
   Statistiken,
 } from '../types';
+import { sanitizeDoubleStats, sanitizeSegmentHits } from './dartboardStats';
 
 export const PLAYERS_STORAGE_KEY = 'dart-scorer-players';
 export const SETTINGS_STORAGE_KEY = 'dart-scorer-settings';
@@ -496,6 +497,8 @@ export function normalizeMatchRecord(raw: unknown): MatchRecord | null {
         typeof p.highestCheckout === 'number' && Number.isFinite(p.highestCheckout)
           ? p.highestCheckout
           : undefined,
+      segmentHits: sanitizeSegmentHits(p.segmentHits),
+      doubleStats: sanitizeDoubleStats(p.doubleStats),
       score: typeof p.score === 'number' && Number.isFinite(p.score) ? p.score : undefined,
       mpr: typeof p.mpr === 'number' && Number.isFinite(p.mpr) ? p.mpr : undefined,
       totalMarks:

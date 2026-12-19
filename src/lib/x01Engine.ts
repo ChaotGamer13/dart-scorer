@@ -1,8 +1,10 @@
 import {
   DartThrow,
+  DoubleAttemptMap,
   InMode,
   Multiplier,
   OutMode,
+  SegmentHitMap,
   SpielerProfil,
   X01Config,
   X01MatchPlayerSummary,
@@ -13,6 +15,7 @@ import {
   MAX_UNDO_HISTORY,
 } from './constants';
 import { isCheckoutPossible } from './checkout';
+import { getDoubleKey, getSegmentKey } from './dartboardStats';
 
 export interface X01PlayerState {
   id: number;
@@ -40,6 +43,8 @@ export interface X01PlayerState {
   highestCheckout: number;
   lastVisitDisplay: string[];
   lastVisitTotal: number | null;
+  segmentHits?: SegmentHitMap;
+  doubleStats?: DoubleAttemptMap;
 }
 
 export interface X01Snapshot {
@@ -133,11 +138,47 @@ export function isRemainingScoreBust(
   return false;
 }
 
+function cloneDoubleStats(map?: DoubleAttemptMap): DoubleAttemptMap {
+  if (!map) return {};
+  const copy: DoubleAttemptMap = {};
+  for (const [k, v] of Object.entries(map)) {
+    copy[k] = { attempts: v.attempts, hits: v.hits };
+  }
+  return copy;
+}
+
+function recordDartTelemetry(
+  player: X01PlayerState,
+  value: number,
+  multiplier: Multiplier,
+  targetDoubleKey: string | null,
+  isDoubleHit: boolean
+): { segmentHits: SegmentHitMap; doubleStats: DoubleAttemptMap } {
+  const segmentHits: SegmentHitMap = { ...(player.segmentHits ?? {}) };
+  const segKey = getSegmentKey(value, multiplier);
+  if (segKey) {
+    segmentHits[segKey] = (segmentHits[segKey] ?? 0) + 1;
+  }
+
+  const doubleStats = cloneDoubleStats(player.doubleStats);
+  if (targetDoubleKey) {
+    const prev = doubleStats[targetDoubleKey] ?? { attempts: 0, hits: 0 };
+    doubleStats[targetDoubleKey] = {
+      attempts: prev.attempts + 1,
+      hits: prev.hits + (isDoubleHit ? 1 : 0),
+    };
+  }
+
+  return { segmentHits, doubleStats };
+}
+
 function cloneSnapshot(state: X01Snapshot): X01Snapshot {
   return {
     players: state.players.map((p) => ({
       ...p,
       lastVisitDisplay: [...p.lastVisitDisplay],
+      segmentHits: p.segmentHits ? { ...p.segmentHits } : undefined,
+      doubleStats: p.doubleStats ? cloneDoubleStats(p.doubleStats) : undefined,
     })),
     currentPlayerIndex: state.currentPlayerIndex,
     legStarterIndex: state.legStarterIndex,
@@ -188,6 +229,8 @@ export function createInitialX01State(
     highestCheckout: 0,
     lastVisitDisplay: [],
     lastVisitTotal: null,
+    segmentHits: {},
+    doubleStats: {},
   }));
 
   return {
@@ -496,13 +539,26 @@ export function applyDartThrow(
   const remaining = state.turnStartScore - visitTotal;
   const turnCheckoutAttempts = state.turnCheckoutAttempts + (wasOnFinishDart ? 1 : 0);
 
+  // Determine if this dart was an attempt at a specific Double field (D1-D20 or DBull)
+  const targetDoubleValue =
+    wasOnFinishDart &&
+    !requiresDoubleInForDart &&
+    (state.config.outMode === 'double' || state.config.outMode === 'master') &&
+    scoreBeforeDart % 2 === 0 &&
+    (scoreBeforeDart <= 40 || scoreBeforeDart === 50)
+      ? scoreBeforeDart / 2
+      : null;
+  const targetDoubleKey = targetDoubleValue !== null ? getDoubleKey(targetDoubleValue) : null;
+  const isCheckoutHit = remaining === 0 && isFinishingDartValid(multiplier, state.config.outMode);
+
   // Case 1: Exact 0 reached
   if (remaining === 0) {
-    if (isFinishingDartValid(multiplier, state.config.outMode)) {
+    if (isCheckoutHit) {
       const dartsInTurn = newThrows.length;
       const newLegDarts = currentPlayer.legDartsThrown + dartsInTurn;
       const updatedPlayers = state.players.map((p, idx) => {
         if (idx !== state.currentPlayerIndex) return p;
+        const telemetry = recordDartTelemetry(p, value, multiplier, targetDoubleKey, true);
         const base: X01PlayerState = {
           ...p,
           score: 0,
@@ -515,6 +571,7 @@ export function applyDartThrow(
           checkoutAttempts: p.checkoutAttempts + turnCheckoutAttempts,
           lastVisitDisplay: newThrows.map((t) => t.display),
           lastVisitTotal: visitTotal,
+          ...telemetry,
         };
         return recordVisitMilestones(base, visitTotal);
       });
@@ -528,18 +585,31 @@ export function applyDartThrow(
       );
     }
     // Reached 0 without valid finishing multiplier (e.g. Single on Double-Out) -> BUST!
-    return applyDartBust(state, currentPlayer, newThrows, turnCheckoutAttempts, snapshot);
+    const bustState = applyDartBust(state, currentPlayer, newThrows, turnCheckoutAttempts, snapshot);
+    const updatedBustPlayers = bustState.players.map((p, idx) => {
+      if (idx !== state.currentPlayerIndex) return p;
+      const telemetry = recordDartTelemetry(p, value, multiplier, targetDoubleKey, false);
+      return { ...p, ...telemetry };
+    });
+    return { ...bustState, players: updatedBustPlayers };
   }
 
   // Case 2: Bust (remaining < 0 or remaining === 1 on Double/Master-Out)
   if (isRemainingScoreBust(remaining, state.config.outMode)) {
-    return applyDartBust(state, currentPlayer, newThrows, turnCheckoutAttempts, snapshot);
+    const bustState = applyDartBust(state, currentPlayer, newThrows, turnCheckoutAttempts, snapshot);
+    const updatedBustPlayers = bustState.players.map((p, idx) => {
+      if (idx !== state.currentPlayerIndex) return p;
+      const telemetry = recordDartTelemetry(p, value, multiplier, targetDoubleKey, false);
+      return { ...p, ...telemetry };
+    });
+    return { ...bustState, players: updatedBustPlayers };
   }
 
   // Case 3: Normal dart (not bust, not checkout)
   if (newThrows.length === MAX_THROWS_PER_TURN && autoAdvance) {
     const updatedPlayers = state.players.map((p, idx) => {
       if (idx !== state.currentPlayerIndex) return p;
+      const telemetry = recordDartTelemetry(p, value, multiplier, targetDoubleKey, false);
       const base: X01PlayerState = {
         ...p,
         score: remaining,
@@ -552,6 +622,7 @@ export function applyDartThrow(
         checkoutAttempts: p.checkoutAttempts + turnCheckoutAttempts,
         lastVisitDisplay: newThrows.map((t) => t.display),
         lastVisitTotal: visitTotal,
+        ...telemetry,
       };
       return recordVisitMilestones(base, visitTotal);
     });
@@ -561,8 +632,14 @@ export function applyDartThrow(
   }
 
   // Stay in current turn
+  const playersWithTelemetry = state.players.map((p, idx) => {
+    if (idx !== state.currentPlayerIndex) return p;
+    const telemetry = recordDartTelemetry(p, value, multiplier, targetDoubleKey, false);
+    return { ...p, ...telemetry };
+  });
   return {
     ...state,
+    players: playersWithTelemetry,
     currentThrows: newThrows,
     turnCheckoutAttempts,
     lastEvent: null,
@@ -850,6 +927,12 @@ export function buildMatchSummary(state: X01EngineState): X01MatchPlayerSummary[
     checkoutHits: p.checkoutHits,
     highestVisit: p.highestVisit,
     highestCheckout: p.highestCheckout,
+    ...(p.segmentHits && Object.keys(p.segmentHits).length > 0
+      ? { segmentHits: p.segmentHits }
+      : {}),
+    ...(p.doubleStats && Object.keys(p.doubleStats).length > 0
+      ? { doubleStats: p.doubleStats }
+      : {}),
   }));
 }
 

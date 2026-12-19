@@ -127,6 +127,15 @@ export type GameConfig =
   | KillerConfig
   | HalveItConfig;
 
+export type SegmentHitMap = Record<string, number>;
+
+export interface DoubleAttemptEntry {
+  attempts: number;
+  hits: number;
+}
+
+export type DoubleAttemptMap = Record<string, DoubleAttemptEntry>;
+
 export interface X01MatchPlayerSummary {
   id: number;
   name: string;
@@ -148,6 +157,8 @@ export interface X01MatchPlayerSummary {
   checkoutHits: number;
   highestVisit: number;
   highestCheckout: number;
+  segmentHits?: SegmentHitMap;
+  doubleStats?: DoubleAttemptMap;
 }
 
 export interface CricketMatchPlayerSummary {
@@ -174,6 +185,8 @@ export interface MatchParticipantRecord {
   bestLegDarts?: number;
   count180?: number;
   highestCheckout?: number;
+  segmentHits?: SegmentHitMap;
+  doubleStats?: DoubleAttemptMap;
   // Cricket fields
   score?: number;
   mpr?: number;

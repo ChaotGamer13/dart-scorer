@@ -7,7 +7,13 @@ import {
   computeHeadToHeadStats,
   filterMatchesByTimeRange,
 } from '../lib/statsEngine';
+import {
+  aggregateDoubleStatsFromMatches,
+  aggregateSegmentHitsFromMatches,
+} from '../lib/dartboardStats';
 import AverageChart from '../components/AverageChart';
+import DartboardHeatmap from '../components/DartboardHeatmap';
+import DoubleBreakdown from '../components/DoubleBreakdown';
 import ScreenHeader from '../components/ui/ScreenHeader';
 import MatchDetailModal from '../components/MatchDetailModal';
 import { useI18n } from '../hooks/useI18n';
@@ -151,6 +157,16 @@ const StatisticsScreen: React.FC<StatisticsScreenProps> = ({ player, allPlayers,
 
   const periodStats = useMemo(
     () => aggregatePlayerStatsFromMatches(periodMatches, player.id),
+    [periodMatches, player.id]
+  );
+
+  const periodSegmentHits = useMemo(
+    () => aggregateSegmentHitsFromMatches(periodMatches, player.id),
+    [periodMatches, player.id]
+  );
+
+  const periodDoubleStats = useMemo(
+    () => aggregateDoubleStatsFromMatches(periodMatches, player.id),
     [periodMatches, player.id]
   );
 
@@ -368,6 +384,23 @@ const StatisticsScreen: React.FC<StatisticsScreenProps> = ({ player, allPlayers,
                   {t('stats.avgHistoryEmpty')}
                 </div>
               )}
+            </div>
+
+            {/* Dartboard Heatmap & Double Breakdown */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-ink-muted mb-2">
+                  {t('stats.heatmapTitle')}
+                </p>
+                <DartboardHeatmap segmentHits={periodSegmentHits} />
+              </div>
+
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-ink-muted mb-2">
+                  {t('stats.doublesTitle')}
+                </p>
+                <DoubleBreakdown doubleStats={periodDoubleStats} />
+              </div>
             </div>
 
             {/* Match History */}
