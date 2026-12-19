@@ -1,4 +1,4 @@
-import { CricketGameMode, X01GameMode } from './lib/constants';
+import { AroundTheClockGameMode, CricketGameMode, X01GameMode } from './lib/constants';
 
 export type Multiplier = 'S' | 'D' | 'T';
 
@@ -6,6 +6,7 @@ export type OutMode = 'double' | 'straight' | 'master';
 export type InMode = 'straight' | 'double';
 export type InputMode = 'dart' | 'visit';
 export type CricketVariant = 'standard' | 'cutthroat';
+export type AroundTheClockVariant = 'all' | 'singles' | 'doubles' | 'triples';
 export type Language = 'en' | 'de';
 
 export interface AppSettings {
@@ -26,6 +27,7 @@ export interface AppSettings {
   bobs27BestScore?: number;
   bobs27BestRound?: number;
   bobs27BestCompletionRate?: number;
+  atcBestDarts?: number;
 }
 
 export interface Statistiken {
@@ -85,7 +87,13 @@ export interface CricketConfig {
   variant: CricketVariant;
 }
 
-export type GameConfig = X01Config | CricketConfig;
+export interface AroundTheClockConfig {
+  mode: AroundTheClockGameMode;
+  variant: AroundTheClockVariant;
+  fastTrack: boolean;
+}
+
+export type GameConfig = X01Config | CricketConfig | AroundTheClockConfig;
 
 export interface X01MatchPlayerSummary {
   id: number;

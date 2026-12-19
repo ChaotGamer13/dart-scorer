@@ -10,6 +10,7 @@ import {
 import { UpdateInfo, getPlatformBridge } from './platform';
 import { X01EngineState, getOutModeLabel } from './lib/x01Engine';
 import { CricketEngineState } from './lib/cricketEngine';
+import { AtcEngineState } from './lib/aroundTheClockEngine';
 import MainMenu from './screens/MainMenu';
 import ProfileManager from './screens/ProfileManager';
 import GameSetup from './screens/GameSetup';
@@ -20,6 +21,7 @@ import StatisticsScreen from './screens/StatisticsScreen';
 import WelcomeScreen from './screens/WelcomeScreen';
 import CheckoutTrainerScreen from './screens/CheckoutTrainerScreen';
 import Bobs27Screen from './screens/Bobs27Screen';
+import AroundTheClockScreen from './screens/AroundTheClockScreen';
 import ConfirmationModal from './components/ConfirmationModal';
 import { useSettings } from './hooks/useSettings';
 import { useProfiles } from './hooks/useProfiles';
@@ -48,6 +50,9 @@ function formatResumeLabel(snapshot: ActiveMatchSnapshot): string {
   const names = snapshot.players.map((p) => p.name).join(' vs. ');
   if (typeof snapshot.config.mode === 'number') {
     return `${snapshot.config.mode} (${getOutModeLabel(snapshot.config.outMode)}) — ${names}`;
+  }
+  if (snapshot.config.mode === 'atc') {
+    return `Around the Clock — ${names}`;
   }
   const variant = snapshot.config.variant === 'cutthroat' ? 'Cut-Throat' : 'Standard';
   return `Cricket (${variant}) — ${names}`;
@@ -196,7 +201,7 @@ const App: React.FC = () => {
   }, [bridge, isHydrated]);
 
   const handleEngineChange = useCallback(
-    (engineState: X01EngineState | CricketEngineState) => {
+    (engineState: X01EngineState | CricketEngineState | AtcEngineState) => {
       const active = gameStateRef.current;
       if (!active) return;
 
@@ -323,7 +328,7 @@ const App: React.FC = () => {
   const handleRecordCricketMatch = useCallback(
     (winnerId: number, summary: CricketMatchPlayerSummary[]) => {
       const active = gameStateRef.current;
-      if (!active || typeof active.config.mode === 'number') return;
+      if (!active || active.config.mode !== 'cricket') return;
       const variant = active.config.variant;
       recordCricketMatch(
         active.players.map((p) => p.id),
@@ -456,6 +461,17 @@ const App: React.FC = () => {
                 onEngineChange={handleEngineChange}
                 onRecordMatch={handleRecordX01Match}
                 onGameEnd={handleGameEndX01}
+                onBack={handleBackToMain}
+              />
+            );
+          }
+          if (gameState.config.mode === 'atc') {
+            return (
+              <AroundTheClockScreen
+                players={gameState.players}
+                config={gameState.config}
+                initialEngineState={(gameState.initialEngineState as AtcEngineState) ?? null}
+                onEngineChange={handleEngineChange}
                 onBack={handleBackToMain}
               />
             );

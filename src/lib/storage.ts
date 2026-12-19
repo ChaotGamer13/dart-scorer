@@ -128,6 +128,9 @@ export function sanitizeSettings(
           fallback.bobs27BestCompletionRate ?? 0
         )
       : (fallback.bobs27BestCompletionRate ?? 0),
+    atcBestDarts: hasOwn('atcBestDarts')
+      ? clampNumber(obj.atcBestDarts, 0, 10000, fallback.atcBestDarts ?? 0, true)
+      : (fallback.atcBestDarts ?? 0),
   };
 }
 
@@ -149,6 +152,7 @@ export const defaultSettings: AppSettings = {
   bobs27BestScore: 0,
   bobs27BestRound: 0,
   bobs27BestCompletionRate: 0,
+  atcBestDarts: 0,
 };
 
 export function createEmptyStats(): Statistiken {
@@ -537,7 +541,14 @@ export function normalizeActiveMatch(raw: unknown): ActiveMatchSnapshot | null {
     (cfg.inMode === 'straight' || cfg.inMode === 'double');
   const isValidCricketConfig =
     cfg.mode === 'cricket' && (cfg.variant === 'standard' || cfg.variant === 'cutthroat');
-  if (!isValidX01Config && !isValidCricketConfig) return null;
+  const isValidAtcConfig =
+    cfg.mode === 'atc' &&
+    (cfg.variant === 'all' ||
+      cfg.variant === 'singles' ||
+      cfg.variant === 'doubles' ||
+      cfg.variant === 'triples') &&
+    typeof cfg.fastTrack === 'boolean';
+  if (!isValidX01Config && !isValidCricketConfig && !isValidAtcConfig) return null;
 
   const es = obj.engineState as Record<string, unknown>;
   if (!Array.isArray(es.players) || es.players.length === 0) return null;

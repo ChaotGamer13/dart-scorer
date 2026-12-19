@@ -1,6 +1,14 @@
 import React, { useState } from 'react';
-import { CricketVariant, GameConfig, InMode, OutMode, SpielerProfil } from '../types';
 import {
+  AroundTheClockVariant,
+  CricketVariant,
+  GameConfig,
+  InMode,
+  OutMode,
+  SpielerProfil,
+} from '../types';
+import {
+  AROUND_THE_CLOCK_MODE,
   CRICKET_MODE,
   DEFAULT_X01_MODE,
   GameMode,
@@ -40,10 +48,13 @@ const GameSetup: React.FC<GameSetupProps> = ({
   const [outMode, setOutMode] = useState<OutMode>('double');
   const [inMode, setInMode] = useState<InMode>('straight');
   const [cricketVariant, setCricketVariant] = useState<CricketVariant>('standard');
+  const [atcVariant, setAtcVariant] = useState<AroundTheClockVariant>('all');
+  const [atcFastTrack, setAtcFastTrack] = useState<boolean>(false);
   const [botEnabled, setBotEnabled] = useState<boolean>(initialBotEnabled);
   const [botAverage, setBotAverage] = useState<number>(50);
 
   const isX01 = typeof gameMode === 'number';
+  const isAtc = gameMode === AROUND_THE_CLOCK_MODE;
   const maxHumanPlayers = isX01 && botEnabled ? 3 : 4;
 
   const handleModeChange = (mode: GameMode) => {
@@ -99,6 +110,12 @@ const GameSetup: React.FC<GameSetupProps> = ({
         outMode,
         inMode,
       });
+    } else if (isAtc) {
+      onStartGame(selectedPlayers, {
+        mode: AROUND_THE_CLOCK_MODE,
+        variant: atcVariant,
+        fastTrack: atcVariant === 'all' ? atcFastTrack : false,
+      });
     } else {
       onStartGame(selectedPlayers, {
         mode: CRICKET_MODE,
@@ -135,7 +152,7 @@ const GameSetup: React.FC<GameSetupProps> = ({
             <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-2.5">
               {t('setup.gameMode')}
             </p>
-            <div className="grid grid-cols-4 sm:grid-cols-7 gap-1.5">
+            <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5">
               {X01_MODES.map((mode) => (
                 <button
                   key={mode}
@@ -149,9 +166,17 @@ const GameSetup: React.FC<GameSetupProps> = ({
               <button
                 type="button"
                 onClick={() => handleModeChange(CRICKET_MODE)}
-                className={`col-span-2 sm:col-span-1 ${segBtn(gameMode === CRICKET_MODE)}`}
+                className={segBtn(gameMode === CRICKET_MODE)}
               >
                 Cricket
+              </button>
+              <button
+                type="button"
+                onClick={() => handleModeChange(AROUND_THE_CLOCK_MODE)}
+                className={segBtn(gameMode === AROUND_THE_CLOCK_MODE)}
+                title={t('atc.title')}
+              >
+                ATC
               </button>
             </div>
           </div>
@@ -305,6 +330,48 @@ const GameSetup: React.FC<GameSetupProps> = ({
                   <p className="text-xs text-ink-muted">{t('setup.botDesc')}</p>
                 )}
               </div>
+            </div>
+          ) : isAtc ? (
+            <div className="flex flex-col gap-4">
+              <div className="terminal-surface rounded-lg p-4">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-2.5">
+                  {t('atc.variant')}
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  {(
+                    [
+                      { id: 'all', label: t('atc.variantAll') },
+                      { id: 'singles', label: t('atc.variantSingles') },
+                      { id: 'doubles', label: t('atc.variantDoubles') },
+                      { id: 'triples', label: t('atc.variantTriples') },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setAtcVariant(opt.id)}
+                      className={segBtn(atcVariant === opt.id)}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {atcVariant === 'all' && (
+                <div className="terminal-surface rounded-lg p-4 flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-wider text-ink">
+                      {t('atc.fastTrack')}
+                    </p>
+                    <p className="text-xs text-ink-muted mt-0.5">{t('atc.fastTrackDesc')}</p>
+                  </div>
+                  <ToggleSwitch
+                    checked={atcFastTrack}
+                    onChange={setAtcFastTrack}
+                    ariaLabel={t('atc.fastTrack')}
+                  />
+                </div>
+              )}
             </div>
           ) : (
             <div className="terminal-surface rounded-lg p-4">

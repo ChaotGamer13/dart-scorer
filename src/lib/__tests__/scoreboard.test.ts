@@ -1,10 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import {
+  buildAtcScoreboardState,
   buildBobs27ScoreboardState,
   buildCricketScoreboardState,
   buildX01ScoreboardState,
   validateScoreboardState,
 } from '../scoreboard';
+import { createInitialAtcState, applyAtcDart } from '../aroundTheClockEngine';
 import { createInitialBobs27State, applyBobs27Hits } from '../bobs27Engine';
 import { createInitialX01State, applyDartThrow } from '../x01Engine';
 import { createInitialCricketState, applyCricketDart } from '../cricketEngine';
@@ -147,5 +149,27 @@ describe('scoreboard payloads & webBridge fallback', () => {
     }
 
     expect(validateScoreboardState({ mode: 'bobs27', score: 'bad' })).toBeNull();
+  });
+
+  it('builds and validates Around the Clock scoreboard payloads', () => {
+    const p1 = makePlayer(1, 'Alice');
+    const p2 = makePlayer(2, 'Bob');
+    const config = { mode: 'atc' as const, variant: 'all' as const, fastTrack: true };
+    let engine = createInitialAtcState([p1, p2], config);
+    engine = applyAtcDart(engine, 1, 'D', true); // Fast-Track: target 1 -> 3
+
+    const payload = buildAtcScoreboardState(engine);
+    expect(Object.prototype.hasOwnProperty.call(payload, 'history')).toBe(false);
+
+    const validated = validateScoreboardState(JSON.parse(JSON.stringify(payload)));
+    expect(validated?.mode).toBe('atc');
+    if (validated?.mode === 'atc') {
+      expect(validated.variant).toBe('all');
+      expect(validated.fastTrack).toBe(true);
+      expect(validated.players[0].targetLabel).toBe('3');
+      expect(validated.players[0].dartsThrown).toBe(1);
+    }
+
+    expect(validateScoreboardState({ mode: 'atc', players: [] })).toBeNull();
   });
 });

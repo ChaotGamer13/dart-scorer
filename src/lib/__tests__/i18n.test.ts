@@ -97,4 +97,35 @@ describe('i18n helpers & persistence', () => {
     expect(translate('de', 'bobs27.continueBelowZero')).toBe('Weiterspielen bei Minus');
     expect(translate('en', 'bobs27.continueBelowZero')).toBe('Continue Below Zero');
   });
+
+  it('provides EN and DE translations for Around the Clock keys', () => {
+    const keys = [
+      'atc.title',
+      'atc.variant',
+      'atc.variantAll',
+      'atc.variantSingles',
+      'atc.variantDoubles',
+      'atc.variantTriples',
+      'atc.fastTrack',
+      'atc.fastTrackDesc',
+      'atc.target',
+      'atc.darts',
+      'atc.hitRate',
+      'atc.bestDarts',
+      'atc.winsAtc',
+      'atc.abortTitle',
+      'atc.abortMessage',
+      'atc.loading',
+    ] as const;
+
+    for (const key of keys) {
+      expect(translate('en', key)).not.toBe(key);
+      expect(translate('de', key)).not.toBe(key);
+    }
+
+    expect(translate('en', 'atc.variantAll')).toBe('All Fields (S/D/T)');
+    expect(translate('de', 'atc.variantAll')).toBe('Alle Felder (S/D/T)');
+    expect(translate('en', 'atc.fastTrack')).toBe('Fast-Track');
+    expect(translate('de', 'atc.fastTrack')).toBe('Fast-Track');
+  });
 });

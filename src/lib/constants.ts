@@ -4,7 +4,10 @@ export type X01GameMode = (typeof X01_MODES)[number];
 export const CRICKET_MODE = 'cricket' as const;
 export type CricketGameMode = typeof CRICKET_MODE;
 
-export type GameMode = X01GameMode | CricketGameMode;
+export const AROUND_THE_CLOCK_MODE = 'atc' as const;
+export type AroundTheClockGameMode = typeof AROUND_THE_CLOCK_MODE;
+
+export type GameMode = X01GameMode | CricketGameMode | AroundTheClockGameMode;
 
 export const DEFAULT_X01_MODE: X01GameMode = 501;
 

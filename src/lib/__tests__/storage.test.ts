@@ -359,5 +359,37 @@ describe('storage & webBridge', () => {
     expect(bobsNeg.bobs27BestScore).toBe(-42);
     expect(bobsNeg.bobs27BestRound).toBe(0);
     expect(bobsNeg.bobs27BestCompletionRate).toBe(0);
+
+    // Around the Clock settings & active match validation
+    const atcClean = sanitizeSettings({ atcBestDarts: 28 }, defaultSettings);
+    expect(atcClean.atcBestDarts).toBe(28);
+    expect(sanitizeSettings({ atcBestDarts: -5 }, defaultSettings).atcBestDarts).toBe(0);
+
+    expect(
+      normalizeActiveMatch({
+        savedAt: '2026-12-19T22:00:00Z',
+        players: [makePlayer(1, 'Alice')],
+        config: { mode: 'atc', variant: 'doubles', fastTrack: false },
+        engineState: {
+          players: [makePlayer(1, 'Alice')],
+          currentPlayerIndex: 0,
+          currentThrows: [],
+          history: [],
+        },
+      })
+    ).not.toBeNull();
+    expect(
+      normalizeActiveMatch({
+        savedAt: '2026-12-19T22:00:00Z',
+        players: [makePlayer(1, 'Alice')],
+        config: { mode: 'atc', variant: 'invalid', fastTrack: false },
+        engineState: {
+          players: [makePlayer(1, 'Alice')],
+          currentPlayerIndex: 0,
+          currentThrows: [],
+          history: [],
+        },
+      })
+    ).toBeNull();
   });
 });

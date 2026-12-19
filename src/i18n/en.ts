@@ -328,6 +328,24 @@ export const en = {
   'tv.matchWon': 'GAME SHOT & MATCH',
   'tv.winBanner': 'WIN · {name}',
   'tv.bobs27Title': "Bob's 27",
+
+  // Around the Clock
+  'atc.title': 'Around the Clock',
+  'atc.variant': 'Target Rule',
+  'atc.variantAll': 'All Fields (S/D/T)',
+  'atc.variantSingles': 'Singles Only',
+  'atc.variantDoubles': 'Doubles Only',
+  'atc.variantTriples': 'Triples Only',
+  'atc.fastTrack': 'Fast-Track',
+  'atc.fastTrackDesc': 'Doubles advance 2 targets, Triples advance 3 targets (capped at Bull).',
+  'atc.target': 'Target',
+  'atc.darts': 'Darts',
+  'atc.hitRate': 'Hit Rate',
+  'atc.bestDarts': 'Best (fewest Darts)',
+  'atc.winsAtc': 'wins Around the Clock in {darts} darts ({rate}%)',
+  'atc.abortTitle': 'Abort Around the Clock?',
+  'atc.abortMessage': 'Do you want to end the current match? Progress will be lost.',
+  'atc.loading': 'Loading Around the Clock...',
 } as const;
 
 export type TranslationKey = keyof typeof en;

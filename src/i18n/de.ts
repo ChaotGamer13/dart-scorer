@@ -330,4 +330,22 @@ export const de: Record<TranslationKey, string> = {
   'tv.matchWon': 'GAME SHOT & MATCH',
   'tv.winBanner': 'SIEG · {name}',
   'tv.bobs27Title': "Bob’s 27",
+
+  // Around the Clock
+  'atc.title': 'Around the Clock',
+  'atc.variant': 'Ziel-Regel',
+  'atc.variantAll': 'Alle Felder (S/D/T)',
+  'atc.variantSingles': 'Nur Singles',
+  'atc.variantDoubles': 'Nur Doubles',
+  'atc.variantTriples': 'Nur Triples',
+  'atc.fastTrack': 'Fast-Track',
+  'atc.fastTrackDesc': 'Double springt 2 Felder weiter, Triple 3 Felder (bis max. Bull).',
+  'atc.target': 'Ziel',
+  'atc.darts': 'Darts',
+  'atc.hitRate': 'Trefferquote',
+  'atc.bestDarts': 'Bestleistung (Darts)',
+  'atc.winsAtc': 'gewinnt Around the Clock in {darts} Darts ({rate}%)',
+  'atc.abortTitle': 'Around the Clock abbrechen?',
+  'atc.abortMessage': 'Möchtest du das laufende Match beenden? Der Fortschritt geht verloren.',
+  'atc.loading': 'Lade Around the Clock...',
 };

@@ -1,6 +1,13 @@
-import { CricketConfig, DartThrow, X01Config } from '../types';
+import { AroundTheClockVariant, CricketConfig, DartThrow, X01Config } from '../types';
 import { X01EngineState, X01Event, getInModeLabel, getOutModeLabel } from './x01Engine';
 import { CricketEngineState } from './cricketEngine';
+import {
+  ATC_BULL_INDEX,
+  ATC_TARGETS,
+  AtcEngineState,
+  getAtcHitRate,
+  getAtcTargetLabel,
+} from './aroundTheClockEngine';
 import {
   BOBS27_TARGETS,
   Bobs27EngineState,
@@ -75,6 +82,27 @@ export interface ScoreboardBobs27State {
   continueBelowZero: boolean;
 }
 
+export interface ScoreboardAtcPlayer {
+  id: number;
+  name: string;
+  targetIndex: number;
+  targetLabel: string;
+  finished: boolean;
+  dartsThrown: number;
+  hitRate: number;
+  lastVisitDisplay: string[];
+}
+
+export interface ScoreboardAtcState {
+  mode: 'atc';
+  variant: AroundTheClockVariant;
+  fastTrack: boolean;
+  currentPlayerIndex: number;
+  currentThrows: string[];
+  winnerName: string | null;
+  players: ScoreboardAtcPlayer[];
+}
+
 export interface ScoreboardIdleState {
   mode: 'idle';
 }
@@ -83,7 +111,8 @@ export type ScoreboardStatePayload =
   | ScoreboardIdleState
   | ScoreboardX01State
   | ScoreboardCricketState
-  | ScoreboardBobs27State;
+  | ScoreboardBobs27State
+  | ScoreboardAtcState;
 
 export function buildX01ScoreboardState(
   engine: X01EngineState,
@@ -182,6 +211,30 @@ export function buildBobs27ScoreboardState(engine: Bobs27EngineState): Scoreboar
     totalHits: engine.totalHits,
     hitRate: Number(summary.hitRate.toFixed(1)),
     continueBelowZero: engine.config.continueBelowZero,
+  };
+}
+
+export function buildAtcScoreboardState(engine: AtcEngineState): ScoreboardAtcState {
+  const winner =
+    engine.winnerId !== null ? engine.players.find((p) => p.id === engine.winnerId) ?? null : null;
+
+  return {
+    mode: 'atc',
+    variant: engine.config.variant,
+    fastTrack: engine.config.fastTrack,
+    currentPlayerIndex: engine.currentPlayerIndex,
+    currentThrows: engine.currentThrows.map((t: DartThrow) => t.display),
+    winnerName: winner ? winner.name : null,
+    players: engine.players.map((p) => ({
+      id: p.id,
+      name: p.name,
+      targetIndex: p.targetIndex,
+      targetLabel: p.finished ? 'DONE' : getAtcTargetLabel(ATC_TARGETS[p.targetIndex] ?? 25),
+      finished: p.finished,
+      dartsThrown: p.dartsThrown,
+      hitRate: Number(getAtcHitRate(p).toFixed(1)),
+      lastVisitDisplay: p.lastVisitDisplay.slice(0, 3),
+    })),
   };
 }
 
@@ -360,6 +413,66 @@ export function validateScoreboardState(raw: unknown): ScoreboardStatePayload | 
           ? Math.max(0, Math.min(100, obj.hitRate))
           : 0,
       continueBelowZero: typeof obj.continueBelowZero === 'boolean' ? obj.continueBelowZero : false,
+    };
+  }
+
+  if (obj.mode === 'atc') {
+    if (!Array.isArray(obj.players) || obj.players.length === 0) return null;
+    if (
+      typeof obj.currentPlayerIndex !== 'number' ||
+      !Number.isInteger(obj.currentPlayerIndex) ||
+      obj.currentPlayerIndex < 0 ||
+      obj.currentPlayerIndex >= obj.players.length
+    ) {
+      return null;
+    }
+    const variant: AroundTheClockVariant =
+      obj.variant === 'singles' ||
+      obj.variant === 'doubles' ||
+      obj.variant === 'triples'
+        ? obj.variant
+        : 'all';
+    const players: ScoreboardAtcPlayer[] = [];
+    for (const entry of obj.players.slice(0, 8)) {
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return null;
+      const p = entry as Record<string, unknown>;
+      if (typeof p.id !== 'number' || typeof p.name !== 'string') return null;
+      const targetIndex =
+        typeof p.targetIndex === 'number' && Number.isFinite(p.targetIndex)
+          ? Math.max(0, Math.min(ATC_BULL_INDEX, Math.round(p.targetIndex)))
+          : 0;
+      players.push({
+        id: p.id,
+        name: p.name.slice(0, 50),
+        targetIndex,
+        targetLabel:
+          typeof p.targetLabel === 'string'
+            ? p.targetLabel.slice(0, 10)
+            : getAtcTargetLabel(ATC_TARGETS[targetIndex] ?? 1),
+        finished: typeof p.finished === 'boolean' ? p.finished : false,
+        dartsThrown:
+          typeof p.dartsThrown === 'number' && Number.isFinite(p.dartsThrown)
+            ? Math.max(0, Math.round(p.dartsThrown))
+            : 0,
+        hitRate:
+          typeof p.hitRate === 'number' && Number.isFinite(p.hitRate)
+            ? Math.max(0, Math.min(100, p.hitRate))
+            : 0,
+        lastVisitDisplay: Array.isArray(p.lastVisitDisplay)
+          ? p.lastVisitDisplay.filter((v): v is string => typeof v === 'string').slice(0, 3)
+          : [],
+      });
+    }
+    return {
+      mode: 'atc',
+      variant,
+      fastTrack: typeof obj.fastTrack === 'boolean' ? obj.fastTrack : false,
+      currentPlayerIndex: obj.currentPlayerIndex,
+      currentThrows: Array.isArray(obj.currentThrows)
+        ? obj.currentThrows.filter((t): t is string => typeof t === 'string').slice(0, 3)
+        : [],
+      winnerName: typeof obj.winnerName === 'string' ? obj.winnerName.slice(0, 50) : null,
+      players,
     };
   }
 
