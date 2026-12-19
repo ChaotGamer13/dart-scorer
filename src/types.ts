@@ -1,6 +1,7 @@
 import {
   AroundTheClockGameMode,
   CricketGameMode,
+  HalveItGameMode,
   KillerGameMode,
   ShanghaiGameMode,
   X01GameMode,
@@ -113,12 +114,17 @@ export interface KillerConfig {
   playerNumbers: number[];
 }
 
+export interface HalveItConfig {
+  mode: HalveItGameMode;
+}
+
 export type GameConfig =
   | X01Config
   | CricketConfig
   | AroundTheClockConfig
   | ShanghaiConfig
-  | KillerConfig;
+  | KillerConfig
+  | HalveItConfig;
 
 export interface X01MatchPlayerSummary {
   id: number;

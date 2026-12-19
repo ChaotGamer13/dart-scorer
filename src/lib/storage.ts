@@ -572,12 +572,14 @@ export function normalizeActiveMatch(raw: unknown): ActiveMatchSnapshot | null {
     cfg.playerNumbers.every(
       (n) => typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 20
     );
+  const isValidHalveItConfig = cfg.mode === 'halveit';
   if (
     !isValidX01Config &&
     !isValidCricketConfig &&
     !isValidAtcConfig &&
     !isValidShanghaiConfig &&
-    !isValidKillerConfig
+    !isValidKillerConfig &&
+    !isValidHalveItConfig
   ) {
     return null;
   }

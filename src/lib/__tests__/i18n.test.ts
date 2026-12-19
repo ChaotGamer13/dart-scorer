@@ -221,4 +221,31 @@ describe('i18n helpers & persistence', () => {
     expect(translate('en', 'killer.badge')).toBe('KILLER');
     expect(translate('de', 'killer.badge')).toBe('KILLER');
   });
+
+  it('provides EN and DE translations for Halve-It keys', () => {
+    const keys = [
+      'halveit.title',
+      'halveit.round',
+      'halveit.target',
+      'halveit.halved',
+      'halveit.targetDouble',
+      'halveit.targetTriple',
+      'halveit.targetBull',
+      'halveit.winsPoints',
+      'halveit.draw',
+      'halveit.drawDesc',
+      'halveit.minPlayers',
+      'halveit.abortTitle',
+      'halveit.abortMessage',
+      'halveit.loading',
+    ] as const;
+
+    for (const key of keys) {
+      expect(translate('en', key)).not.toBe(key);
+      expect(translate('de', key)).not.toBe(key);
+    }
+
+    expect(translate('en', 'halveit.halved')).toBe('HALVED!');
+    expect(translate('de', 'halveit.halved')).toBe('HALBIERT!');
+  });
 });

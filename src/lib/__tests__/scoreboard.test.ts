@@ -3,11 +3,13 @@ import {
   buildAtcScoreboardState,
   buildBobs27ScoreboardState,
   buildCricketScoreboardState,
+  buildHalveItScoreboardState,
   buildKillerScoreboardState,
   buildShanghaiScoreboardState,
   buildX01ScoreboardState,
   validateScoreboardState,
 } from '../scoreboard';
+import { createInitialHalveItState, applyHalveItDart } from '../halveItEngine';
 import { createInitialKillerState, applyKillerDart } from '../killerEngine';
 import { createInitialShanghaiState, applyShanghaiDart } from '../shanghaiEngine';
 import { createInitialAtcState, applyAtcDart } from '../aroundTheClockEngine';
@@ -216,6 +218,23 @@ describe('scoreboard payloads & webBridge fallback', () => {
       expect(validated.players[0].lives).toBe(3);
       expect(validated.players[0].isKiller).toBe(true);
       expect(validated.players[1].eliminated).toBe(false);
+    }
+  });
+
+  it('builds and validates Halve-It scoreboard payloads', () => {
+    const p1 = makePlayer(1, 'Alice');
+    const p2 = makePlayer(2, 'Bob');
+    let engine = createInitialHalveItState([p1, p2], { mode: 'halveit' });
+    engine = applyHalveItDart(engine, 20, 'S'); // 60
+
+    const payload = buildHalveItScoreboardState(engine);
+    expect(Object.prototype.hasOwnProperty.call(payload, 'history')).toBe(false);
+
+    const validated = validateScoreboardState(JSON.parse(JSON.stringify(payload)));
+    expect(validated?.mode).toBe('halveit');
+    if (validated?.mode === 'halveit') {
+      expect(validated.targetLabel).toBe('20');
+      expect(validated.players[0].score).toBe(60);
     }
   });
 });

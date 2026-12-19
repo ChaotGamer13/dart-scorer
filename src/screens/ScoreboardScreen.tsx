@@ -129,6 +129,12 @@ const ScoreboardScreen: React.FC = () => {
               {t('killer.title')} · {t('killer.maxLives')}: {state.maxLives}
             </span>
           )}
+          {state.mode === 'halveit' && (
+            <span className="ml-3 text-base font-bold uppercase tracking-wider text-ink-muted tabular-nums">
+              {t('halveit.title')} · {t('halveit.round')} {state.roundNumber}/{state.totalRounds} ·{' '}
+              {state.targetLabel}
+            </span>
+          )}
         </div>
         <button
           type="button"
@@ -596,6 +602,77 @@ const ScoreboardScreen: React.FC = () => {
           {state.winnerName && (
             <div className="flex-none text-center py-4 rounded-xl bg-board-green/20 border-2 border-board-green text-board-green text-3xl font-black uppercase tracking-wider">
               {t('tv.winBanner', { name: state.winnerName })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Halve-It TV View */}
+      {state.mode === 'halveit' && (
+        <div className="flex-grow min-h-0 flex flex-col gap-5">
+          <div
+            className={`flex-grow min-h-0 grid gap-5 ${
+              state.players.length <= 2 ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-2'
+            }`}
+          >
+            {state.players.map((p, idx) => {
+              const isActive = idx === state.currentPlayerIndex;
+              const accentHex = PLAYER_ACCENT_COLORS[idx % PLAYER_ACCENT_COLORS.length];
+              return (
+                <div
+                  key={p.id}
+                  className={`rounded-xl border-2 p-7 flex flex-col justify-between transition-all ${
+                    isActive
+                      ? 'bg-panel border-line-strong border-l-8 shadow-xl'
+                      : 'bg-panel/50 border-line opacity-70'
+                  }`}
+                  style={{ borderLeftColor: isActive ? accentHex : undefined }}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <p className={`text-3xl lg:text-4xl font-black truncate ${isActive ? 'text-ink' : 'text-ink-muted'}`}>
+                      {p.name}
+                    </p>
+                    {p.lastHalved && (
+                      <span className="px-2.5 py-1 rounded bg-board-red/20 border-2 border-board-red text-board-red text-xs font-black uppercase tracking-wider shrink-0">
+                        {t('halveit.halved')}
+                      </span>
+                    )}
+                  </div>
+                  <span className="text-8xl lg:text-[9rem] font-black tracking-tight tabular-nums leading-none text-accent mt-4">
+                    {p.score}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+          {state.status === 'finished' ? (
+            <div className="flex-none text-center py-4 rounded-xl bg-board-green/20 border-2 border-board-green text-board-green text-3xl font-black uppercase tracking-wider">
+              {state.winReason === 'draw'
+                ? t('halveit.draw')
+                : t('tv.winBanner', { name: state.winnerName ?? '' })}
+            </div>
+          ) : (
+            <div className="flex-none terminal-panel rounded-xl px-7 py-4 flex items-center justify-between gap-6">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-widest text-ink-muted">
+                  {t('halveit.target')}
+                </p>
+                <p className="text-4xl font-black tabular-nums text-accent">{state.targetLabel}</p>
+              </div>
+              <div className="flex gap-3">
+                {[0, 1, 2].map((i) => (
+                  <div
+                    key={i}
+                    className="w-28 h-16 terminal-surface rounded-lg flex items-center justify-center"
+                  >
+                    <span className="text-3xl font-black tabular-nums text-ink">
+                      {state.currentThrows[i] || (
+                        <span className="text-ink-muted/35 text-lg font-normal">D{i + 1}</span>
+                      )}
+                    </span>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
         </div>

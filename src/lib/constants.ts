@@ -13,12 +13,16 @@ export type ShanghaiGameMode = typeof SHANGHAI_MODE;
 export const KILLER_MODE = 'killer' as const;
 export type KillerGameMode = typeof KILLER_MODE;
 
+export const HALVE_IT_MODE = 'halveit' as const;
+export type HalveItGameMode = typeof HALVE_IT_MODE;
+
 export type GameMode =
   | X01GameMode
   | CricketGameMode
   | AroundTheClockGameMode
   | ShanghaiGameMode
-  | KillerGameMode;
+  | KillerGameMode
+  | HalveItGameMode;
 
 export const DEFAULT_X01_MODE: X01GameMode = 501;
 

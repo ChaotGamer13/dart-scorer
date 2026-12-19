@@ -406,4 +406,20 @@ export const de: Record<TranslationKey, string> = {
   'killer.abortTitle': 'Killer abbrechen?',
   'killer.abortMessage': 'Möchtest du das laufende Match beenden? Der Fortschritt geht verloren.',
   'killer.loading': 'Lade Killer...',
+
+  // Halve-It
+  'halveit.title': 'Halve-It',
+  'halveit.round': 'Runde',
+  'halveit.target': 'Ziel',
+  'halveit.halved': 'HALBIERT!',
+  'halveit.targetDouble': 'Beliebiges Double',
+  'halveit.targetTriple': 'Beliebiges Triple',
+  'halveit.targetBull': 'Bull (25/50)',
+  'halveit.winsPoints': 'gewinnt Halve-It mit {score} Punkten',
+  'halveit.draw': 'Unentschieden!',
+  'halveit.drawDesc': 'Punktgleich: {names}',
+  'halveit.minPlayers': 'Wähle mindestens 2 Spieler für Halve-It.',
+  'halveit.abortTitle': 'Halve-It abbrechen?',
+  'halveit.abortMessage': 'Möchtest du das laufende Match beenden? Der Fortschritt geht verloren.',
+  'halveit.loading': 'Lade Halve-It...',
 };

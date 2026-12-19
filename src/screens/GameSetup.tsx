@@ -13,6 +13,7 @@ import {
   CRICKET_MODE,
   DEFAULT_X01_MODE,
   GameMode,
+  HALVE_IT_MODE,
   KILLER_MODE,
   LEG_OPTIONS,
   SET_LEG_OPTIONS,
@@ -64,6 +65,7 @@ const GameSetup: React.FC<GameSetupProps> = ({
   const isAtc = gameMode === AROUND_THE_CLOCK_MODE;
   const isShanghai = gameMode === SHANGHAI_MODE;
   const isKiller = gameMode === KILLER_MODE;
+  const isHalveIt = gameMode === HALVE_IT_MODE;
   const maxHumanPlayers = isKiller ? 6 : isX01 && botEnabled ? 3 : 4;
 
   const currentKillerNums = selectedPlayers.map(
@@ -153,6 +155,11 @@ const GameSetup: React.FC<GameSetupProps> = ({
         maxLives: killerMaxLives,
         playerNumbers: currentKillerNums,
       });
+    } else if (isHalveIt) {
+      if (selectedPlayers.length < 2) return;
+      onStartGame(selectedPlayers, {
+        mode: HALVE_IT_MODE,
+      });
     } else {
       onStartGame(selectedPlayers, {
         mode: CRICKET_MODE,
@@ -230,6 +237,14 @@ const GameSetup: React.FC<GameSetupProps> = ({
                 title={t('killer.title')}
               >
                 KLR
+              </button>
+              <button
+                type="button"
+                onClick={() => handleModeChange(HALVE_IT_MODE)}
+                className={segBtn(gameMode === HALVE_IT_MODE)}
+                title={t('halveit.title')}
+              >
+                HLV
               </button>
             </div>
           </div>
@@ -523,6 +538,20 @@ const GameSetup: React.FC<GameSetupProps> = ({
                 </p>
               )}
             </div>
+          ) : isHalveIt ? (
+            <div className="terminal-surface rounded-lg p-4">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-2">
+                {t('halveit.title')}
+              </p>
+              <p className="text-xs text-ink-muted tabular-nums">
+                40 Pts · 20 → 16 → D → 14 → T → 12 → BULL
+              </p>
+              {selectedPlayers.length < 2 && (
+                <p className="text-xs font-semibold text-board-red mt-3">
+                  {t('halveit.minPlayers')}
+                </p>
+              )}
+            </div>
           ) : (
             <div className="terminal-surface rounded-lg p-4">
               <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-2.5">
@@ -657,6 +686,7 @@ const GameSetup: React.FC<GameSetupProps> = ({
             disabled={
               selectedPlayers.length === 0 ||
               (isShanghai && selectedPlayers.length < 2) ||
+              (isHalveIt && selectedPlayers.length < 2) ||
               !killerNumbersValid
             }
             className="w-full min-h-[54px] px-8 bg-board-green hover:bg-board-green-hover text-sisal font-black uppercase tracking-wider text-sm rounded-lg transition-colors disabled:opacity-35 disabled:cursor-not-allowed"

@@ -459,5 +459,20 @@ describe('storage & webBridge', () => {
         },
       })
     ).toBeNull();
+
+    // Halve-It active match validation
+    expect(
+      normalizeActiveMatch({
+        savedAt: '2026-12-19T22:25:00Z',
+        players: [makePlayer(1, 'Alice'), makePlayer(2, 'Bob')],
+        config: { mode: 'halveit' },
+        engineState: {
+          players: [makePlayer(1, 'Alice'), makePlayer(2, 'Bob')],
+          currentPlayerIndex: 0,
+          currentThrows: [],
+          history: [],
+        },
+      })
+    ).not.toBeNull();
   });
 });

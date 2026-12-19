@@ -1,6 +1,13 @@
 import { AroundTheClockVariant, CricketConfig, DartThrow, ShanghaiRange, X01Config } from '../types';
 import { X01EngineState, X01Event, getInModeLabel, getOutModeLabel } from './x01Engine';
 import { CricketEngineState } from './cricketEngine';
+import {
+  HALVE_IT_TARGETS,
+  HalveItEngineState,
+  HalveItStatus,
+  HalveItWinReason,
+  getHalveItCurrentTarget,
+} from './halveItEngine';
 import { KillerEngineState, KillerStatus } from './killerEngine';
 import {
   ShanghaiEngineState,
@@ -151,6 +158,27 @@ export interface ScoreboardKillerState {
   players: ScoreboardKillerPlayer[];
 }
 
+export interface ScoreboardHalveItPlayer {
+  id: number;
+  name: string;
+  score: number;
+  lastHalved: boolean;
+  lastVisitDisplay: string[];
+}
+
+export interface ScoreboardHalveItState {
+  mode: 'halveit';
+  status: HalveItStatus;
+  roundNumber: number;
+  totalRounds: number;
+  targetLabel: string;
+  currentPlayerIndex: number;
+  currentThrows: string[];
+  winnerName: string | null;
+  winReason: HalveItWinReason;
+  players: ScoreboardHalveItPlayer[];
+}
+
 export interface ScoreboardIdleState {
   mode: 'idle';
 }
@@ -162,7 +190,8 @@ export type ScoreboardStatePayload =
   | ScoreboardBobs27State
   | ScoreboardAtcState
   | ScoreboardShanghaiState
-  | ScoreboardKillerState;
+  | ScoreboardKillerState
+  | ScoreboardHalveItState;
 
 export function buildX01ScoreboardState(
   engine: X01EngineState,
@@ -333,6 +362,33 @@ export function buildKillerScoreboardState(engine: KillerEngineState): Scoreboar
       lives: p.lives,
       isKiller: p.isKiller,
       eliminated: p.eliminated,
+    })),
+  };
+}
+
+export function buildHalveItScoreboardState(
+  engine: HalveItEngineState
+): ScoreboardHalveItState {
+  const target = getHalveItCurrentTarget(engine);
+  const winner =
+    engine.winnerId !== null ? engine.players.find((p) => p.id === engine.winnerId) ?? null : null;
+
+  return {
+    mode: 'halveit',
+    status: engine.status,
+    roundNumber: engine.roundIndex + 1,
+    totalRounds: HALVE_IT_TARGETS.length,
+    targetLabel: target.label,
+    currentPlayerIndex: engine.currentPlayerIndex,
+    currentThrows: engine.currentThrows.map((t: DartThrow) => t.display),
+    winnerName: winner ? winner.name : null,
+    winReason: engine.winReason,
+    players: engine.players.map((p) => ({
+      id: p.id,
+      name: p.name,
+      score: p.score,
+      lastHalved: p.lastHalved,
+      lastVisitDisplay: p.lastVisitDisplay.slice(0, 4),
     })),
   };
 }
@@ -677,6 +733,55 @@ export function validateScoreboardState(raw: unknown): ScoreboardStatePayload | 
         ? obj.currentThrows.filter((t): t is string => typeof t === 'string').slice(0, 3)
         : [],
       winnerName: typeof obj.winnerName === 'string' ? obj.winnerName.slice(0, 50) : null,
+      players,
+    };
+  }
+
+  if (obj.mode === 'halveit') {
+    if (!Array.isArray(obj.players) || obj.players.length === 0) return null;
+    if (
+      typeof obj.currentPlayerIndex !== 'number' ||
+      !Number.isInteger(obj.currentPlayerIndex) ||
+      obj.currentPlayerIndex < 0 ||
+      obj.currentPlayerIndex >= obj.players.length
+    ) {
+      return null;
+    }
+    const status: HalveItStatus = obj.status === 'finished' ? 'finished' : 'active';
+    const winReason: HalveItWinReason =
+      obj.winReason === 'points' || obj.winReason === 'draw' ? obj.winReason : null;
+    const players: ScoreboardHalveItPlayer[] = [];
+    for (const entry of obj.players.slice(0, 8)) {
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return null;
+      const p = entry as Record<string, unknown>;
+      if (typeof p.id !== 'number' || typeof p.name !== 'string' || typeof p.score !== 'number') {
+        return null;
+      }
+      players.push({
+        id: p.id,
+        name: p.name.slice(0, 50),
+        score: Math.max(0, Math.round(p.score)),
+        lastHalved: typeof p.lastHalved === 'boolean' ? p.lastHalved : false,
+        lastVisitDisplay: Array.isArray(p.lastVisitDisplay)
+          ? p.lastVisitDisplay.filter((v): v is string => typeof v === 'string').slice(0, 4)
+          : [],
+      });
+    }
+    return {
+      mode: 'halveit',
+      status,
+      roundNumber:
+        typeof obj.roundNumber === 'number' && Number.isFinite(obj.roundNumber)
+          ? Math.max(1, Math.min(HALVE_IT_TARGETS.length, Math.round(obj.roundNumber)))
+          : 1,
+      totalRounds: HALVE_IT_TARGETS.length,
+      targetLabel: typeof obj.targetLabel === 'string' ? obj.targetLabel.slice(0, 12) : '20',
+      currentPlayerIndex: obj.currentPlayerIndex,
+      currentThrows: Array.isArray(obj.currentThrows)
+        ? obj.currentThrows.filter((t): t is string => typeof t === 'string').slice(0, 3)
+        : [],
+      winnerName: typeof obj.winnerName === 'string' ? obj.winnerName.slice(0, 50) : null,
+      winReason,
       players,
     };
   }

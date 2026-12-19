@@ -404,6 +404,22 @@ export const en = {
   'killer.abortTitle': 'Abort Killer?',
   'killer.abortMessage': 'Do you want to end the current match? Progress will be lost.',
   'killer.loading': 'Loading Killer...',
+
+  // Halve-It
+  'halveit.title': 'Halve-It',
+  'halveit.round': 'Round',
+  'halveit.target': 'Target',
+  'halveit.halved': 'HALVED!',
+  'halveit.targetDouble': 'Any Double',
+  'halveit.targetTriple': 'Any Triple',
+  'halveit.targetBull': 'Bull (25/50)',
+  'halveit.winsPoints': 'wins Halve-It with {score} points',
+  'halveit.draw': 'Draw!',
+  'halveit.drawDesc': 'Tied on points: {names}',
+  'halveit.minPlayers': 'Select at least 2 players for Halve-It.',
+  'halveit.abortTitle': 'Abort Halve-It?',
+  'halveit.abortMessage': 'Do you want to end the current match? Progress will be lost.',
+  'halveit.loading': 'Loading Halve-It...',
 } as const;
 
 export type TranslationKey = keyof typeof en;
