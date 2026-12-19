@@ -195,11 +195,12 @@ const GameSetup: React.FC<GameSetupProps> = ({
     }`;
 
   return (
-    <div className="terminal-panel rounded-xl p-4 sm:p-6 max-w-7xl mx-auto flex flex-col w-full gap-5">
-      <ScreenHeader backLabel={t('common.menu')} onBack={onBack} title={t('setup.title')} />
+    <div className="flex-1 flex flex-col lg:justify-center w-full py-1 lg:py-2">
+      <div className="terminal-panel rounded-xl p-4 sm:p-6 lg:p-7 lg:min-h-[540px] max-w-7xl mx-auto flex flex-col w-full gap-5 lg:gap-6">
+        <ScreenHeader backLabel={t('common.menu')} onBack={onBack} title={t('setup.title')} />
 
-      {/* 2-column widescreen desktop layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        {/* 2-column widescreen desktop layout */}
+        <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
         {/* Left column: Mode, format, rules & bot */}
         <div className="lg:col-span-7 flex flex-col gap-4">
           {/* Mode Selector */}
@@ -743,6 +744,7 @@ const GameSetup: React.FC<GameSetupProps> = ({
             {t('setup.startMatch')}
           </button>
         </div>
+      </div>
       </div>
     </div>
   );

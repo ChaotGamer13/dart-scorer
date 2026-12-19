@@ -8,15 +8,15 @@ interface ScreenHeaderProps {
 }
 
 const ScreenHeader: React.FC<ScreenHeaderProps> = ({ backLabel, onBack, title, rightSlot }) => (
-  <div className="flex items-center justify-between border-b border-line pb-3">
+  <div className="w-full flex items-center justify-between gap-4 border-b border-line pb-3">
     <button
       type="button"
       onClick={onBack}
-      className="flex items-center gap-2 text-sm font-semibold text-ink-muted hover:text-ink transition-colors"
+      className="flex items-center gap-2 shrink-0 text-sm font-semibold text-ink-muted hover:text-ink transition-colors whitespace-nowrap"
     >
       <svg
         xmlns="http://www.w3.org/2000/svg"
-        className="h-4 w-4"
+        className="h-4 w-4 shrink-0"
         fill="none"
         viewBox="0 0 24 24"
         stroke="currentColor"
@@ -26,8 +26,12 @@ const ScreenHeader: React.FC<ScreenHeaderProps> = ({ backLabel, onBack, title, r
       </svg>
       <span>{backLabel}</span>
     </button>
-    <h2 className="text-base sm:text-lg font-black uppercase tracking-wider text-ink">{title}</h2>
-    {rightSlot ?? <div className="w-14" />}
+    <h2 className="text-base sm:text-lg font-black uppercase tracking-wider text-ink text-center min-w-0 truncate">
+      {title}
+    </h2>
+    <div className="shrink-0 flex items-center justify-end min-w-[4rem]">
+      {rightSlot ?? null}
+    </div>
   </div>
 );
 

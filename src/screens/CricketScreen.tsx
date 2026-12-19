@@ -108,10 +108,10 @@ const CricketScreen: React.FC<CricketScreenProps> = ({
       {/* Main Split Workspace */}
       <div className="flex-grow min-h-0 flex flex-col lg:grid lg:grid-cols-12 gap-2">
         {/* Left: Marks Matrix & Points */}
-        <section className="flex-none lg:col-span-5 flex flex-col gap-2 min-h-0 overflow-y-auto">
+        <section className="flex-none lg:col-span-5 flex flex-col gap-2.5 min-h-0 overflow-y-auto">
           <CricketScoreboard players={playerStates} currentPlayerId={currentPlayer.id} />
 
-          <div className="grid grid-cols-2 lg:grid-cols-1 gap-1.5">
+          <div className="grid grid-cols-2 lg:flex lg:flex-col lg:flex-1 gap-2">
             {playerStates.map((p) => {
               const isActive = p.id === currentPlayer.id;
               const mpr =
@@ -119,7 +119,7 @@ const CricketScreen: React.FC<CricketScreenProps> = ({
               return (
                 <div
                   key={p.id}
-                  className={`rounded-md border px-3 py-2 flex items-center justify-between ${
+                  className={`rounded-lg border px-3.5 py-2.5 flex items-center justify-between lg:flex-1 ${
                     isActive
                       ? 'bg-panel border-accent border-l-4'
                       : 'bg-panel/60 border-line opacity-75'

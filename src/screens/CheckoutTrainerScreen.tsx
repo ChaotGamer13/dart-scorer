@@ -180,10 +180,11 @@ const CheckoutTrainerScreen: React.FC<CheckoutTrainerScreenProps> = ({ onBack })
     const savedStreak = settings.checkoutTrainerBestStreak ?? 0;
 
     return (
-      <div className="terminal-panel rounded-xl p-4 sm:p-6 max-w-5xl mx-auto flex flex-col w-full gap-5">
-        <ScreenHeader backLabel={t('common.menu')} onBack={onBack} title={t('trainer.title')} />
+      <div className="flex-1 flex flex-col lg:justify-center w-full py-1 lg:py-2">
+        <div className="terminal-panel rounded-xl p-4 sm:p-6 lg:p-7 lg:min-h-[540px] max-w-5xl mx-auto flex flex-col w-full gap-5 lg:gap-6">
+          <ScreenHeader backLabel={t('common.menu')} onBack={onBack} title={t('trainer.title')} />
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-4 content-center">
           <div className="terminal-surface rounded-md p-3.5 md:col-span-2">
             <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-2">
               {t('trainer.range')}
@@ -319,15 +320,16 @@ const CheckoutTrainerScreen: React.FC<CheckoutTrainerScreenProps> = ({ onBack })
           </div>
         </div>
 
-        <div className="flex justify-end pt-2 border-t border-line">
-          <button
-            type="button"
-            disabled={!customValid}
-            onClick={() => setSession(createInitialTrainerState(config))}
-            className="w-full sm:w-auto min-h-[48px] px-8 bg-board-green hover:bg-board-green-hover text-sisal font-bold uppercase tracking-wider text-sm rounded-md transition-colors disabled:opacity-35 disabled:cursor-not-allowed"
-          >
-            {t('trainer.start')}
-          </button>
+          <div className="flex justify-end pt-3 mt-auto border-t border-line">
+            <button
+              type="button"
+              disabled={!customValid}
+              onClick={() => setSession(createInitialTrainerState(config))}
+              className="w-full sm:w-auto min-h-[52px] px-10 bg-board-green hover:bg-board-green-hover text-sisal font-black uppercase tracking-wider text-sm rounded-md transition-colors disabled:opacity-35 disabled:cursor-not-allowed"
+            >
+              {t('trainer.start')}
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -369,8 +371,8 @@ const CheckoutTrainerScreen: React.FC<CheckoutTrainerScreenProps> = ({ onBack })
 
       <div className="flex-grow min-h-0 flex flex-col lg:grid lg:grid-cols-12 gap-2.5">
         {/* Left: Target + Hint + Live Session Stats */}
-        <section className="flex-none lg:col-span-5 flex flex-col gap-2.5">
-          <div className="terminal-panel rounded-lg p-5 text-center">
+        <section className="flex-none lg:col-span-5 flex flex-col gap-2.5 min-h-0">
+          <div className="terminal-panel rounded-lg p-5 lg:flex-1 flex flex-col justify-center text-center">
             <p className="text-[11px] font-bold uppercase tracking-widest text-ink-muted">
               {t('trainer.targetRemaining', { target: session.targetScore })}
             </p>

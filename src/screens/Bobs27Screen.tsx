@@ -156,10 +156,11 @@ const Bobs27Screen: React.FC<Bobs27ScreenProps> = ({ onBack }) => {
     const savedRate = settings.bobs27BestCompletionRate ?? 0;
 
     return (
-      <div className="terminal-panel rounded-xl p-4 sm:p-6 max-w-4xl mx-auto flex flex-col w-full gap-5">
-        <ScreenHeader backLabel={t('common.menu')} onBack={handleExit} title={t('bobs27.title')} />
+      <div className="flex-1 flex flex-col lg:justify-center w-full py-1 lg:py-2">
+        <div className="terminal-panel rounded-xl p-4 sm:p-6 lg:p-7 lg:min-h-[540px] max-w-4xl mx-auto flex flex-col w-full gap-5 lg:gap-6">
+          <ScreenHeader backLabel={t('common.menu')} onBack={handleExit} title={t('bobs27.title')} />
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-4 content-center">
           <div className="terminal-surface rounded-lg p-4 flex flex-col justify-between gap-3">
             <div className="flex items-center justify-between gap-3">
               <div>
@@ -209,13 +210,14 @@ const Bobs27Screen: React.FC<Bobs27ScreenProps> = ({ onBack }) => {
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={handleStart}
-          className="w-full min-h-[54px] bg-board-green hover:bg-board-green-hover text-sisal font-black uppercase tracking-wider text-sm rounded-lg transition-colors"
-        >
-          {t('bobs27.start')}
-        </button>
+          <button
+            type="button"
+            onClick={handleStart}
+            className="w-full mt-auto min-h-[54px] bg-board-green hover:bg-board-green-hover text-sisal font-black uppercase tracking-wider text-sm rounded-lg transition-colors"
+          >
+            {t('bobs27.start')}
+          </button>
+        </div>
       </div>
     );
   }
@@ -226,40 +228,40 @@ const Bobs27Screen: React.FC<Bobs27ScreenProps> = ({ onBack }) => {
   const isFinished = session.status !== 'active';
 
   return (
-    <div className="terminal-panel rounded-xl p-4 sm:p-5 max-w-6xl mx-auto flex flex-col w-full gap-4">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
+    <div className="flex-1 flex flex-col lg:justify-center w-full py-1 lg:py-2">
+      <div className="terminal-panel rounded-xl p-4 sm:p-5 lg:p-6 lg:min-h-[540px] max-w-6xl mx-auto flex flex-col w-full gap-4">
+        {/* Header */}
         <ScreenHeader
           backLabel={t('common.menu')}
           onBack={handleExit}
           title={`${t('bobs27.title')} · ${t('bobs27.round')} ${session.roundIndex + 1}/${BOBS27_TARGETS.length}`}
+          rightSlot={
+            <div className="flex terminal-surface rounded-md p-0.5 shrink-0">
+              <button
+                type="button"
+                disabled={session.currentThrows.length > 0}
+                onClick={() => setInputMode('visit')}
+                className={`px-3 py-1 rounded text-xs font-bold uppercase tracking-wider transition-colors disabled:opacity-35 ${
+                  inputMode === 'visit' ? 'bg-accent text-sisal' : 'text-ink-muted hover:text-ink'
+                }`}
+              >
+                0–3
+              </button>
+              <button
+                type="button"
+                onClick={() => setInputMode('dart')}
+                className={`px-3 py-1 rounded text-xs font-bold uppercase tracking-wider transition-colors ${
+                  inputMode === 'dart' ? 'bg-accent text-sisal' : 'text-ink-muted hover:text-ink'
+                }`}
+              >
+                Dart
+              </button>
+            </div>
+          }
         />
 
-        <div className="flex terminal-surface rounded-md p-0.5 shrink-0">
-          <button
-            type="button"
-            disabled={session.currentThrows.length > 0}
-            onClick={() => setInputMode('visit')}
-            className={`px-3 py-1 rounded text-xs font-bold uppercase tracking-wider transition-colors disabled:opacity-35 ${
-              inputMode === 'visit' ? 'bg-accent text-sisal' : 'text-ink-muted hover:text-ink'
-            }`}
-          >
-            0–3
-          </button>
-          <button
-            type="button"
-            onClick={() => setInputMode('dart')}
-            className={`px-3 py-1 rounded text-xs font-bold uppercase tracking-wider transition-colors ${
-              inputMode === 'dart' ? 'bg-accent text-sisal' : 'text-ink-muted hover:text-ink'
-            }`}
-          >
-            Dart
-          </button>
-        </div>
-      </div>
-
-      {/* Main Split Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+        {/* Main Split Layout */}
+        <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
         {/* Left: Target, Score, Progress & History */}
         <div className="lg:col-span-5 flex flex-col gap-3">
           <div className="terminal-surface rounded-xl p-5 flex items-center justify-between gap-4 border-l-4 border-l-accent">
@@ -455,6 +457,7 @@ const Bobs27Screen: React.FC<Bobs27ScreenProps> = ({ onBack }) => {
             </div>
           )}
         </div>
+      </div>
       </div>
     </div>
   );

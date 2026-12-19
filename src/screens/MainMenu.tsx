@@ -26,7 +26,7 @@ const MenuTile: React.FC<{
     type="button"
     onClick={onClick}
     className={`w-full ${
-      featured ? 'min-h-[168px] p-6' : 'min-h-[132px] p-5'
+      featured ? 'min-h-[168px] lg:min-h-[210px] p-6 lg:p-7' : 'min-h-[132px] lg:min-h-[168px] p-5 lg:p-6'
     } terminal-panel hover:border-accent hover:bg-surface active:scale-[0.99] rounded-xl text-left flex flex-col justify-between gap-4 transition-all duration-150 group focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent`}
   >
     <div className="flex items-center justify-between w-full">
@@ -120,7 +120,7 @@ const MainMenu: React.FC<MainMenuProps> = ({
   }, [isDesktop, onNavigate, onResumeMatch, playSound, resumableMatchLabel]);
 
   return (
-    <div className="flex-grow flex flex-col justify-center w-full max-w-7xl mx-auto gap-5 animate-panel-enter py-2">
+    <div className="flex-1 flex flex-col justify-center w-full max-w-7xl mx-auto gap-5 lg:gap-6 animate-panel-enter py-2 lg:py-4">
       {/* Dashboard intro header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 border-b border-line pb-4">
         <div>

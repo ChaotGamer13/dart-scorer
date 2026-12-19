@@ -254,10 +254,11 @@ const GameScreen: React.FC<GameScreenProps> = ({
           <div className="hidden lg:flex lg:flex-col gap-2.5 flex-1 min-h-0 overflow-y-auto">
             {/* Active Player Hero Card */}
             <div
-              className="terminal-panel rounded-xl p-4 xl:p-5 border-l-4 flex flex-col justify-between gap-3 flex-1 min-h-0"
+              className="terminal-panel rounded-xl p-4 xl:p-5 border-l-4 flex flex-col gap-3 flex-1 min-h-0"
               style={{ borderLeftColor: currentAccentHex }}
             >
-              <div className="flex items-start justify-between gap-3">
+              {/* 1. Oben: Spielername, AT OCHE, Average & Legs/Sets */}
+              <div className="flex-none flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-[10px] font-bold uppercase tracking-widest text-accent">
                     {t('game.atOche')}
@@ -287,42 +288,48 @@ const GameScreen: React.FC<GameScreenProps> = ({
                 )}
               </div>
 
-              {/* Large Remaining Score (readable from 2.5m) + Prominent Checkout Route */}
-              <div className="flex flex-col gap-2 my-auto py-1">
+              {/* 2. Mitte: Restpunktzahl (prominent) + Checkout-Weg */}
+              <div className="flex-none flex flex-col gap-2.5 border-t border-line pt-3">
                 <div>
                   <p className="text-[10px] font-bold uppercase tracking-widest text-ink-muted">
                     {t('game.remaining')}
                   </p>
-                  <p className="text-[clamp(4.5rem,7.5vw,7.5rem)] font-black tracking-tight tabular-nums text-ink leading-none mt-0.5">
+                  <p className="text-[clamp(5rem,8.5vw,8.5rem)] font-black tracking-tight tabular-nums text-ink leading-none mt-0.5">
                     {liveStats.remainingScore}
                   </p>
                 </div>
                 {checkoutSuggestion && (
-                  <div className="w-full px-3.5 py-2 rounded-lg bg-board-green/15 border-2 border-board-green text-board-green font-black text-base xl:text-lg tabular-nums tracking-wide text-center">
+                  <div className="w-full px-4 py-2.5 rounded-lg bg-board-green/15 border-2 border-board-green text-board-green font-black text-lg xl:text-xl tabular-nums tracking-wide text-center">
                     {checkoutSuggestion}
                   </div>
                 )}
               </div>
 
-              {/* Compact Recent Visits History */}
-              <div className="border-t border-line pt-2.5">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-ink-muted mb-1.5">
+              {/* 3. Unten (flex-1): Klar abgegrenzter Bereich für Recent Visits */}
+              <div className="flex-1 min-h-0 flex flex-col border-t border-line pt-3">
+                <p className="flex-none text-[10px] font-bold uppercase tracking-wider text-ink-muted mb-2">
                   {t('game.recentVisits')}
                 </p>
-                {currentPlayer.lastVisitDisplay.length > 0 ? (
-                  <div className="flex flex-wrap gap-1.5">
-                    {currentPlayer.lastVisitDisplay.map((v, i) => (
-                      <span
-                        key={`${i}-${v}`}
-                        className="px-2.5 py-1 rounded bg-surface border border-line font-mono text-xs font-bold tabular-nums text-ink"
-                      >
-                        {v}
-                      </span>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-xs text-ink-muted/70">{t('game.noVisitsYet')}</p>
-                )}
+                <div className="flex-1 min-h-0 terminal-surface rounded-lg p-2.5 overflow-y-auto">
+                  {currentPlayer.lastVisitDisplay.length > 0 ? (
+                    <div className="flex flex-wrap content-start gap-2">
+                      {currentPlayer.lastVisitDisplay.map((v, i) => (
+                        <span
+                          key={`${i}-${v}`}
+                          className="px-3 py-1.5 rounded-md bg-panel border border-line font-mono text-sm font-black tabular-nums text-ink"
+                        >
+                          {v}
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="h-full flex items-center justify-center">
+                      <p className="text-xs font-medium text-ink-muted/70">
+                        {t('game.noVisitsYet')}
+                      </p>
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
 

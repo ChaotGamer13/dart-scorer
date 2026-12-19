@@ -224,7 +224,7 @@ const Keypad: React.FC<KeypadProps> = ({
               throwsMade >= 3 ||
               (allowedNumbers !== undefined && !allowedNumbers.includes(num))
             }
-            className={`${baseKey} text-xl font-bold ${
+            className={`${baseKey} text-2xl lg:text-3xl font-extrabold ${
               bufferedNum === num
                 ? '!border-accent !bg-accent/20 ring-1 ring-accent'
                 : multiplier === 'D'
