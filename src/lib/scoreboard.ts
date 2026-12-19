@@ -31,6 +31,20 @@ import {
   getBobs27Summary,
   getBobs27TargetLabel,
 } from './bobs27Engine';
+import {
+  CheckoutTrainerAttemptStatus,
+  CheckoutTrainerState,
+  TrainerOutMode,
+} from './checkoutTrainerEngine';
+import {
+  JDC_TOTAL_DARTS,
+  JdcEngineState,
+  JdcGrade,
+  JdcPhase,
+  JdcStatus,
+  getJdcCurrentTarget,
+  getJdcGrade,
+} from './jdcChallengeEngine';
 import { CRICKET_TARGETS } from './constants';
 
 export interface ScoreboardX01Player {
@@ -180,6 +194,37 @@ export interface ScoreboardHalveItState {
   players: ScoreboardHalveItPlayer[];
 }
 
+export interface ScoreboardCheckoutTrainerState {
+  mode: 'checkout_trainer';
+  status: CheckoutTrainerAttemptStatus;
+  targetScore: number;
+  remainingScore: number;
+  outMode: TrainerOutMode;
+  dartsAllowed: 3 | 6;
+  currentThrows: string[];
+  hintText: string;
+  attempts: number;
+  hits: number;
+  currentStreak: number;
+  bestStreak: number;
+}
+
+export interface ScoreboardJdcState {
+  mode: 'jdc';
+  status: JdcStatus;
+  phase: JdcPhase;
+  targetLabel: string;
+  totalDartsThrown: number;
+  totalDarts: number;
+  phase1Score: number;
+  phase2Score: number;
+  phase3Score: number;
+  totalScore: number;
+  grade: JdcGrade;
+  currentThrows: string[];
+  lastShanghai: boolean;
+}
+
 export interface ScoreboardIdleState {
   mode: 'idle';
 }
@@ -188,8 +233,10 @@ export type ScoreboardStatePayload =
   | ScoreboardIdleState
   | ScoreboardX01State
   | ScoreboardCricketState
+  | ScoreboardCheckoutTrainerState
   | ScoreboardBobs27State
   | ScoreboardAtcState
+  | ScoreboardJdcState
   | ScoreboardShanghaiState
   | ScoreboardKillerState
   | ScoreboardHalveItState;
@@ -267,6 +314,45 @@ export function buildCricketScoreboardState(
         marks,
       };
     }),
+  };
+}
+
+export function buildCheckoutTrainerScoreboardState(
+  engine: CheckoutTrainerState,
+  hintText: string
+): ScoreboardCheckoutTrainerState {
+  return {
+    mode: 'checkout_trainer',
+    status: engine.status,
+    targetScore: engine.targetScore,
+    remainingScore: engine.remainingScore,
+    outMode: engine.config.outMode,
+    dartsAllowed: engine.config.dartsAllowed,
+    currentThrows: engine.currentThrows.map((t: DartThrow) => t.display),
+    hintText,
+    attempts: engine.attempts,
+    hits: engine.hits,
+    currentStreak: engine.currentStreak,
+    bestStreak: engine.bestStreak,
+  };
+}
+
+export function buildJdcScoreboardState(engine: JdcEngineState): ScoreboardJdcState {
+  const current = getJdcCurrentTarget(engine);
+  return {
+    mode: 'jdc',
+    status: engine.status,
+    phase: engine.phase,
+    targetLabel: current ? current.label : '—',
+    totalDartsThrown: engine.totalDartsThrown,
+    totalDarts: JDC_TOTAL_DARTS,
+    phase1Score: engine.phase1Score,
+    phase2Score: engine.phase2Score,
+    phase3Score: engine.phase3Score,
+    totalScore: engine.totalScore,
+    grade: getJdcGrade(engine.totalScore),
+    currentThrows: engine.currentThrows.map((t: DartThrow) => t.display),
+    lastShanghai: engine.lastShanghai,
   };
 }
 
@@ -527,6 +613,91 @@ export function validateScoreboardState(raw: unknown): ScoreboardStatePayload | 
         : [],
       winnerName: typeof obj.winnerName === 'string' ? obj.winnerName.slice(0, 50) : null,
       players,
+    };
+  }
+
+  if (obj.mode === 'checkout_trainer') {
+    if (
+      typeof obj.targetScore !== 'number' ||
+      !Number.isFinite(obj.targetScore) ||
+      typeof obj.remainingScore !== 'number' ||
+      !Number.isFinite(obj.remainingScore)
+    ) {
+      return null;
+    }
+    const status: CheckoutTrainerAttemptStatus =
+      obj.status === 'hit' || obj.status === 'miss' || obj.status === 'bust'
+        ? obj.status
+        : 'active';
+    const outMode: TrainerOutMode = obj.outMode === 'master' ? 'master' : 'double';
+    const dartsAllowed: 3 | 6 = obj.dartsAllowed === 6 ? 6 : 3;
+    return {
+      mode: 'checkout_trainer',
+      status,
+      targetScore: Math.max(2, Math.min(170, Math.round(obj.targetScore))),
+      remainingScore: Math.max(0, Math.min(170, Math.round(obj.remainingScore))),
+      outMode,
+      dartsAllowed,
+      currentThrows: Array.isArray(obj.currentThrows)
+        ? obj.currentThrows.filter((t): t is string => typeof t === 'string').slice(0, dartsAllowed)
+        : [],
+      hintText: typeof obj.hintText === 'string' ? obj.hintText.slice(0, 40) : '',
+      attempts:
+        typeof obj.attempts === 'number' && Number.isFinite(obj.attempts)
+          ? Math.max(0, Math.round(obj.attempts))
+          : 0,
+      hits:
+        typeof obj.hits === 'number' && Number.isFinite(obj.hits)
+          ? Math.max(0, Math.round(obj.hits))
+          : 0,
+      currentStreak:
+        typeof obj.currentStreak === 'number' && Number.isFinite(obj.currentStreak)
+          ? Math.max(0, Math.round(obj.currentStreak))
+          : 0,
+      bestStreak:
+        typeof obj.bestStreak === 'number' && Number.isFinite(obj.bestStreak)
+          ? Math.max(0, Math.round(obj.bestStreak))
+          : 0,
+    };
+  }
+
+  if (obj.mode === 'jdc') {
+    if (typeof obj.totalScore !== 'number' || !Number.isFinite(obj.totalScore)) return null;
+    const status: JdcStatus = obj.status === 'completed' ? 'completed' : 'active';
+    const phase: JdcPhase = obj.phase === 2 ? 2 : obj.phase === 3 ? 3 : 1;
+    const totalScore = Math.max(0, Math.min(5000, Math.round(obj.totalScore)));
+    const validGrades: ReadonlySet<string> = new Set([
+      'green',
+      'purple',
+      'yellow',
+      'white',
+      'red',
+      'blue',
+      'brown',
+      'black',
+    ]);
+    const grade: JdcGrade =
+      typeof obj.grade === 'string' && validGrades.has(obj.grade)
+        ? (obj.grade as JdcGrade)
+        : getJdcGrade(totalScore);
+    const safeScore = (val: unknown) =>
+      typeof val === 'number' && Number.isFinite(val) ? Math.max(0, Math.round(val)) : 0;
+    return {
+      mode: 'jdc',
+      status,
+      phase,
+      targetLabel: typeof obj.targetLabel === 'string' ? obj.targetLabel.slice(0, 10) : '10',
+      totalDartsThrown: Math.min(JDC_TOTAL_DARTS, safeScore(obj.totalDartsThrown)),
+      totalDarts: JDC_TOTAL_DARTS,
+      phase1Score: safeScore(obj.phase1Score),
+      phase2Score: safeScore(obj.phase2Score),
+      phase3Score: safeScore(obj.phase3Score),
+      totalScore,
+      grade,
+      currentThrows: Array.isArray(obj.currentThrows)
+        ? obj.currentThrows.filter((t): t is string => typeof t === 'string').slice(0, 3)
+        : [],
+      lastShanghai: typeof obj.lastShanghai === 'boolean' ? obj.lastShanghai : false,
     };
   }
 

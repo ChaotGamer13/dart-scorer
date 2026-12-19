@@ -14,6 +14,8 @@ import {
 import { useSettings } from '../hooks/useSettings';
 import { useUndoShortcut } from '../hooks/useUndoShortcut';
 import { useI18n } from '../hooks/useI18n';
+import { getPlatformBridge } from '../platform';
+import { buildJdcScoreboardState } from '../lib/scoreboard';
 import Keypad from '../components/Keypad';
 import DartSlotBar from '../components/ui/DartSlotBar';
 import ScreenHeader from '../components/ui/ScreenHeader';
@@ -97,6 +99,22 @@ const JdcChallengeScreen: React.FC<JdcChallengeScreenProps> = ({ onBack }) => {
 
   const [session, setSession] = useState<JdcEngineState>(() => createInitialJdcState());
   const savedCompletionRef = useRef(false);
+
+  // Sync live state to desktop TV scoreboard window (if open)
+  useEffect(() => {
+    const bridge = getPlatformBridge();
+    if (!bridge.supportsScoreboard || !bridge.emitGameState) return;
+    void bridge.emitGameState(buildJdcScoreboardState(session));
+  }, [session]);
+
+  useEffect(() => {
+    return () => {
+      const bridge = getPlatformBridge();
+      if (bridge.supportsScoreboard && bridge.emitGameState) {
+        void bridge.emitGameState({ mode: 'idle' });
+      }
+    };
+  }, []);
 
   // Persist completed score to history (last 20) & best score via PlatformBridge
   useEffect(() => {

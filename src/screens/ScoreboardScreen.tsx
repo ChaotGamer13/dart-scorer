@@ -107,6 +107,17 @@ const ScoreboardScreen: React.FC = () => {
               Cricket · {state.variantLabel}
             </span>
           )}
+          {state.mode === 'checkout_trainer' && (
+            <span className="ml-3 text-base font-bold uppercase tracking-wider text-ink-muted tabular-nums">
+              {t('trainer.title')} · {state.outMode === 'double' ? 'Double-Out' : 'Master-Out'} ·{' '}
+              {state.dartsAllowed}D
+            </span>
+          )}
+          {state.mode === 'jdc' && (
+            <span className="ml-3 text-base font-bold uppercase tracking-wider text-ink-muted tabular-nums">
+              {t('jdc.title')} · {state.totalDartsThrown}/{state.totalDarts}D
+            </span>
+          )}
           {state.mode === 'bobs27' && (
             <span className="ml-3 text-base font-bold uppercase tracking-wider text-ink-muted tabular-nums">
               {t('tv.bobs27Title')} · {t('bobs27.round')} {state.roundNumber}/{state.totalRounds}
@@ -365,6 +376,157 @@ const ScoreboardScreen: React.FC = () => {
               </div>
             </div>
           )}
+        </div>
+      )}
+
+      {/* Checkout Trainer TV View */}
+      {state.mode === 'checkout_trainer' && (
+        <div className="flex-grow min-h-0 flex flex-col justify-between gap-6">
+          <div className="flex-grow terminal-panel rounded-2xl border-2 border-line p-8 flex flex-col items-center justify-center text-center gap-4">
+            <p className="text-lg font-bold uppercase tracking-widest text-ink-muted">
+              {t('trainer.targetRemaining', { target: state.targetScore })}
+            </p>
+            <p className="text-9xl lg:text-[10rem] font-black leading-none tabular-nums text-ink">
+              {state.remainingScore}
+            </p>
+            {state.hintText && state.status === 'active' && (
+              <div className="px-6 py-2.5 rounded-lg bg-board-green/20 border-2 border-board-green text-board-green text-3xl font-black tabular-nums">
+                {state.hintText}
+              </div>
+            )}
+            {state.status !== 'active' && (
+              <div
+                className={`px-7 py-2.5 rounded-lg border-2 text-3xl font-black uppercase tracking-wider ${
+                  state.status === 'hit'
+                    ? 'bg-board-green/20 border-board-green text-board-green'
+                    : 'bg-board-red/20 border-board-red text-board-red'
+                }`}
+              >
+                {state.status === 'hit' && t('trainer.hitBanner')}
+                {state.status === 'bust' && t('trainer.bustBanner')}
+                {state.status === 'miss' && t('trainer.missBanner')}
+              </div>
+            )}
+          </div>
+          <div className="flex-none terminal-panel rounded-xl px-7 py-4 flex items-center justify-between gap-6">
+            <div className="flex items-center gap-8 tabular-nums">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-widest text-ink-muted">
+                  {t('trainer.hits')}
+                </p>
+                <p className="text-3xl font-black text-board-green">
+                  {state.hits}/{state.attempts}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs font-bold uppercase tracking-widest text-ink-muted">
+                  {t('trainer.quote')}
+                </p>
+                <p className="text-3xl font-black text-accent">
+                  {state.attempts > 0 ? `${((state.hits / state.attempts) * 100).toFixed(1)}%` : '—'}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs font-bold uppercase tracking-widest text-ink-muted">
+                  {t('trainer.streak')}
+                </p>
+                <p className="text-3xl font-black text-ink">
+                  {state.currentStreak} ({state.bestStreak})
+                </p>
+              </div>
+            </div>
+            <div className="flex gap-2">
+              {Array.from({ length: Math.min(state.dartsAllowed, 6) }, (_, i) => (
+                <div
+                  key={i}
+                  className="w-20 h-14 terminal-surface rounded-lg flex items-center justify-center"
+                >
+                  <span className="text-xl font-black tabular-nums text-ink">
+                    {state.currentThrows[i] || (
+                      <span className="text-ink-muted/35 text-sm font-normal">D{i + 1}</span>
+                    )}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* JDC Challenge TV View */}
+      {state.mode === 'jdc' && (
+        <div className="flex-grow min-h-0 flex flex-col justify-between gap-6">
+          <div className="grid grid-cols-3 gap-4 text-center tabular-nums">
+            {(
+              [
+                { p: 1, label: t('jdc.phase1'), score: state.phase1Score },
+                { p: 2, label: t('jdc.phase2'), score: state.phase2Score },
+                { p: 3, label: t('jdc.phase3'), score: state.phase3Score },
+              ] as const
+            ).map((item) => (
+              <div
+                key={item.p}
+                className={`rounded-xl border-2 px-5 py-4 ${
+                  state.status === 'active' && state.phase === item.p
+                    ? 'bg-accent/15 border-accent text-ink'
+                    : 'bg-panel/60 border-line text-ink-muted'
+                }`}
+              >
+                <p className="text-sm font-bold uppercase tracking-wider">{item.label}</p>
+                <p className="text-4xl font-black text-ink mt-1">{item.score}</p>
+              </div>
+            ))}
+          </div>
+          <div className="flex-grow grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="terminal-panel rounded-2xl border-2 border-line p-8 flex flex-col items-center justify-center text-center">
+              <p className="text-lg font-bold uppercase tracking-widest text-ink-muted">
+                {state.phase === 1
+                  ? t('jdc.phase1')
+                  : state.phase === 2
+                    ? t('jdc.phase2')
+                    : t('jdc.phase3')}
+              </p>
+              <p className="text-9xl font-black text-accent leading-none tabular-nums mt-2">
+                {state.targetLabel}
+              </p>
+            </div>
+            <div className="terminal-panel rounded-2xl border-2 border-line p-8 flex flex-col items-center justify-center text-center">
+              <p className="text-lg font-bold uppercase tracking-widest text-ink-muted">
+                {t('jdc.totalScore')}
+              </p>
+              <p className="text-9xl font-black text-ink leading-none tabular-nums mt-2">
+                {state.totalScore}
+              </p>
+              <p className="text-2xl font-black uppercase tracking-wider text-accent mt-4">
+                {t('jdc.grade')}: {t(`jdc.grade.${state.grade}` as Parameters<typeof t>[0])}
+              </p>
+            </div>
+          </div>
+          <div className="flex-none terminal-panel rounded-xl px-7 py-4 flex items-center justify-between gap-6">
+            <span className="text-xl font-black tabular-nums text-ink-muted">
+              {state.totalDartsThrown}/{state.totalDarts}D
+            </span>
+            {state.status === 'completed' ? (
+              <div className="px-6 py-2 rounded-lg border-2 bg-board-green/20 border-board-green text-board-green text-2xl font-black uppercase tracking-wider">
+                {t('jdc.completed')}
+              </div>
+            ) : (
+              <div className="flex gap-3">
+                {[0, 1, 2].map((i) => (
+                  <div
+                    key={i}
+                    className="w-24 h-14 terminal-surface rounded-lg flex items-center justify-center"
+                  >
+                    <span className="text-2xl font-black tabular-nums text-ink">
+                      {state.currentThrows[i] || (
+                        <span className="text-ink-muted/35 text-base font-normal">D{i + 1}</span>
+                      )}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       )}
 

@@ -19,6 +19,8 @@ import { useSettings } from '../hooks/useSettings';
 import { useUndoShortcut } from '../hooks/useUndoShortcut';
 import { useIsDesktop } from '../hooks/usePlatform';
 import { useI18n } from '../hooks/useI18n';
+import { getPlatformBridge } from '../platform';
+import { buildCheckoutTrainerScoreboardState } from '../lib/scoreboard';
 import Keypad from '../components/Keypad';
 import ScreenHeader from '../components/ui/ScreenHeader';
 
@@ -62,6 +64,30 @@ const CheckoutTrainerScreen: React.FC<CheckoutTrainerScreenProps> = ({ onBack })
   }, []);
 
   useEffect(() => clearAutoNext, [clearAutoNext]);
+
+  // Sync live state to desktop TV scoreboard window (if open)
+  useEffect(() => {
+    const bridge = getPlatformBridge();
+    if (!bridge.supportsScoreboard || !bridge.emitGameState) return;
+    if (!session) {
+      void bridge.emitGameState({ mode: 'idle' });
+      return;
+    }
+    const dartsLeft = Math.max(1, Math.min(3, session.config.dartsAllowed - session.currentThrows.length));
+    const hint = shouldShowTrainerHint(session)
+      ? getCheckoutSuggestion(session.remainingScore, dartsLeft, session.config.outMode)
+      : '';
+    void bridge.emitGameState(buildCheckoutTrainerScoreboardState(session, hint));
+  }, [session]);
+
+  useEffect(() => {
+    return () => {
+      const bridge = getPlatformBridge();
+      if (bridge.supportsScoreboard && bridge.emitGameState) {
+        void bridge.emitGameState({ mode: 'idle' });
+      }
+    };
+  }, []);
 
   // Persist new all-time bests cleanly via SettingsContext -> PlatformBridge
   useEffect(() => {

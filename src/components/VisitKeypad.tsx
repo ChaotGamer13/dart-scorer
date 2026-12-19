@@ -30,6 +30,16 @@ const VisitKeypad: React.FC<VisitKeypadProps> = ({
   const [input, setInput] = useState('');
   const [pendingCheckoutScore, setPendingCheckoutScore] = useState<number | null>(null);
   const submittingRef = useRef(false);
+  const submitTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (submitTimerRef.current !== null) {
+        window.clearTimeout(submitTimerRef.current);
+        submitTimerRef.current = null;
+      }
+    };
+  }, []);
   const { playSound } = useSettings();
   const { t } = useI18n();
 
@@ -64,7 +74,11 @@ const VisitKeypad: React.FC<VisitKeypadProps> = ({
         setInput('');
         setPendingCheckoutScore(null);
       }
-      window.setTimeout(() => {
+      if (submitTimerRef.current !== null) {
+        window.clearTimeout(submitTimerRef.current);
+      }
+      submitTimerRef.current = window.setTimeout(() => {
+        submitTimerRef.current = null;
         submittingRef.current = false;
       }, 0);
     },

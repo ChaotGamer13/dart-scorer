@@ -2,13 +2,17 @@ import { describe, it, expect } from 'vitest';
 import {
   buildAtcScoreboardState,
   buildBobs27ScoreboardState,
+  buildCheckoutTrainerScoreboardState,
   buildCricketScoreboardState,
   buildHalveItScoreboardState,
+  buildJdcScoreboardState,
   buildKillerScoreboardState,
   buildShanghaiScoreboardState,
   buildX01ScoreboardState,
   validateScoreboardState,
 } from '../scoreboard';
+import { createInitialTrainerState, applyTrainerDart } from '../checkoutTrainerEngine';
+import { createInitialJdcState, applyJdcDart } from '../jdcChallengeEngine';
 import { createInitialHalveItState, applyHalveItDart } from '../halveItEngine';
 import { createInitialKillerState, applyKillerDart } from '../killerEngine';
 import { createInitialShanghaiState, applyShanghaiDart } from '../shanghaiEngine';
@@ -247,5 +251,56 @@ describe('scoreboard payloads & webBridge fallback', () => {
       expect(validated.targetLabel).toBe('20');
       expect(validated.players[0].score).toBe(60);
     }
+  });
+
+  it('builds and validates Checkout-Trainer scoreboard payloads', () => {
+    let engine = createInitialTrainerState({
+      range: 'custom',
+      customTarget: 40,
+      dartsAllowed: 3,
+      outMode: 'double',
+      hintMode: 'always',
+    });
+    engine = applyTrainerDart(engine, 20, 'D'); // Checkout hit!
+
+    const payload = buildCheckoutTrainerScoreboardState(engine, '');
+    expect(Object.prototype.hasOwnProperty.call(payload, 'history')).toBe(false);
+
+    const validated = validateScoreboardState(JSON.parse(JSON.stringify(payload)));
+    expect(validated?.mode).toBe('checkout_trainer');
+    if (validated?.mode === 'checkout_trainer') {
+      expect(validated.status).toBe('hit');
+      expect(validated.targetScore).toBe(40);
+      expect(validated.remainingScore).toBe(0);
+      expect(validated.hits).toBe(1);
+      expect(validated.attempts).toBe(1);
+      expect(validated.currentStreak).toBe(1);
+    }
+
+    expect(
+      validateScoreboardState({ mode: 'checkout_trainer', targetScore: 'bad', remainingScore: 0 })
+    ).toBeNull();
+  });
+
+  it('builds and validates JDC Challenge scoreboard payloads', () => {
+    let engine = createInitialJdcState();
+    engine = applyJdcDart(engine, 10, 'S');
+    engine = applyJdcDart(engine, 10, 'D');
+    engine = applyJdcDart(engine, 10, 'T'); // Shanghai on 10 -> 60 + 100 = 160
+
+    const payload = buildJdcScoreboardState(engine);
+    expect(Object.prototype.hasOwnProperty.call(payload, 'history')).toBe(false);
+
+    const validated = validateScoreboardState(JSON.parse(JSON.stringify(payload)));
+    expect(validated?.mode).toBe('jdc');
+    if (validated?.mode === 'jdc') {
+      expect(validated.phase).toBe(1);
+      expect(validated.phase1Score).toBe(160);
+      expect(validated.totalScore).toBe(160);
+      expect(validated.totalDartsThrown).toBe(3);
+      expect(validated.lastShanghai).toBe(true);
+    }
+
+    expect(validateScoreboardState({ mode: 'jdc', totalScore: 'bad' })).toBeNull();
   });
 });
