@@ -67,6 +67,7 @@ export interface ScoreboardX01State {
 export interface ScoreboardCricketPlayer {
   id: number;
   name: string;
+  isBot?: boolean;
   score: number;
   mpr: number;
   marks: Record<number, number>;
@@ -260,6 +261,7 @@ export function buildCricketScoreboardState(
       return {
         id: p.id,
         name: p.name,
+        isBot: p.isBot,
         score: p.score,
         mpr: p.dartsThrown > 0 ? Number(((p.totalMarks / p.dartsThrown) * 3).toFixed(2)) : 0,
         marks,
@@ -509,6 +511,7 @@ export function validateScoreboardState(raw: unknown): ScoreboardStatePayload | 
       players.push({
         id: p.id,
         name: p.name.slice(0, 50),
+        isBot: typeof p.isBot === 'boolean' ? p.isBot : undefined,
         score: p.score,
         mpr: typeof p.mpr === 'number' && Number.isFinite(p.mpr) ? p.mpr : 0,
         marks,

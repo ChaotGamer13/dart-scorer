@@ -5,8 +5,12 @@ import {
   applyCricketDart,
   commitCricketTurn,
   createInitialCricketState,
-  undoLastCricketAction,
 } from '../lib/cricketEngine';
+import {
+  chooseCricketBotTarget,
+  simulateCricketBotDart,
+  undoLastHumanCricketAction,
+} from '../lib/cricketBotEngine';
 import { useSettings } from './useSettings';
 
 export const useCricketGame = (
@@ -20,6 +24,16 @@ export const useCricketGame = (
     initialEngineState ? initialEngineState : createInitialCricketState(players, config)
   );
   const matchStarterIndexRef = useRef<number>(0);
+  const botTimerRef = useRef<number | null>(null);
+  const engineRef = useRef<CricketEngineState>(engine);
+  engineRef.current = engine;
+
+  const clearBotTimer = useCallback(() => {
+    if (botTimerRef.current !== null) {
+      window.clearTimeout(botTimerRef.current);
+      botTimerRef.current = null;
+    }
+  }, []);
 
   useEffect(() => {
     onEngineChange?.(engine);
@@ -41,10 +55,49 @@ export const useCricketGame = (
     }
   }, [winner, playSound]);
 
+  // Sequential step-by-step Cricket Bot throws with strict timer cleanup
+  useEffect(() => {
+    clearBotTimer();
+    if (engine.winnerId !== null) return;
+    if (!currentPlayer?.isBot) return;
+
+    botTimerRef.current = window.setTimeout(() => {
+      botTimerRef.current = null;
+      const prev = engineRef.current;
+      const active = prev.players[prev.currentPlayerIndex];
+      if (!active?.isBot || prev.winnerId !== null) return;
+
+      const target = chooseCricketBotTarget(
+        prev.players,
+        prev.currentPlayerIndex,
+        prev.config.variant
+      );
+      const thrown = simulateCricketBotDart(target, active.botTargetMpr ?? 2.5);
+      const next = applyCricketDart(prev, thrown.value, thrown.multiplier, true);
+      engineRef.current = next;
+      setEngine(next);
+      playSound('hit', 'sfx');
+    }, 500);
+
+    return clearBotTimer;
+  }, [
+    clearBotTimer,
+    currentPlayer?.id,
+    currentPlayer?.isBot,
+    engine.currentThrows.length,
+    engine.history.length,
+    engine.winnerId,
+    playSound,
+  ]);
+
   const handleThrow = useCallback(
     (value: number, multiplier: Multiplier) => {
+      const prev = engineRef.current;
+      if (prev.players[prev.currentPlayerIndex]?.isBot) return;
       playSound('hit', 'sfx');
-      setEngine((prev) => applyCricketDart(prev, value, multiplier, settings.autoAdvanceTurn));
+      const next = applyCricketDart(prev, value, multiplier, settings.autoAdvanceTurn);
+      engineRef.current = next;
+      setEngine(next);
     },
     [playSound, settings.autoAdvanceTurn]
   );
@@ -54,21 +107,31 @@ export const useCricketGame = (
   }, [handleThrow]);
 
   const handleEndTurn = useCallback(() => {
-    setEngine((prev) => commitCricketTurn(prev));
+    const prev = engineRef.current;
+    if (prev.players[prev.currentPlayerIndex]?.isBot) return;
+    const next = commitCricketTurn(prev);
+    engineRef.current = next;
+    setEngine(next);
   }, []);
 
   const handleUndo = useCallback(() => {
-    setEngine((prev) => undoLastCricketAction(prev));
-  }, []);
+    clearBotTimer();
+    const next = undoLastHumanCricketAction(engineRef.current);
+    engineRef.current = next;
+    setEngine(next);
+  }, [clearBotTimer]);
 
   const handleRematch = useCallback(
     (rotateStarter: boolean = true) => {
+      clearBotTimer();
       if (rotateStarter && players.length > 1) {
         matchStarterIndexRef.current = (matchStarterIndexRef.current + 1) % players.length;
       }
-      setEngine(createInitialCricketState(players, config, matchStarterIndexRef.current));
+      const next = createInitialCricketState(players, config, matchStarterIndexRef.current);
+      engineRef.current = next;
+      setEngine(next);
     },
-    [players, config]
+    [clearBotTimer, players, config]
   );
 
   const matchSummary: CricketMatchPlayerSummary[] = useMemo(
@@ -76,6 +139,7 @@ export const useCricketGame = (
       engine.players.map((p) => ({
         id: p.id,
         name: p.name,
+        isBot: p.isBot,
         score: p.score,
         totalMarks: p.totalMarks,
         dartsThrown: p.dartsThrown,

@@ -1,6 +1,6 @@
 [package]
 name = "dart-scorer-pro"
-version = "0.1.12"
+version = "0.2.0"
 description = "Dart Scorer Pro — Offline-First Desktop Dart Scoreboard mit SQLite"
 edition = "2021"
 

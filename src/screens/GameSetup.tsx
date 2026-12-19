@@ -23,6 +23,12 @@ import {
 } from '../lib/constants';
 import { assignRandomKillerNumbers, hasUniqueKillerNumbers } from '../lib/killerEngine';
 import { createBotProfile } from '../lib/botEngine';
+import {
+  CRICKET_BOT_MAX_MPR,
+  CRICKET_BOT_MIN_MPR,
+  CRICKET_BOT_MPR_STEP,
+  createCricketBotProfile,
+} from '../lib/cricketBotEngine';
 import { movePlayerOrder, shufflePlayers } from '../lib/playerOrder';
 import ScreenHeader from '../components/ui/ScreenHeader';
 import ToggleSwitch from '../components/ui/ToggleSwitch';
@@ -60,13 +66,15 @@ const GameSetup: React.FC<GameSetupProps> = ({
   const [killerNumbers, setKillerNumbers] = useState<Record<number, number>>({});
   const [botEnabled, setBotEnabled] = useState<boolean>(initialBotEnabled);
   const [botAverage, setBotAverage] = useState<number>(50);
+  const [botTargetMpr, setBotTargetMpr] = useState<number>(2.5);
 
   const isX01 = typeof gameMode === 'number';
   const isAtc = gameMode === AROUND_THE_CLOCK_MODE;
   const isShanghai = gameMode === SHANGHAI_MODE;
   const isKiller = gameMode === KILLER_MODE;
   const isHalveIt = gameMode === HALVE_IT_MODE;
-  const maxHumanPlayers = isKiller ? 6 : isX01 && botEnabled ? 3 : 4;
+  const isCricket = gameMode === CRICKET_MODE;
+  const maxHumanPlayers = isKiller ? 6 : (isX01 || isCricket) && botEnabled ? 3 : 4;
 
   const currentKillerNums = selectedPlayers.map(
     (p, idx) => killerNumbers[p.id] ?? ((idx % 20) + 1)
@@ -85,14 +93,14 @@ const GameSetup: React.FC<GameSetupProps> = ({
 
   const handleModeChange = (mode: GameMode) => {
     setGameMode(mode);
-    if (typeof mode === 'number' && botEnabled) {
+    if ((typeof mode === 'number' || mode === CRICKET_MODE) && botEnabled) {
       setSelectedPlayers((prev) => prev.slice(0, 3));
     }
   };
 
   const handleBotToggle = (enabled: boolean) => {
     setBotEnabled(enabled);
-    if (enabled && isX01) {
+    if (enabled && (isX01 || isCricket)) {
       setSelectedPlayers((prev) => prev.slice(0, 3));
     }
   };
@@ -161,7 +169,10 @@ const GameSetup: React.FC<GameSetupProps> = ({
         mode: HALVE_IT_MODE,
       });
     } else {
-      onStartGame(selectedPlayers, {
+      const participants = botEnabled
+        ? [...selectedPlayers.slice(0, 3), createCricketBotProfile(botTargetMpr)]
+        : selectedPlayers;
+      onStartGame(participants, {
         mode: CRICKET_MODE,
         variant: cricketVariant,
       });
@@ -553,25 +564,61 @@ const GameSetup: React.FC<GameSetupProps> = ({
               )}
             </div>
           ) : (
-            <div className="terminal-surface rounded-lg p-4">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-2.5">
-                {t('setup.cricketVariant')}
-              </p>
-              <div className="grid grid-cols-2 gap-2 max-w-md">
-                <button
-                  type="button"
-                  onClick={() => setCricketVariant('standard')}
-                  className={segBtn(cricketVariant === 'standard')}
-                >
-                  {t('common.standard')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCricketVariant('cutthroat')}
-                  className={segBtn(cricketVariant === 'cutthroat')}
-                >
-                  {t('common.cutthroat')}
-                </button>
+            <div className="flex flex-col gap-4">
+              <div className="terminal-surface rounded-lg p-4">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-2.5">
+                  {t('setup.cricketVariant')}
+                </p>
+                <div className="grid grid-cols-2 gap-2 max-w-md">
+                  <button
+                    type="button"
+                    onClick={() => setCricketVariant('standard')}
+                    className={segBtn(cricketVariant === 'standard')}
+                  >
+                    {t('common.standard')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCricketVariant('cutthroat')}
+                    className={segBtn(cricketVariant === 'cutthroat')}
+                  >
+                    {t('common.cutthroat')}
+                  </button>
+                </div>
+              </div>
+
+              <div className="terminal-surface rounded-lg p-4 flex flex-col justify-between gap-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+                    {t('setup.trainingBot')}
+                  </span>
+                  <ToggleSwitch
+                    checked={botEnabled}
+                    onChange={handleBotToggle}
+                    ariaLabel={t('setup.trainingBot')}
+                  />
+                </div>
+                {botEnabled ? (
+                  <div>
+                    <div className="flex justify-between text-xs text-ink-muted mb-1.5">
+                      <span>{t('setup.targetMpr')}</span>
+                      <span className="font-black tabular-nums text-accent">
+                        MPR {botTargetMpr.toFixed(1)}
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={CRICKET_BOT_MIN_MPR}
+                      max={CRICKET_BOT_MAX_MPR}
+                      step={CRICKET_BOT_MPR_STEP}
+                      value={botTargetMpr}
+                      onChange={(e) => setBotTargetMpr(parseFloat(e.target.value))}
+                      className="w-full accent-accent cursor-pointer"
+                    />
+                  </div>
+                ) : (
+                  <p className="text-xs text-ink-muted">{t('setup.cricketBotDesc')}</p>
+                )}
               </div>
             </div>
           )}
@@ -610,7 +657,7 @@ const GameSetup: React.FC<GameSetupProps> = ({
               <div className="flex items-center justify-between border-b border-line pb-1.5 mb-2 gap-2">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted tabular-nums">
                   {t('setup.selectedPlayers', {
-                    count: selectedPlayers.length + (isX01 && botEnabled ? 1 : 0),
+                    count: selectedPlayers.length + ((isX01 || isCricket) && botEnabled ? 1 : 0),
                   })}
                 </p>
                 {selectedPlayers.length >= 2 && (
@@ -668,10 +715,12 @@ const GameSetup: React.FC<GameSetupProps> = ({
                     </div>
                   </div>
                 ))}
-                {isX01 && botEnabled && (
+                {(isX01 || isCricket) && botEnabled && (
                   <div className="w-full min-h-[42px] flex justify-between items-center bg-accent/15 border border-accent px-3 py-2 rounded-md">
                     <span className="font-bold text-sm text-ink tabular-nums">
-                      Bot (Ø {botAverage})
+                      {isCricket
+                        ? `Bot (MPR ${botTargetMpr.toFixed(1)})`
+                        : `Bot (Ø ${botAverage})`}
                     </span>
                     <span className="text-[11px] font-bold uppercase text-accent">AI</span>
                   </div>

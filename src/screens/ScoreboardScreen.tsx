@@ -288,7 +288,14 @@ const ScoreboardScreen: React.FC = () => {
                         idx === state.currentPlayerIndex ? 'bg-accent/15 text-ink' : 'text-ink-muted'
                       }`}
                     >
-                      <p className="text-2xl lg:text-3xl font-black truncate">{p.name}</p>
+                      <p className="text-2xl lg:text-3xl font-black truncate flex items-center justify-center gap-2">
+                        <span>{p.name}</span>
+                        {p.isBot && (
+                          <span className="text-[11px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-accent/20 border border-accent text-accent shrink-0">
+                            {t('game.botBadge')}
+                          </span>
+                        )}
+                      </p>
                       <p className="text-lg font-bold text-accent mt-1">
                         {p.score} Pkt. · MPR {p.mpr.toFixed(2)}
                       </p>
@@ -326,9 +333,36 @@ const ScoreboardScreen: React.FC = () => {
             </table>
           </div>
 
-          {state.winnerName && (
+          {state.winnerName ? (
             <div className="flex-none text-center py-4 rounded-xl bg-board-green/20 border-2 border-board-green text-board-green text-3xl font-black uppercase tracking-wider">
               {t('tv.winBanner', { name: state.winnerName })}
+            </div>
+          ) : (
+            <div className="flex-none terminal-panel rounded-xl px-7 py-3.5 flex items-center justify-between gap-4">
+              <div className="min-w-0">
+                <p className="text-xs font-bold uppercase tracking-widest text-ink-muted">
+                  {state.players[state.currentPlayerIndex]?.isBot
+                    ? t('game.botTurn')
+                    : t('tv.currentVisit')}
+                </p>
+                <p className="text-2xl font-black text-ink truncate">
+                  {state.players[state.currentPlayerIndex]?.name}
+                </p>
+              </div>
+              <div className="flex gap-3 shrink-0">
+                {[0, 1, 2].map((i) => (
+                  <div
+                    key={i}
+                    className="w-24 h-14 terminal-surface rounded-lg flex items-center justify-center"
+                  >
+                    <span className="text-2xl font-black tabular-nums text-ink">
+                      {state.currentThrows[i] || (
+                        <span className="text-ink-muted/35 text-base font-normal">D{i + 1}</span>
+                      )}
+                    </span>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
         </div>
@@ -599,9 +633,34 @@ const ScoreboardScreen: React.FC = () => {
               );
             })}
           </div>
-          {state.winnerName && (
+          {state.winnerName ? (
             <div className="flex-none text-center py-4 rounded-xl bg-board-green/20 border-2 border-board-green text-board-green text-3xl font-black uppercase tracking-wider">
               {t('tv.winBanner', { name: state.winnerName })}
+            </div>
+          ) : (
+            <div className="flex-none terminal-panel rounded-xl px-7 py-3.5 flex items-center justify-between gap-4">
+              <div className="min-w-0">
+                <p className="text-xs font-bold uppercase tracking-widest text-ink-muted">
+                  {t('tv.currentVisit')}
+                </p>
+                <p className="text-2xl font-black text-ink truncate">
+                  {state.players[state.currentPlayerIndex]?.name}
+                </p>
+              </div>
+              <div className="flex gap-3 shrink-0">
+                {[0, 1, 2].map((i) => (
+                  <div
+                    key={i}
+                    className="w-24 h-14 terminal-surface rounded-lg flex items-center justify-center"
+                  >
+                    <span className="text-2xl font-black tabular-nums text-ink">
+                      {state.currentThrows[i] || (
+                        <span className="text-ink-muted/35 text-base font-normal">D{i + 1}</span>
+                      )}
+                    </span>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
         </div>

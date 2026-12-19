@@ -74,6 +74,7 @@ export interface SpielerProfil {
   name: string;
   isBot?: boolean;
   botTargetAverage?: number;
+  botTargetMpr?: number;
   statistiken: Statistiken;
 }
 
@@ -152,6 +153,7 @@ export interface X01MatchPlayerSummary {
 export interface CricketMatchPlayerSummary {
   id: number;
   name: string;
+  isBot?: boolean;
   score: number;
   totalMarks: number;
   dartsThrown: number;

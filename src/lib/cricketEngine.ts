@@ -5,6 +5,8 @@ import { formatDartDisplay, getDartPoints, isValidSingleDart } from './x01Engine
 export interface CricketPlayerState {
   id: number;
   name: string;
+  isBot?: boolean;
+  botTargetMpr?: number;
   score: number;
   marks: Record<number, number>;
   dartsThrown: number;
@@ -61,6 +63,8 @@ export function createInitialCricketState(
     players: profiles.map((p) => ({
       id: p.id,
       name: p.name,
+      isBot: p.isBot,
+      botTargetMpr: p.botTargetMpr,
       score: 0,
       marks: initialMarks(),
       dartsThrown: 0,

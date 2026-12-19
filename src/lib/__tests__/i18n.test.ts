@@ -248,4 +248,14 @@ describe('i18n helpers & persistence', () => {
     expect(translate('en', 'halveit.halved')).toBe('HALVED!');
     expect(translate('de', 'halveit.halved')).toBe('HALBIERT!');
   });
+
+  it('provides EN and DE translations for Cricket Bot keys', () => {
+    const keys = ['setup.targetMpr', 'setup.cricketBotDesc', 'game.botBadge'] as const;
+    for (const key of keys) {
+      expect(translate('en', key)).not.toBe(key);
+      expect(translate('de', key)).not.toBe(key);
+    }
+    expect(translate('en', 'setup.targetMpr')).toBe('Target MPR');
+    expect(translate('de', 'setup.targetMpr')).toBe('Ziel-MPR');
+  });
 });

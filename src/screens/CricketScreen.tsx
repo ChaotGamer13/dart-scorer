@@ -56,6 +56,7 @@ const CricketScreen: React.FC<CricketScreenProps> = ({
 
   const wakeLock = useWakeLock(settings.keepScreenAwake && winner === null);
   const isModalOpen = showCancelModal || winner !== null;
+  const isBotTurn = Boolean(currentPlayer?.isBot);
 
   useUndoShortcut(!isModalOpen && canUndo, handleUndo);
 
@@ -132,7 +133,14 @@ const CricketScreen: React.FC<CricketScreenProps> = ({
                   }`}
                 >
                   <div className="min-w-0">
-                    <p className="font-bold text-sm text-ink truncate">{p.name}</p>
+                    <div className="flex items-center gap-1.5">
+                      <p className="font-bold text-sm text-ink truncate">{p.name}</p>
+                      {p.isBot && (
+                        <span className="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-accent/20 border border-accent text-accent shrink-0">
+                          {t('game.botBadge')}
+                        </span>
+                      )}
+                    </div>
                     <p className="text-[11px] text-ink-muted tabular-nums">MPR {mpr}</p>
                   </div>
                   <span className="font-black text-2xl sm:text-3xl tabular-nums text-ink">
@@ -149,10 +157,10 @@ const CricketScreen: React.FC<CricketScreenProps> = ({
           <div className="flex-none terminal-panel rounded-lg px-3 py-2 flex items-center justify-between gap-3">
             <div className="min-w-0">
               <p className="text-[10px] font-bold uppercase tracking-wider text-ink-muted">
-                {t('game.atOche')}
+                {isBotTurn ? t('game.botTurn') : t('game.atOche')}
               </p>
               <p className="text-lg sm:text-2xl font-black text-ink truncate">
-                {currentPlayer.name}
+                {isBotTurn ? t('game.botThrowing', { name: currentPlayer.name }) : currentPlayer.name}
               </p>
             </div>
             <DartSlotBar throws={currentThrows} compact />
@@ -166,7 +174,7 @@ const CricketScreen: React.FC<CricketScreenProps> = ({
               onEndTurn={handleEndTurn}
               throwsMade={currentThrows.length}
               canUndo={canUndo}
-              disabled={isModalOpen}
+              disabled={isModalOpen || isBotTurn}
               allowedNumbers={CRICKET_TARGETS}
               showEndTurnButton={!settings.autoAdvanceTurn || currentThrows.length > 0}
             />

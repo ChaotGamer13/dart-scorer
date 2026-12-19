@@ -16,6 +16,7 @@ import { createInitialAtcState, applyAtcDart } from '../aroundTheClockEngine';
 import { createInitialBobs27State, applyBobs27Hits } from '../bobs27Engine';
 import { createInitialX01State, applyDartThrow } from '../x01Engine';
 import { createInitialCricketState, applyCricketDart } from '../cricketEngine';
+import { createCricketBotProfile } from '../cricketBotEngine';
 import { createEmptyStats } from '../storage';
 import { webBridge } from '../../platform/webBridge';
 import { SpielerProfil } from '../../types';
@@ -126,6 +127,16 @@ describe('scoreboard payloads & webBridge fallback', () => {
     if (validated?.mode === 'cricket') {
       expect(validated.variantLabel).toBe('Cut-Throat');
       expect(validated.players[0].marks[20]).toBe(3);
+    }
+
+    // Cricket payload with Bot flag preserves isBot and live marks
+    const bot = createCricketBotProfile(2.5);
+    const botEngine = createInitialCricketState([p1, bot], { mode: 'cricket', variant: 'standard' });
+    const botPayload = buildCricketScoreboardState(botEngine, { mode: 'cricket', variant: 'standard' });
+    const validatedBot = validateScoreboardState(JSON.parse(JSON.stringify(botPayload)));
+    if (validatedBot?.mode === 'cricket') {
+      expect(validatedBot.players[1].isBot).toBe(true);
+      expect(validatedBot.players[0].isBot).toBeFalsy();
     }
 
     expect(validateScoreboardState(null)).toBeNull();
