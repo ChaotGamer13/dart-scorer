@@ -1,6 +1,13 @@
-import { AroundTheClockVariant, CricketConfig, DartThrow, X01Config } from '../types';
+import { AroundTheClockVariant, CricketConfig, DartThrow, ShanghaiRange, X01Config } from '../types';
 import { X01EngineState, X01Event, getInModeLabel, getOutModeLabel } from './x01Engine';
 import { CricketEngineState } from './cricketEngine';
+import {
+  ShanghaiEngineState,
+  ShanghaiStatus,
+  ShanghaiWinReason,
+  getShanghaiCurrentTarget,
+  getShanghaiTargets,
+} from './shanghaiEngine';
 import {
   ATC_BULL_INDEX,
   ATC_TARGETS,
@@ -103,6 +110,27 @@ export interface ScoreboardAtcState {
   players: ScoreboardAtcPlayer[];
 }
 
+export interface ScoreboardShanghaiPlayer {
+  id: number;
+  name: string;
+  score: number;
+  lastVisitDisplay: string[];
+}
+
+export interface ScoreboardShanghaiState {
+  mode: 'shanghai';
+  status: ShanghaiStatus;
+  range: ShanghaiRange;
+  roundNumber: number;
+  totalRounds: number;
+  currentTarget: number;
+  currentPlayerIndex: number;
+  currentThrows: string[];
+  winnerName: string | null;
+  winReason: ShanghaiWinReason;
+  players: ScoreboardShanghaiPlayer[];
+}
+
 export interface ScoreboardIdleState {
   mode: 'idle';
 }
@@ -112,7 +140,8 @@ export type ScoreboardStatePayload =
   | ScoreboardX01State
   | ScoreboardCricketState
   | ScoreboardBobs27State
-  | ScoreboardAtcState;
+  | ScoreboardAtcState
+  | ScoreboardShanghaiState;
 
 export function buildX01ScoreboardState(
   engine: X01EngineState,
@@ -233,6 +262,33 @@ export function buildAtcScoreboardState(engine: AtcEngineState): ScoreboardAtcSt
       finished: p.finished,
       dartsThrown: p.dartsThrown,
       hitRate: Number(getAtcHitRate(p).toFixed(1)),
+      lastVisitDisplay: p.lastVisitDisplay.slice(0, 3),
+    })),
+  };
+}
+
+export function buildShanghaiScoreboardState(
+  engine: ShanghaiEngineState
+): ScoreboardShanghaiState {
+  const targets = getShanghaiTargets(engine.config.range);
+  const winner =
+    engine.winnerId !== null ? engine.players.find((p) => p.id === engine.winnerId) ?? null : null;
+
+  return {
+    mode: 'shanghai',
+    status: engine.status,
+    range: engine.config.range,
+    roundNumber: engine.roundIndex + 1,
+    totalRounds: targets.length,
+    currentTarget: getShanghaiCurrentTarget(engine),
+    currentPlayerIndex: engine.currentPlayerIndex,
+    currentThrows: engine.currentThrows.map((t: DartThrow) => t.display),
+    winnerName: winner ? winner.name : null,
+    winReason: engine.winReason,
+    players: engine.players.map((p) => ({
+      id: p.id,
+      name: p.name,
+      score: p.score,
       lastVisitDisplay: p.lastVisitDisplay.slice(0, 3),
     })),
   };
@@ -472,6 +528,66 @@ export function validateScoreboardState(raw: unknown): ScoreboardStatePayload | 
         ? obj.currentThrows.filter((t): t is string => typeof t === 'string').slice(0, 3)
         : [],
       winnerName: typeof obj.winnerName === 'string' ? obj.winnerName.slice(0, 50) : null,
+      players,
+    };
+  }
+
+  if (obj.mode === 'shanghai') {
+    if (!Array.isArray(obj.players) || obj.players.length === 0) return null;
+    if (
+      typeof obj.currentPlayerIndex !== 'number' ||
+      !Number.isInteger(obj.currentPlayerIndex) ||
+      obj.currentPlayerIndex < 0 ||
+      obj.currentPlayerIndex >= obj.players.length
+    ) {
+      return null;
+    }
+    const range: ShanghaiRange = obj.range === 'high' ? 'high' : 'classic';
+    const status: ShanghaiStatus = obj.status === 'finished' ? 'finished' : 'active';
+    const winReason: ShanghaiWinReason =
+      obj.winReason === 'shanghai' || obj.winReason === 'points' || obj.winReason === 'draw'
+        ? obj.winReason
+        : null;
+    const players: ScoreboardShanghaiPlayer[] = [];
+    for (const entry of obj.players.slice(0, 8)) {
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return null;
+      const p = entry as Record<string, unknown>;
+      if (typeof p.id !== 'number' || typeof p.name !== 'string' || typeof p.score !== 'number') {
+        return null;
+      }
+      players.push({
+        id: p.id,
+        name: p.name.slice(0, 50),
+        score: Math.round(p.score),
+        lastVisitDisplay: Array.isArray(p.lastVisitDisplay)
+          ? p.lastVisitDisplay.filter((v): v is string => typeof v === 'string').slice(0, 3)
+          : [],
+      });
+    }
+    return {
+      mode: 'shanghai',
+      status,
+      range,
+      roundNumber:
+        typeof obj.roundNumber === 'number' && Number.isFinite(obj.roundNumber)
+          ? Math.max(1, Math.min(7, Math.round(obj.roundNumber)))
+          : 1,
+      totalRounds:
+        typeof obj.totalRounds === 'number' && Number.isFinite(obj.totalRounds)
+          ? Math.max(6, Math.min(7, Math.round(obj.totalRounds)))
+          : range === 'high'
+            ? 6
+            : 7,
+      currentTarget:
+        typeof obj.currentTarget === 'number' && Number.isFinite(obj.currentTarget)
+          ? Math.max(1, Math.min(20, Math.round(obj.currentTarget)))
+          : 1,
+      currentPlayerIndex: obj.currentPlayerIndex,
+      currentThrows: Array.isArray(obj.currentThrows)
+        ? obj.currentThrows.filter((t): t is string => typeof t === 'string').slice(0, 3)
+        : [],
+      winnerName: typeof obj.winnerName === 'string' ? obj.winnerName.slice(0, 50) : null,
+      winReason,
       players,
     };
   }

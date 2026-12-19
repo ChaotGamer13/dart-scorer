@@ -3,9 +3,11 @@ import {
   buildAtcScoreboardState,
   buildBobs27ScoreboardState,
   buildCricketScoreboardState,
+  buildShanghaiScoreboardState,
   buildX01ScoreboardState,
   validateScoreboardState,
 } from '../scoreboard';
+import { createInitialShanghaiState, applyShanghaiDart } from '../shanghaiEngine';
 import { createInitialAtcState, applyAtcDart } from '../aroundTheClockEngine';
 import { createInitialBobs27State, applyBobs27Hits } from '../bobs27Engine';
 import { createInitialX01State, applyDartThrow } from '../x01Engine';
@@ -171,5 +173,26 @@ describe('scoreboard payloads & webBridge fallback', () => {
     }
 
     expect(validateScoreboardState({ mode: 'atc', players: [] })).toBeNull();
+  });
+
+  it('builds and validates Shanghai scoreboard payloads', () => {
+    const p1 = makePlayer(1, 'Alice');
+    const p2 = makePlayer(2, 'Bob');
+    const config = { mode: 'shanghai' as const, range: 'classic' as const };
+    let engine = createInitialShanghaiState([p1, p2], config);
+    engine = applyShanghaiDart(engine, 1, 'D');
+    engine = applyShanghaiDart(engine, 1, 'T');
+    engine = applyShanghaiDart(engine, 1, 'S'); // SHANGHAI!
+
+    const payload = buildShanghaiScoreboardState(engine);
+    expect(Object.prototype.hasOwnProperty.call(payload, 'history')).toBe(false);
+
+    const validated = validateScoreboardState(JSON.parse(JSON.stringify(payload)));
+    expect(validated?.mode).toBe('shanghai');
+    if (validated?.mode === 'shanghai') {
+      expect(validated.winReason).toBe('shanghai');
+      expect(validated.winnerName).toBe('Alice');
+      expect(validated.players[0].score).toBe(6);
+    }
   });
 });

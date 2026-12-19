@@ -5,6 +5,7 @@ import {
   GameConfig,
   InMode,
   OutMode,
+  ShanghaiRange,
   SpielerProfil,
 } from '../types';
 import {
@@ -15,6 +16,7 @@ import {
   LEG_OPTIONS,
   SET_LEG_OPTIONS,
   SET_OPTIONS,
+  SHANGHAI_MODE,
   X01_MODES,
 } from '../lib/constants';
 import { createBotProfile } from '../lib/botEngine';
@@ -50,11 +52,13 @@ const GameSetup: React.FC<GameSetupProps> = ({
   const [cricketVariant, setCricketVariant] = useState<CricketVariant>('standard');
   const [atcVariant, setAtcVariant] = useState<AroundTheClockVariant>('all');
   const [atcFastTrack, setAtcFastTrack] = useState<boolean>(false);
+  const [shanghaiRange, setShanghaiRange] = useState<ShanghaiRange>('classic');
   const [botEnabled, setBotEnabled] = useState<boolean>(initialBotEnabled);
   const [botAverage, setBotAverage] = useState<number>(50);
 
   const isX01 = typeof gameMode === 'number';
   const isAtc = gameMode === AROUND_THE_CLOCK_MODE;
+  const isShanghai = gameMode === SHANGHAI_MODE;
   const maxHumanPlayers = isX01 && botEnabled ? 3 : 4;
 
   const handleModeChange = (mode: GameMode) => {
@@ -116,6 +120,12 @@ const GameSetup: React.FC<GameSetupProps> = ({
         variant: atcVariant,
         fastTrack: atcVariant === 'all' ? atcFastTrack : false,
       });
+    } else if (isShanghai) {
+      if (selectedPlayers.length < 2) return;
+      onStartGame(selectedPlayers, {
+        mode: SHANGHAI_MODE,
+        range: shanghaiRange,
+      });
     } else {
       onStartGame(selectedPlayers, {
         mode: CRICKET_MODE,
@@ -152,7 +162,7 @@ const GameSetup: React.FC<GameSetupProps> = ({
             <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-2.5">
               {t('setup.gameMode')}
             </p>
-            <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5">
+            <div className="grid grid-cols-3 sm:grid-cols-9 gap-1.5">
               {X01_MODES.map((mode) => (
                 <button
                   key={mode}
@@ -177,6 +187,14 @@ const GameSetup: React.FC<GameSetupProps> = ({
                 title={t('atc.title')}
               >
                 ATC
+              </button>
+              <button
+                type="button"
+                onClick={() => handleModeChange(SHANGHAI_MODE)}
+                className={segBtn(gameMode === SHANGHAI_MODE)}
+                title={t('shanghai.title')}
+              >
+                SHG
               </button>
             </div>
           </div>
@@ -373,6 +391,33 @@ const GameSetup: React.FC<GameSetupProps> = ({
                 </div>
               )}
             </div>
+          ) : isShanghai ? (
+            <div className="terminal-surface rounded-lg p-4">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-2.5">
+                {t('shanghai.range')}
+              </p>
+              <div className="grid grid-cols-2 gap-2 max-w-md">
+                <button
+                  type="button"
+                  onClick={() => setShanghaiRange('classic')}
+                  className={segBtn(shanghaiRange === 'classic')}
+                >
+                  {t('shanghai.rangeClassic')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShanghaiRange('high')}
+                  className={segBtn(shanghaiRange === 'high')}
+                >
+                  {t('shanghai.rangeHigh')}
+                </button>
+              </div>
+              {selectedPlayers.length < 2 && (
+                <p className="text-xs font-semibold text-board-red mt-3">
+                  {t('shanghai.minPlayers')}
+                </p>
+              )}
+            </div>
           ) : (
             <div className="terminal-surface rounded-lg p-4">
               <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-2.5">
@@ -504,7 +549,7 @@ const GameSetup: React.FC<GameSetupProps> = ({
           <button
             type="button"
             onClick={handleStart}
-            disabled={selectedPlayers.length === 0}
+            disabled={selectedPlayers.length === 0 || (isShanghai && selectedPlayers.length < 2)}
             className="w-full min-h-[54px] px-8 bg-board-green hover:bg-board-green-hover text-sisal font-black uppercase tracking-wider text-sm rounded-lg transition-colors disabled:opacity-35 disabled:cursor-not-allowed"
           >
             {t('setup.startMatch')}

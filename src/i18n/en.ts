@@ -370,6 +370,23 @@ export const en = {
   'jdc.grade.blue': 'Blue',
   'jdc.grade.brown': 'Brown',
   'jdc.grade.black': 'Black',
+
+  // Shanghai
+  'shanghai.title': 'Shanghai',
+  'shanghai.range': 'Rounds',
+  'shanghai.rangeClassic': '1–7 (Classic)',
+  'shanghai.rangeHigh': '15–20 (High)',
+  'shanghai.round': 'Round',
+  'shanghai.target': 'Target',
+  'shanghai.banner': 'SHANGHAI!',
+  'shanghai.winsShanghai': 'wins immediately with a SHANGHAI ({score} pts)!',
+  'shanghai.winsPoints': 'wins Shanghai with {score} points',
+  'shanghai.draw': 'Draw!',
+  'shanghai.drawDesc': 'Tied on points: {names}',
+  'shanghai.minPlayers': 'Select at least 2 players for Shanghai.',
+  'shanghai.abortTitle': 'Abort Shanghai?',
+  'shanghai.abortMessage': 'Do you want to end the current match? Progress will be lost.',
+  'shanghai.loading': 'Loading Shanghai...',
 } as const;
 
 export type TranslationKey = keyof typeof en;

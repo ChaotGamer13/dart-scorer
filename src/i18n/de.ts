@@ -372,4 +372,21 @@ export const de: Record<TranslationKey, string> = {
   'jdc.grade.blue': 'Blau',
   'jdc.grade.brown': 'Braun',
   'jdc.grade.black': 'Schwarz',
+
+  // Shanghai
+  'shanghai.title': 'Shanghai',
+  'shanghai.range': 'Runden',
+  'shanghai.rangeClassic': '1–7 (Klassisch)',
+  'shanghai.rangeHigh': '15–20 (High)',
+  'shanghai.round': 'Runde',
+  'shanghai.target': 'Zielzahl',
+  'shanghai.banner': 'SHANGHAI!',
+  'shanghai.winsShanghai': 'gewinnt sofort per SHANGHAI ({score} Pkt.)!',
+  'shanghai.winsPoints': 'gewinnt Shanghai mit {score} Punkten',
+  'shanghai.draw': 'Unentschieden!',
+  'shanghai.drawDesc': 'Punktgleich: {names}',
+  'shanghai.minPlayers': 'Wähle mindestens 2 Spieler für Shanghai.',
+  'shanghai.abortTitle': 'Shanghai abbrechen?',
+  'shanghai.abortMessage': 'Möchtest du das laufende Match beenden? Der Fortschritt geht verloren.',
+  'shanghai.loading': 'Lade Shanghai...',
 };

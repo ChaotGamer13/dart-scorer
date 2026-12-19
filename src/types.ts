@@ -1,4 +1,9 @@
-import { AroundTheClockGameMode, CricketGameMode, X01GameMode } from './lib/constants';
+import {
+  AroundTheClockGameMode,
+  CricketGameMode,
+  ShanghaiGameMode,
+  X01GameMode,
+} from './lib/constants';
 
 export type Multiplier = 'S' | 'D' | 'T';
 
@@ -7,6 +12,7 @@ export type InMode = 'straight' | 'double';
 export type InputMode = 'dart' | 'visit';
 export type CricketVariant = 'standard' | 'cutthroat';
 export type AroundTheClockVariant = 'all' | 'singles' | 'doubles' | 'triples';
+export type ShanghaiRange = 'classic' | 'high';
 export type Language = 'en' | 'de';
 
 export interface AppSettings {
@@ -95,7 +101,12 @@ export interface AroundTheClockConfig {
   fastTrack: boolean;
 }
 
-export type GameConfig = X01Config | CricketConfig | AroundTheClockConfig;
+export interface ShanghaiConfig {
+  mode: ShanghaiGameMode;
+  range: ShanghaiRange;
+}
+
+export type GameConfig = X01Config | CricketConfig | AroundTheClockConfig | ShanghaiConfig;
 
 export interface X01MatchPlayerSummary {
   id: number;

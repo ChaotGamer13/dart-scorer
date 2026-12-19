@@ -560,7 +560,11 @@ export function normalizeActiveMatch(raw: unknown): ActiveMatchSnapshot | null {
       cfg.variant === 'doubles' ||
       cfg.variant === 'triples') &&
     typeof cfg.fastTrack === 'boolean';
-  if (!isValidX01Config && !isValidCricketConfig && !isValidAtcConfig) return null;
+  const isValidShanghaiConfig =
+    cfg.mode === 'shanghai' && (cfg.range === 'classic' || cfg.range === 'high');
+  if (!isValidX01Config && !isValidCricketConfig && !isValidAtcConfig && !isValidShanghaiConfig) {
+    return null;
+  }
 
   const es = obj.engineState as Record<string, unknown>;
   if (!Array.isArray(es.players) || es.players.length === 0) return null;

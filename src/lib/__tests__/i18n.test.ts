@@ -163,4 +163,32 @@ describe('i18n helpers & persistence', () => {
     expect(translate('en', 'jdc.title')).toBe('JDC Challenge');
     expect(translate('de', 'jdc.title')).toBe('JDC Challenge');
   });
+
+  it('provides EN and DE translations for Shanghai keys', () => {
+    const keys = [
+      'shanghai.title',
+      'shanghai.range',
+      'shanghai.rangeClassic',
+      'shanghai.rangeHigh',
+      'shanghai.round',
+      'shanghai.target',
+      'shanghai.banner',
+      'shanghai.winsShanghai',
+      'shanghai.winsPoints',
+      'shanghai.draw',
+      'shanghai.drawDesc',
+      'shanghai.minPlayers',
+      'shanghai.abortTitle',
+      'shanghai.abortMessage',
+      'shanghai.loading',
+    ] as const;
+
+    for (const key of keys) {
+      expect(translate('en', key)).not.toBe(key);
+      expect(translate('de', key)).not.toBe(key);
+    }
+
+    expect(translate('en', 'shanghai.banner')).toBe('SHANGHAI!');
+    expect(translate('de', 'shanghai.banner')).toBe('SHANGHAI!');
+  });
 });

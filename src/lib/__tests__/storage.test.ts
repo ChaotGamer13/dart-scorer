@@ -403,5 +403,33 @@ describe('storage & webBridge', () => {
     expect(jdcClean.jdcBestScore).toBe(720);
     expect(jdcClean.jdcHistory).toHaveLength(20);
     expect(jdcClean.jdcHistory?.[19]).toBe(5000);
+
+    // Shanghai active match validation
+    expect(
+      normalizeActiveMatch({
+        savedAt: '2026-12-19T22:15:00Z',
+        players: [makePlayer(1, 'Alice'), makePlayer(2, 'Bob')],
+        config: { mode: 'shanghai', range: 'classic' },
+        engineState: {
+          players: [makePlayer(1, 'Alice'), makePlayer(2, 'Bob')],
+          currentPlayerIndex: 0,
+          currentThrows: [],
+          history: [],
+        },
+      })
+    ).not.toBeNull();
+    expect(
+      normalizeActiveMatch({
+        savedAt: '2026-12-19T22:15:00Z',
+        players: [makePlayer(1, 'Alice'), makePlayer(2, 'Bob')],
+        config: { mode: 'shanghai', range: 'invalid' },
+        engineState: {
+          players: [makePlayer(1, 'Alice'), makePlayer(2, 'Bob')],
+          currentPlayerIndex: 0,
+          currentThrows: [],
+          history: [],
+        },
+      })
+    ).toBeNull();
   });
 });
