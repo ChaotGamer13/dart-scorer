@@ -258,4 +258,51 @@ describe('i18n helpers & persistence', () => {
     expect(translate('en', 'setup.targetMpr')).toBe('Target MPR');
     expect(translate('de', 'setup.targetMpr')).toBe('Ziel-MPR');
   });
+
+  it('provides EN and DE translations for Stats time-range filter and Head-to-Head keys', () => {
+    const keys = [
+      'stats.tabOverview',
+      'stats.tabH2h',
+      'stats.rangeToday',
+      'stats.range30d',
+      'stats.rangeYear',
+      'stats.rangeAll',
+      'stats.rangeEmptyTitle',
+      'stats.rangeEmptyDesc',
+      'stats.h2hPlayerA',
+      'stats.h2hPlayerB',
+      'stats.h2hSamePlayer',
+      'stats.h2hEmpty',
+      'stats.h2hDuels',
+      'stats.h2hStreak',
+      'stats.h2hStreakValue',
+      'stats.h2hNoStreak',
+      'stats.h2hComparison',
+      'stats.h2hMatchesTitle',
+      'stats.h2hOtherWinner',
+      'stats.h2hX01Avg',
+      'stats.h2hFirst9Avg',
+      'stats.h2hBestVisit',
+      'stats.h2hBestCheckout',
+      'stats.h2hCricketMpr',
+    ] as const;
+
+    for (const key of keys) {
+      expect(translate('en', key)).not.toBe(key);
+      expect(translate('de', key)).not.toBe(key);
+    }
+
+    expect(translate('de', 'stats.rangeToday')).toBe('Heute');
+    expect(translate('en', 'stats.rangeToday')).toBe('Today');
+    expect(translate('de', 'stats.range30d')).toBe('Letzte 30 Tage');
+    expect(translate('en', 'stats.range30d')).toBe('Last 30 Days');
+    expect(translate('de', 'stats.rangeYear')).toBe('Dieses Jahr');
+    expect(translate('en', 'stats.rangeYear')).toBe('This Year');
+    expect(translate('de', 'stats.rangeAll')).toBe('Alle Zeit');
+    expect(translate('en', 'stats.rangeAll')).toBe('All Time');
+    expect(translate('de', 'stats.tabH2h')).toBe('Kopf-an-Kopf (H2H)');
+    expect(translate('en', 'stats.tabH2h')).toBe('Head-to-Head (H2H)');
+    expect(translate('de', 'stats.h2hEmpty', { a: 'Alice', b: 'Bob' })).toContain('Alice');
+    expect(translate('en', 'stats.h2hDuels', { count: 5 })).toContain('5');
+  });
 });

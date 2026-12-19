@@ -555,6 +555,7 @@ const App: React.FC = () => {
           return (
             <StatisticsScreen
               player={viewingPlayer}
+              allPlayers={players}
               onBack={() => setCurrentScreen('profiles')}
             />
           );
