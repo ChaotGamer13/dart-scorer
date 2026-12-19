@@ -4,6 +4,7 @@ import { getPlatformBridge } from '../platform';
 import AverageChart from '../components/AverageChart';
 import ScreenHeader from '../components/ui/ScreenHeader';
 import MatchDetailModal from '../components/MatchDetailModal';
+import { useI18n } from '../hooks/useI18n';
 
 interface StatisticsScreenProps {
   player: SpielerProfil;
@@ -27,9 +28,9 @@ const StatTile: React.FC<{ label: string; value: string | number; accent?: boole
   </div>
 );
 
-const formatDate = (iso: string): string => {
+const formatDate = (iso: string, locale: string): string => {
   try {
-    return new Date(iso).toLocaleString('de-DE', {
+    return new Date(iso).toLocaleString(locale, {
       day: '2-digit',
       month: '2-digit',
       year: '2-digit',
@@ -43,6 +44,8 @@ const formatDate = (iso: string): string => {
 
 const StatisticsScreen: React.FC<StatisticsScreenProps> = ({ player, onBack }) => {
   const { statistiken } = player;
+  const { language, t } = useI18n();
+  const dateLocale = language === 'de' ? 'de-DE' : 'en-US';
   const [matches, setMatches] = useState<MatchRecord[]>([]);
   const [filter, setFilter] = useState<'all' | 'x01' | 'cricket'>('all');
   const [selectedMatch, setSelectedMatch] = useState<MatchRecord | null>(null);
@@ -95,11 +98,11 @@ const StatisticsScreen: React.FC<StatisticsScreenProps> = ({ player, onBack }) =
   return (
     <div className="terminal-panel rounded-lg p-4 sm:p-6 max-w-5xl mx-auto flex flex-col w-full gap-5">
       <ScreenHeader
-        backLabel="Profile"
+        backLabel={t('common.profiles')}
         onBack={onBack}
         title={
           <>
-            Statistik · <span className="text-accent">{player.name}</span>
+            {t('stats.title')} · <span className="text-accent">{player.name}</span>
           </>
         }
         rightSlot={<div className="w-16" />}
@@ -107,38 +110,38 @@ const StatisticsScreen: React.FC<StatisticsScreenProps> = ({ player, onBack }) =
 
       {/* Overall & X01 Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-        <StatTile label="Spiele" value={statistiken.gespielteSpiele} />
-        <StatTile label="Siege" value={statistiken.gewonneneSpiele} />
-        <StatTile label="Siegquote" value={winRate} />
-        <StatTile label="3-Dart Avg" value={statistiken.threeDartAverage.toFixed(2)} accent />
+        <StatTile label={t('profiles.games')} value={statistiken.gespielteSpiele} />
+        <StatTile label={t('stats.wins')} value={statistiken.gewonneneSpiele} />
+        <StatTile label={t('stats.winRate')} value={winRate} />
+        <StatTile label={t('stats.threeDartAvg')} value={statistiken.threeDartAverage.toFixed(2)} accent />
         <StatTile
-          label="First-9 Avg"
+          label={t('stats.first9Avg')}
           value={statistiken.first9Darts > 0 ? statistiken.first9Average.toFixed(2) : '—'}
         />
         <StatTile
-          label="Bestes Leg"
+          label={t('stats.bestLeg')}
           value={statistiken.bestLegDarts !== null ? `${statistiken.bestLegDarts} D` : '—'}
         />
-        <StatTile label="Checkout %" value={checkoutRate} />
-        <StatTile label="180er" value={statistiken.anzahl180er} />
+        <StatTile label={t('stats.checkoutPct')} value={checkoutRate} />
+        <StatTile label="180s" value={statistiken.anzahl180er} />
         <StatTile label="140+" value={statistiken.anzahl140Plus} />
         <StatTile label="100+" value={statistiken.anzahl100Plus} />
-        <StatTile label="Best Visit" value={statistiken.highestScore} />
-        <StatTile label="Best Checkout" value={statistiken.highestCheckout} />
+        <StatTile label={t('stats.bestVisit')} value={statistiken.highestScore} />
+        <StatTile label={t('stats.bestCheckout')} value={statistiken.highestCheckout} />
       </div>
 
       {/* Cricket Stats */}
       <div>
         <p className="text-xs font-bold uppercase tracking-wider text-ink-muted mb-2">
-          Cricket-Statistiken
+          {t('stats.cricketTitle')}
         </p>
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-          <StatTile label="Matches" value={statistiken.cricketSpiele} />
-          <StatTile label="Siege" value={statistiken.cricketSiege} />
-          <StatTile label="Siegquote" value={cricketWinRate} />
+          <StatTile label={t('stats.matches')} value={statistiken.cricketSpiele} />
+          <StatTile label={t('stats.wins')} value={statistiken.cricketSiege} />
+          <StatTile label={t('stats.winRate')} value={cricketWinRate} />
           <StatTile label="MPR" value={cricketMpr} accent />
           <StatTile
-            label="Std / Cut-Throat"
+            label={t('stats.stdCutthroat')}
             value={`${statistiken.cricketStandardSpiele} / ${statistiken.cricketCutThroatSpiele}`}
           />
         </div>
@@ -147,7 +150,7 @@ const StatisticsScreen: React.FC<StatisticsScreenProps> = ({ player, onBack }) =
       {/* Average History Chart */}
       <div>
         <p className="text-xs font-bold uppercase tracking-wider text-ink-muted mb-2">
-          Average-Verlauf (letzte {Math.min(20, statistiken.averageHistory.length)} X01-Matches)
+          {t('stats.avgHistoryTitle', { count: Math.min(20, statistiken.averageHistory.length) })}
         </p>
         {statistiken.averageHistory.length >= 2 ? (
           <div className="terminal-surface p-3 rounded-md h-56">
@@ -155,7 +158,7 @@ const StatisticsScreen: React.FC<StatisticsScreenProps> = ({ player, onBack }) =
           </div>
         ) : (
           <div className="terminal-surface p-8 rounded-md text-center text-sm text-ink-muted">
-            Spiele mindestens 2 X01-Matches, um deinen Average-Verlauf zu sehen.
+            {t('stats.avgHistoryEmpty')}
           </div>
         )}
       </div>
@@ -164,11 +167,11 @@ const StatisticsScreen: React.FC<StatisticsScreenProps> = ({ player, onBack }) =
       <div>
         <div className="flex items-center justify-between gap-2 mb-2">
           <p className="text-xs font-bold uppercase tracking-wider text-ink-muted">
-            Match-Historie ({filteredMatches.length})
+            {t('stats.matchHistory', { count: filteredMatches.length })}
           </p>
           <div className="flex gap-1 p-0.5 terminal-surface rounded-md">
             <button type="button" onClick={() => setFilter('all')} className={filterBtn(filter === 'all')}>
-              Alle
+              {t('common.all')}
             </button>
             <button type="button" onClick={() => setFilter('x01')} className={filterBtn(filter === 'x01')}>
               X01
@@ -185,7 +188,7 @@ const StatisticsScreen: React.FC<StatisticsScreenProps> = ({ player, onBack }) =
 
         {filteredMatches.length === 0 ? (
           <div className="terminal-surface p-6 rounded-md text-center text-sm text-ink-muted">
-            Noch keine gespeicherten Matches in dieser Kategorie.
+            {t('stats.matchHistoryEmpty')}
           </div>
         ) : (
           <div className="terminal-surface rounded-md overflow-hidden max-h-72 overflow-y-auto">
@@ -212,15 +215,15 @@ const StatisticsScreen: React.FC<StatisticsScreenProps> = ({ player, onBack }) =
                           : 'bg-surface border-line text-ink-muted'
                       }`}
                     >
-                      {won ? 'Sieg' : 'Niederlage'}
+                      {won ? t('common.win') : t('common.loss')}
                     </span>
                     <div className="min-w-0">
                       <p className="font-bold text-ink truncate">
                         {m.mode === 'cricket' ? `Cricket · ${m.summary.variant}` : m.summary.variant}
-                        {opponents ? ` vs. ${opponents}` : ' (Solo)'}
+                        {opponents ? ` vs. ${opponents}` : ` (${t('common.solo')})`}
                       </p>
                       <p className="text-[11px] text-ink-muted tabular-nums">
-                        {formatDate(m.playedAt)}
+                        {formatDate(m.playedAt, dateLocale)}
                       </p>
                     </div>
                   </div>

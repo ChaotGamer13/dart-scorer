@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { X01MatchPlayerSummary } from '../types';
+import { useI18n } from '../hooks/useI18n';
 import BaseModal from './ui/BaseModal';
 
 interface WinnerModalProps {
@@ -20,6 +21,7 @@ const WinnerModal: React.FC<WinnerModalProps> = ({
   onClose,
 }) => {
   const [rotateStarter, setRotateStarter] = useState(true);
+  const { t } = useI18n();
   const sortedSummary = summary
     ? [...summary].sort((a, b) => b.legsWon - a.legsWon || b.matchAverage - a.matchAverage)
     : null;
@@ -33,7 +35,7 @@ const WinnerModal: React.FC<WinnerModalProps> = ({
       panelClassName="border-2 border-board-green max-w-lg text-center"
     >
         <p className="text-xs font-bold text-board-green uppercase tracking-widest mb-1">
-          Game Shot &amp; Match
+          {t('winner.eyebrow')}
         </p>
         <h2 className="text-3xl sm:text-4xl font-black text-ink mb-1">{winnerName}</h2>
         {winnerText && <p className="text-sm text-ink-muted mb-5 tabular-nums">{winnerText}</p>}
@@ -41,7 +43,7 @@ const WinnerModal: React.FC<WinnerModalProps> = ({
         {sortedSummary && sortedSummary.length > 0 && (
           <div className="mb-5 text-left terminal-surface rounded-md overflow-hidden">
             <div className="px-3 py-1.5 border-b border-line bg-panel text-[11px] font-bold uppercase tracking-wider text-ink-muted">
-              Match-Rangliste
+              {t('winner.ranking')}
             </div>
             {sortedSummary.map((p, idx) => (
               <div
@@ -54,7 +56,7 @@ const WinnerModal: React.FC<WinnerModalProps> = ({
                 </div>
                 <div className="flex items-center gap-3 text-xs sm:text-sm text-ink-muted shrink-0">
                   <span className="font-black text-ink">
-                    {p.legsWon} {p.legsWon === 1 ? 'Leg' : 'Legs'}
+                    {p.legsWon} {p.legsWon === 1 ? t('game.leg') : t('game.legs')}
                   </span>
                   <span>Ø {p.matchAverage.toFixed(1)}</span>
                   {p.highestCheckout > 0 && <span>CO {p.highestCheckout}</span>}
@@ -72,7 +74,7 @@ const WinnerModal: React.FC<WinnerModalProps> = ({
               onChange={(e) => setRotateStarter(e.target.checked)}
               className="accent-accent w-4 h-4 cursor-pointer"
             />
-            <span>Anwurf bei Revanche wechseln</span>
+            <span>{t('winner.rotateStarter')}</span>
           </label>
         )}
 
@@ -83,7 +85,7 @@ const WinnerModal: React.FC<WinnerModalProps> = ({
               onClick={() => onRematch(rotateStarter)}
               className="min-h-[48px] bg-surface hover:bg-surface-hover border border-line-strong text-ink font-bold uppercase tracking-wider text-sm rounded-md transition-colors"
             >
-              Revanche
+              {t('winner.rematch')}
             </button>
           )}
           <button
@@ -91,7 +93,7 @@ const WinnerModal: React.FC<WinnerModalProps> = ({
             onClick={onClose}
             className="min-h-[48px] bg-board-green hover:bg-board-green-hover border border-board-green text-sisal font-bold uppercase tracking-wider text-sm rounded-md transition-colors"
           >
-            Speichern &amp; Menü
+            {t('winner.saveAndMenu')}
           </button>
         </div>
     </BaseModal>

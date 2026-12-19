@@ -8,6 +8,7 @@ import { useCricketGame } from '../hooks/useCricketGame';
 import { useSettings } from '../hooks/useSettings';
 import { useWakeLock } from '../hooks/useWakeLock';
 import { useUndoShortcut } from '../hooks/useUndoShortcut';
+import { useI18n } from '../hooks/useI18n';
 import Keypad from '../components/Keypad';
 import WinnerModal from '../components/WinnerModal';
 import CricketScoreboard from '../components/CricketScoreboard';
@@ -34,6 +35,7 @@ const CricketScreen: React.FC<CricketScreenProps> = ({
   onBack,
 }) => {
   const { settings } = useSettings();
+  const { t } = useI18n();
   const [showCancelModal, setShowCancelModal] = useState(false);
   const savedMatchRef = useRef(false);
 
@@ -67,7 +69,7 @@ const CricketScreen: React.FC<CricketScreenProps> = ({
   if (!currentPlayer) {
     return (
       <div className="h-[100dvh] flex items-center justify-center text-ink-muted">
-        Lade Cricket...
+        {t('game.loadingCricket')}
       </div>
     );
   }
@@ -81,7 +83,7 @@ const CricketScreen: React.FC<CricketScreenProps> = ({
             type="button"
             onClick={() => setShowCancelModal(true)}
             className="h-9 w-9 terminal-surface hover:bg-surface-hover rounded-md flex items-center justify-center text-ink transition-colors"
-            aria-label="Spiel abbrechen"
+            aria-label={t('game.abortCricketTitle')}
           >
             <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -89,22 +91,22 @@ const CricketScreen: React.FC<CricketScreenProps> = ({
           </button>
           <span className="text-xs font-bold uppercase tracking-wider text-ink-muted">
             <strong className="text-ink">CRICKET</strong> ·{' '}
-            {config.variant === 'cutthroat' ? 'Cut-Throat' : 'Standard'}
+            {config.variant === 'cutthroat' ? t('common.cutthroat') : t('common.standard')}
           </span>
         </div>
 
         <div className="flex items-center gap-2">
           {wakeLock.isActive && (
             <span
-              title="Display bleibt aktiv (Screen Wake Lock)"
+              title={t('game.awakeTitle')}
               className="inline-flex items-center gap-1.5 px-2 py-1 rounded border border-line bg-panel text-[10px] font-bold uppercase tracking-wider text-ink-muted"
             >
               <span className="w-1.5 h-1.5 rounded-full bg-board-green" />
-              Wach
+              {t('game.awake')}
             </span>
           )}
           <span className="hidden sm:inline text-[11px] font-semibold text-ink-muted">
-            D Double · T Triple · B Bull · M Miss · Strg+Z Undo
+            {t('game.hintCricket')}
           </span>
         </div>
       </header>
@@ -147,7 +149,7 @@ const CricketScreen: React.FC<CricketScreenProps> = ({
           <div className="flex-none terminal-panel rounded-lg px-3 py-2 flex items-center justify-between gap-3">
             <div className="min-w-0">
               <p className="text-[10px] font-bold uppercase tracking-wider text-ink-muted">
-                Am Oche
+                {t('game.atOche')}
               </p>
               <p className="text-lg sm:text-2xl font-black text-ink truncate">
                 {currentPlayer.name}
@@ -175,7 +177,10 @@ const CricketScreen: React.FC<CricketScreenProps> = ({
       {winner && (
         <WinnerModal
           winnerName={winner.name}
-          winnerText={`gewinnt Cricket (${config.variant === 'cutthroat' ? 'Cut-Throat' : 'Standard'}) mit ${winner.score} Punkten`}
+          winnerText={t('game.winsCricket', {
+            variant: config.variant === 'cutthroat' ? t('common.cutthroat') : t('common.standard'),
+            score: winner.score,
+          })}
           showRotateStarterToggle={players.length > 1}
           onRematch={(rotateStarter) => {
             if (!savedMatchRef.current) {
@@ -199,15 +204,15 @@ const CricketScreen: React.FC<CricketScreenProps> = ({
       {showCancelModal && (
         <ConfirmationModal
           isOpen={true}
-          title="Cricket abbrechen?"
-          message="Möchtest du das laufende Match beenden? Der Fortschritt geht verloren."
+          title={t('game.abortCricketTitle')}
+          message={t('game.abortCricketMessage')}
           onConfirm={() => {
             setShowCancelModal(false);
             onBack();
           }}
           onCancel={() => setShowCancelModal(false)}
-          confirmText="Match beenden"
-          cancelText="Weiter spielen"
+          confirmText={t('game.abortConfirm')}
+          cancelText={t('game.abortCancel')}
           confirmVariant="danger"
         />
       )}

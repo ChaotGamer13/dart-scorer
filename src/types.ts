@@ -6,10 +6,12 @@ export type OutMode = 'double' | 'straight' | 'master';
 export type InMode = 'straight' | 'double';
 export type InputMode = 'dart' | 'visit';
 export type CricketVariant = 'standard' | 'cutthroat';
+export type Language = 'en' | 'de';
 
 export interface AppSettings {
   scale: number;
   theme: 'light' | 'dark';
+  language: Language;
   accentColor: string;
   masterVolume: number;
   announcerVolume: number;

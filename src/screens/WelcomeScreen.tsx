@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useSettings } from '../hooks/useSettings';
+import { useI18n } from '../hooks/useI18n';
 import { MAX_PLAYER_NAME_LENGTH } from '../lib/storage';
 
 interface WelcomeScreenProps {
@@ -10,6 +11,7 @@ const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onProfileCreate }) => {
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const { playSound } = useSettings();
+  const { t } = useI18n();
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -29,12 +31,10 @@ const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onProfileCreate }) => {
     <div className="flex-grow flex items-center justify-center p-4">
       <div className="w-full max-w-md terminal-panel rounded-lg p-7">
         <p className="text-xs font-bold uppercase tracking-widest text-accent mb-1">
-          Dart Scorer Pro · Terminal
+          {t('welcome.eyebrow')}
         </p>
-        <h1 className="text-3xl font-black text-ink mb-2">Erstes Spielerprofil</h1>
-        <p className="text-sm text-ink-muted mb-6">
-          Lege dein Hauptprofil an, um Matches, Averages und Checkouts dauerhaft zu erfassen.
-        </p>
+        <h1 className="text-3xl font-black text-ink mb-2">{t('welcome.title')}</h1>
+        <p className="text-sm text-ink-muted mb-6">{t('welcome.subtitle')}</p>
         <form onSubmit={handleSubmit} className="flex flex-col gap-3">
           <input
             type="text"
@@ -44,7 +44,7 @@ const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onProfileCreate }) => {
               setError(null);
               setName(e.target.value);
             }}
-            placeholder="Spielername eingeben"
+            placeholder={t('welcome.placeholder')}
             className="w-full min-h-[48px] bg-surface text-ink placeholder-ink-muted border border-line rounded-md px-4 text-base font-semibold focus:outline-none focus:border-accent"
             autoFocus
           />
@@ -54,7 +54,7 @@ const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onProfileCreate }) => {
             disabled={!name.trim()}
             className="w-full min-h-[48px] bg-board-green hover:bg-board-green-hover text-sisal font-bold uppercase tracking-wider text-sm rounded-md transition-colors disabled:opacity-35 disabled:cursor-not-allowed"
           >
-            Profil erstellen &amp; starten
+            {t('welcome.submit')}
           </button>
         </form>
       </div>

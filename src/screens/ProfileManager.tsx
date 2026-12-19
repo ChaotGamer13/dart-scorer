@@ -4,6 +4,7 @@ import AddPlayerForm from '../components/AddPlayerForm';
 import PlayerCard from '../components/PlayerCard';
 import EditPlayerModal from '../components/EditPlayerModal';
 import ScreenHeader from '../components/ui/ScreenHeader';
+import { useI18n } from '../hooks/useI18n';
 
 interface ProfileManagerProps {
   players: SpielerProfil[];
@@ -23,6 +24,7 @@ const ProfileManager: React.FC<ProfileManagerProps> = ({
   onBack,
 }) => {
   const [editingPlayer, setEditingPlayer] = useState<SpielerProfil | null>(null);
+  const { t } = useI18n();
 
   const handleUpdate = (player: SpielerProfil): string | null => {
     const err = onUpdatePlayer(player);
@@ -35,12 +37,14 @@ const ProfileManager: React.FC<ProfileManagerProps> = ({
   return (
     <div className="flex flex-col flex-grow max-w-4xl mx-auto w-full gap-4">
       <ScreenHeader
-        backLabel="Menü"
+        backLabel={t('common.menu')}
         onBack={onBack}
-        title="Spielerprofile"
+        title={t('profiles.title')}
         rightSlot={
           <span className="text-xs font-bold text-ink-muted tabular-nums">
-            {players.length} Profil{players.length === 1 ? '' : 'e'}
+            {t(players.length === 1 ? 'common.profileOne' : 'common.profileMany', {
+              count: players.length,
+            })}
           </span>
         }
       />

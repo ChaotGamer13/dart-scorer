@@ -23,6 +23,7 @@ import ConfirmationModal from './components/ConfirmationModal';
 import { useSettings } from './hooks/useSettings';
 import { useProfiles } from './hooks/useProfiles';
 import { useFullscreenToggle, useIsDesktop } from './hooks/usePlatform';
+import { useI18n } from './hooks/useI18n';
 
 type Screen =
   | 'welcome'
@@ -79,7 +80,8 @@ const App: React.FC = () => {
   const [updateProgress, setUpdateProgress] = useState<number | null>(null);
   const [updating, setUpdating] = useState(false);
   const [updateError, setUpdateError] = useState<string | null>(null);
-  const { replaceSettings } = useSettings();
+  const { settings, updateSetting, replaceSettings } = useSettings();
+  const { language, setLanguage, t } = useI18n();
   const gameStateRef = useRef<ActiveGameState | null>(gameState);
   const activeMatchEpochRef = useRef<number>(0);
   gameStateRef.current = gameState;
@@ -111,7 +113,7 @@ const App: React.FC = () => {
     const res = await bridge.downloadAndInstallUpdate((pct) => setUpdateProgress(pct));
     if (!res.ok) {
       setUpdating(false);
-      setUpdateError(res.error ?? 'Update konnte nicht installiert werden.');
+      setUpdateError(res.error ?? t('update.upToDate'));
     }
   };
 
@@ -375,7 +377,7 @@ const App: React.FC = () => {
   if (!isHydrated) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-canvas text-ink-muted text-sm font-semibold">
-        Lade Dart Scorer Pro...
+        {t('common.loading')}
       </div>
     );
   }
@@ -489,18 +491,18 @@ const App: React.FC = () => {
     if (currentScreen === 'main') {
       return (
         <>
-          <span className="inline-flex items-center gap-1"><span className="kbd-badge">1–5</span> Menü</span>
+          <span className="inline-flex items-center gap-1"><span className="kbd-badge">1–5</span> {t('footer.menu')}</span>
           {resumableMatch && (
-            <span className="inline-flex items-center gap-1"><span className="kbd-badge">↵</span> Fortsetzen</span>
+            <span className="inline-flex items-center gap-1"><span className="kbd-badge">↵</span> {t('footer.resume')}</span>
           )}
-          <span className="inline-flex items-center gap-1"><span className="kbd-badge">F11</span> Vollbild</span>
+          <span className="inline-flex items-center gap-1"><span className="kbd-badge">F11</span> {t('footer.fullscreen')}</span>
         </>
       );
     }
     return (
       <>
-        <span className="inline-flex items-center gap-1"><span className="kbd-badge">Esc</span> Zurück</span>
-        <span className="inline-flex items-center gap-1"><span className="kbd-badge">F11</span> Vollbild</span>
+        <span className="inline-flex items-center gap-1"><span className="kbd-badge">Esc</span> {t('footer.back')}</span>
+        <span className="inline-flex items-center gap-1"><span className="kbd-badge">F11</span> {t('footer.fullscreen')}</span>
       </>
     );
   })();
@@ -524,7 +526,7 @@ const App: React.FC = () => {
             onClick={clearStorageError}
             className="text-board-red hover:underline font-bold shrink-0"
           >
-            Schließen
+            {t('common.close')}
           </button>
         </div>
       )}
@@ -536,11 +538,13 @@ const App: React.FC = () => {
         >
           <div className="min-w-0">
             <span className="font-black text-accent">
-              Update auf v{availableUpdate.version} verfügbar
+              {t('update.available', { version: availableUpdate.version })}
             </span>
             {updating && (
               <span className="ml-2 text-ink-muted tabular-nums">
-                {updateProgress !== null ? `Lade herunter… ${updateProgress}%` : 'Installiere…'}
+                {updateProgress !== null
+                  ? t('update.downloading', { percent: updateProgress })
+                  : t('update.installing')}
               </span>
             )}
             {updateError && (
@@ -554,7 +558,7 @@ const App: React.FC = () => {
               onClick={() => void handleInstallUpdate()}
               className="min-h-[32px] px-3 rounded bg-board-green hover:bg-board-green-hover text-sisal font-bold uppercase tracking-wider text-[11px] transition-colors disabled:opacity-40"
             >
-              {updating ? 'Bitte warten…' : 'Jetzt installieren & neu starten'}
+              {updating ? t('common.pleaseWait') : t('update.installNow')}
             </button>
             <button
               type="button"
@@ -562,7 +566,7 @@ const App: React.FC = () => {
               onClick={() => setAvailableUpdate(null)}
               className="min-h-[32px] px-3 rounded border border-line bg-surface hover:bg-surface-hover text-ink-muted hover:text-ink font-bold uppercase tracking-wider text-[11px] transition-colors disabled:opacity-40"
             >
-              Später
+              {t('update.later')}
             </button>
           </div>
         </div>
@@ -583,18 +587,63 @@ const App: React.FC = () => {
             </h1>
             {isDesktop && (
               <span className="ml-2 text-[10px] font-bold uppercase tracking-widest text-ink-muted border border-line bg-surface px-2 py-0.5 rounded">
-                Desktop · SQLite
+                {t('footer.desktopBadge')}
               </span>
             )}
           </div>
           <div className="flex items-center gap-2">
+            {/* Language quick toggle */}
+            <div
+              role="group"
+              aria-label={t('settings.language')}
+              className="h-7 rounded border border-line bg-surface p-0.5 flex items-center gap-0.5"
+            >
+              {(['en', 'de'] as const).map((lng) => (
+                <button
+                  key={lng}
+                  type="button"
+                  onClick={() => setLanguage(lng)}
+                  aria-pressed={language === lng}
+                  className={`h-full px-2 rounded-sm text-[10px] font-black uppercase tracking-wider transition-colors ${
+                    language === lng
+                      ? 'bg-accent text-canvas'
+                      : 'text-ink-muted hover:text-ink'
+                  }`}
+                >
+                  {lng.toUpperCase()}
+                </button>
+              ))}
+            </div>
+
+            {/* Theme quick toggle */}
+            <button
+              type="button"
+              onClick={() =>
+                updateSetting('theme', settings.theme === 'dark' ? 'light' : 'dark')
+              }
+              title={
+                settings.theme === 'dark'
+                  ? t('common.themeLightFull')
+                  : t('common.themeDarkFull')
+              }
+              aria-label={
+                settings.theme === 'dark' ? t('common.themeLight') : t('common.themeDark')
+              }
+              className="h-7 px-2.5 rounded border border-line bg-surface hover:bg-surface-hover text-[11px] font-bold uppercase tracking-wider text-ink-muted hover:text-ink flex items-center gap-1.5 transition-colors"
+            >
+              <span aria-hidden="true">{settings.theme === 'dark' ? '☀' : '☾'}</span>
+              <span className="hidden sm:inline">
+                {settings.theme === 'dark' ? t('common.themeLight') : t('common.themeDark')}
+              </span>
+            </button>
+
             {isDesktop ? (
               <>
                 {bridge.supportsScoreboard && (
                   <button
                     type="button"
                     onClick={() => void handleToggleScoreboard()}
-                    title="Zweitmonitor-TV-Scoreboard öffnen oder schließen"
+                    title={t('common.tvScoreboard')}
                     className={`h-7 px-2.5 rounded border text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors ${
                       scoreboardOpen
                         ? 'border-board-green bg-board-green/15 text-board-green'
@@ -606,16 +655,16 @@ const App: React.FC = () => {
                         scoreboardOpen ? 'bg-board-green' : 'bg-ink-muted/50'
                       }`}
                     />
-                    <span>TV-Scoreboard</span>
+                    <span>{t('common.tvScoreboard')}</span>
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={() => void toggleFullscreen()}
-                  title="Vollbild umschalten (F11)"
+                  title={`${t('common.fullscreen')} (F11)`}
                   className="h-7 px-2.5 rounded border border-line bg-surface hover:bg-surface-hover text-[11px] font-bold uppercase tracking-wider text-ink-muted hover:text-ink flex items-center gap-1.5 transition-colors"
                 >
-                  <span>Vollbild</span>
+                  <span>{t('common.fullscreen')}</span>
                   <span className="kbd-badge">F11</span>
                 </button>
               </>
@@ -640,21 +689,27 @@ const App: React.FC = () => {
       {shortcutHint && (
         <footer className="flex-none w-full bg-panel border-t border-line px-5 h-8 flex items-center justify-between text-[11px] text-ink-muted">
           <div className="flex items-center gap-4">{shortcutHint}</div>
-          <span className="tabular-nums font-semibold">
-            {players.length} Profil{players.length === 1 ? '' : 'e'}
-          </span>
+          <div className="flex items-center gap-3 tabular-nums font-semibold">
+            <span>
+              {t(players.length === 1 ? 'common.profileOne' : 'common.profileMany', {
+                count: players.length,
+              })}
+            </span>
+            <span className="text-line-strong">|</span>
+            <span className="text-ink font-bold">v{__APP_VERSION__}</span>
+          </div>
         </footer>
       )}
 
       {playerToDelete && (
         <ConfirmationModal
           isOpen={true}
-          title="Profil löschen?"
-          message={`Möchtest du das Profil '${playerToDelete.name}' wirklich unwiderruflich löschen? Alle dazugehörigen Statistiken gehen verloren.`}
+          title={t('profiles.deleteTitle')}
+          message={t('profiles.deleteMessage', { name: playerToDelete.name })}
           onConfirm={handleConfirmDelete}
           onCancel={() => setPlayerToDelete(null)}
-          confirmText="Löschen"
-          cancelText="Abbrechen"
+          confirmText={t('common.delete')}
+          cancelText={t('common.cancel')}
           confirmVariant="danger"
         />
       )}

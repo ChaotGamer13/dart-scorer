@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { useSettings } from '../hooks/useSettings';
 import { useIsDesktop } from '../hooks/usePlatform';
+import { useI18n } from '../hooks/useI18n';
 import { BotIcon, GameIcon, ProfileIcon, SettingsIcon, TargetIcon } from '../components/MenuIcons';
 
 interface MainMenuProps {
@@ -18,29 +19,40 @@ const MenuTile: React.FC<{
   subtitle: string;
   tag: string;
   shortcut?: string;
+  featured?: boolean;
   icon: React.ReactNode;
-}> = ({ onClick, title, subtitle, tag, shortcut, icon }) => (
+}> = ({ onClick, title, subtitle, tag, shortcut, featured = false, icon }) => (
   <button
     type="button"
     onClick={onClick}
-    className="w-full min-h-[144px] terminal-panel hover:border-accent hover:bg-surface active:scale-[0.99] rounded-lg p-5 text-left flex flex-col justify-between gap-4 transition-all duration-150 group focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent"
+    className={`w-full ${
+      featured ? 'min-h-[168px] p-6' : 'min-h-[132px] p-5'
+    } terminal-panel hover:border-accent hover:bg-surface active:scale-[0.99] rounded-xl text-left flex flex-col justify-between gap-4 transition-all duration-150 group focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent`}
   >
     <div className="flex items-center justify-between w-full">
-      <div className="w-9 h-9 text-accent transition-transform duration-150 group-hover:scale-110">
+      <div
+        className={`${
+          featured ? 'w-11 h-11' : 'w-9 h-9'
+        } text-accent transition-transform duration-150 group-hover:scale-110`}
+      >
         {icon}
       </div>
       <div className="flex items-center gap-1.5">
-        <span className="text-[10px] font-bold uppercase tracking-widest text-ink-muted border border-line px-2 py-0.5 rounded">
+        <span className="text-[10px] font-bold uppercase tracking-widest text-ink-muted border border-line bg-surface px-2 py-0.5 rounded">
           {tag}
         </span>
         {shortcut && <span className="kbd-badge">{shortcut}</span>}
       </div>
     </div>
     <div>
-      <p className="text-lg font-black text-ink group-hover:text-accent transition-colors">
+      <p
+        className={`${
+          featured ? 'text-xl' : 'text-lg'
+        } font-black text-ink group-hover:text-accent transition-colors`}
+      >
         {title}
       </p>
-      <p className="text-xs text-ink-muted mt-0.5">{subtitle}</p>
+      <p className="text-xs sm:text-sm text-ink-muted mt-1 leading-relaxed">{subtitle}</p>
     </div>
   </button>
 );
@@ -53,6 +65,7 @@ const MainMenu: React.FC<MainMenuProps> = ({
 }) => {
   const { playSound } = useSettings();
   const isDesktop = useIsDesktop();
+  const { t } = useI18n();
 
   const handleNavigation = (
     screen: 'setup' | 'bot-setup' | 'checkout-trainer' | 'profiles' | 'settings'
@@ -99,14 +112,27 @@ const MainMenu: React.FC<MainMenuProps> = ({
   }, [isDesktop, onNavigate, onResumeMatch, playSound, resumableMatchLabel]);
 
   return (
-    <div className="flex-grow flex flex-col items-center justify-center gap-3 animate-panel-enter">
+    <div className="flex-grow flex flex-col justify-center w-full max-w-7xl mx-auto gap-5 animate-panel-enter py-2">
+      {/* Dashboard intro header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 border-b border-line pb-4">
+        <div>
+          <p className="text-[11px] font-bold uppercase tracking-widest text-accent">
+            {t('menu.dashboardTag')}
+          </p>
+          <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-ink mt-0.5">
+            {t('menu.dashboardTitle')}
+          </h2>
+          <p className="text-xs sm:text-sm text-ink-muted mt-1">{t('menu.dashboardSubtitle')}</p>
+        </div>
+      </div>
+
       {resumableMatchLabel && onResumeMatch && onDiscardMatch && (
-        <div className="w-full max-w-5xl terminal-panel border-accent bg-accent/5 rounded-lg p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+        <div className="w-full terminal-panel border-accent bg-accent/10 rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-widest text-accent">
-              Laufendes Match gefunden
+              {t('menu.resumeLabel')}
             </p>
-            <p className="text-sm font-bold text-ink mt-0.5">{resumableMatchLabel}</p>
+            <p className="text-sm sm:text-base font-bold text-ink mt-0.5">{resumableMatchLabel}</p>
           </div>
           <div className="flex gap-2 w-full sm:w-auto">
             <button
@@ -115,9 +141,9 @@ const MainMenu: React.FC<MainMenuProps> = ({
                 playSound('click', 'ui');
                 onDiscardMatch();
               }}
-              className="flex-1 sm:flex-none min-h-[40px] px-4 rounded-md border border-line bg-surface hover:bg-surface-hover text-xs font-bold uppercase tracking-wider text-ink-muted transition-colors"
+              className="flex-1 sm:flex-none min-h-[42px] px-4 rounded-md border border-line bg-surface hover:bg-surface-hover text-xs font-bold uppercase tracking-wider text-ink-muted transition-colors"
             >
-              Verwerfen
+              {t('common.discard')}
             </button>
             <button
               type="button"
@@ -125,58 +151,63 @@ const MainMenu: React.FC<MainMenuProps> = ({
                 playSound('click', 'ui');
                 onResumeMatch();
               }}
-              className="flex-1 sm:flex-none min-h-[40px] px-5 rounded-md bg-board-green hover:bg-board-green-hover text-xs font-bold uppercase tracking-wider text-sisal flex items-center justify-center gap-2 transition-colors"
+              className="flex-1 sm:flex-none min-h-[42px] px-6 rounded-md bg-board-green hover:bg-board-green-hover text-xs font-bold uppercase tracking-wider text-sisal flex items-center justify-center gap-2 transition-colors"
             >
-              <span>Fortsetzen</span>
+              <span>{t('common.resume')}</span>
               {isDesktop && <span className="kbd-badge">↵</span>}
             </button>
           </div>
         </div>
       )}
-      <div className="w-full max-w-5xl grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+
+      {/* Primary play & training row */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <MenuTile
+          featured
           onClick={() => handleNavigation('setup')}
           icon={<GameIcon />}
-          tag="Match"
+          tag={t('menu.play.tag')}
           shortcut={isDesktop ? '1' : undefined}
-          title="Spiel starten"
-          subtitle="X01 (101–701), Legs, Double/Master-Out & Cricket"
+          title={t('menu.play.title')}
+          subtitle={t('menu.play.subtitle')}
         />
         <MenuTile
+          featured
           onClick={() => handleNavigation('bot-setup')}
           icon={<BotIcon />}
-          tag="Solo"
+          tag={t('menu.bot.tag')}
           shortcut={isDesktop ? '2' : undefined}
-          title="Bot-Training"
-          subtitle="Match gegen KI-Gegner mit Ziel-Average (Ø 25–110)"
+          title={t('menu.bot.title')}
+          subtitle={t('menu.bot.subtitle')}
         />
         <MenuTile
+          featured
           onClick={() => handleNavigation('checkout-trainer')}
           icon={<TargetIcon />}
-          tag="Training"
+          tag={t('menu.trainer.tag')}
           shortcut={isDesktop ? '3' : undefined}
-          title="Checkout-Trainer"
-          subtitle="Finish-Training (41–170), Streak & Quote"
+          title={t('menu.trainer.title')}
+          subtitle={t('menu.trainer.subtitle')}
         />
+      </div>
+
+      {/* Secondary data & system row */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <MenuTile
           onClick={() => handleNavigation('profiles')}
           icon={<ProfileIcon />}
-          tag="Daten"
+          tag={t('menu.profiles.tag')}
           shortcut={isDesktop ? '4' : undefined}
-          title="Profile & Statistiken"
-          subtitle="Spieler, 3-Dart-Avg, Cricket-MPR & Match-Historie"
+          title={t('menu.profiles.title')}
+          subtitle={t('menu.profiles.subtitle')}
         />
         <MenuTile
           onClick={() => handleNavigation('settings')}
           icon={<SettingsIcon />}
-          tag="System"
+          tag={t('menu.settings.tag')}
           shortcut={isDesktop ? '5' : undefined}
-          title="Einstellungen & Speicher"
-          subtitle={
-            isDesktop
-              ? 'SQLite-Ordner, Backups, Theme, Audio & Skalierung'
-              : 'Theme, Eingabemodus, Audio & JSON Export/Import'
-          }
+          title={t('menu.settings.title')}
+          subtitle={isDesktop ? t('menu.settings.subtitleDesktop') : t('menu.settings.subtitleWeb')}
         />
       </div>
     </div>

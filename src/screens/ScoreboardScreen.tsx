@@ -3,12 +3,14 @@ import { CRICKET_TARGETS, PLAYER_ACCENT_COLORS } from '../lib/constants';
 import { ScoreboardStatePayload } from '../lib/scoreboard';
 import { getPlatformBridge } from '../platform';
 import { useFullscreenToggle } from '../hooks/usePlatform';
+import { useI18n } from '../hooks/useI18n';
 import CricketMark from '../components/CricketMark';
 
 const ScoreboardScreen: React.FC = () => {
   const [state, setState] = useState<ScoreboardStatePayload>({ mode: 'idle' });
   const [overlayText, setOverlayText] = useState<{ label: string; sub?: string; tone: 'win' | 'bust' } | null>(null);
   const toggleFullscreen = useFullscreenToggle();
+  const { t } = useI18n();
 
   // Subscribe to live state updates via PlatformBridge (no direct Tauri imports!)
   useEffect(() => {
@@ -55,15 +57,16 @@ const ScoreboardScreen: React.FC = () => {
     } else if (ev.type === 'bust') {
       setOverlayText({ label: 'BUST', sub: ev.playerName, tone: 'bust' });
     } else if (ev.type === 'leg_won') {
-      const high = ev.checkout >= 100 ? ` · HIGH FINISH ${ev.checkout}` : ` · CO ${ev.checkout}`;
+      const high =
+        ev.checkout >= 100 ? ` · ${t('tv.highFinish')} ${ev.checkout}` : ` · CO ${ev.checkout}`;
       setOverlayText({
-        label: `LEG GEWONNEN`,
+        label: t('tv.legWon'),
         sub: `${ev.playerName} (${ev.darts}D${high})`,
         tone: 'win',
       });
     } else if (ev.type === 'match_won') {
       setOverlayText({
-        label: 'GAME SHOT & MATCH',
+        label: t('tv.matchWon'),
         sub: `${ev.playerName} · CO ${ev.checkout}`,
         tone: 'win',
       });
@@ -100,7 +103,7 @@ const ScoreboardScreen: React.FC = () => {
           onClick={() => void toggleFullscreen()}
           className="px-3 py-1 rounded border border-line bg-panel text-xs font-bold uppercase tracking-wider text-ink-muted hover:text-ink transition-colors"
         >
-          Vollbild <span className="kbd-badge ml-1">F11</span>
+          {t('common.fullscreen')} <span className="kbd-badge ml-1">F11</span>
         </button>
       </header>
 
@@ -108,12 +111,10 @@ const ScoreboardScreen: React.FC = () => {
       {state.mode === 'idle' && (
         <div className="flex-grow flex flex-col items-center justify-center text-center gap-4">
           <p className="text-sm font-bold uppercase tracking-[0.25em] text-accent">
-            TV-Scoreboard verbunden
+            {t('tv.connected')}
           </p>
-          <h1 className="text-5xl font-black text-ink">Bereit für das nächste Match</h1>
-          <p className="text-lg text-ink-muted max-w-xl">
-            Starte im Hauptfenster ein X01- oder Cricket-Match — die Anzeige synchronisiert sich live.
-          </p>
+          <h1 className="text-5xl font-black text-ink">{t('tv.readyTitle')}</h1>
+          <p className="text-lg text-ink-muted max-w-xl">{t('tv.readySubtitle')}</p>
         </div>
       )}
 
@@ -151,7 +152,7 @@ const ScoreboardScreen: React.FC = () => {
                         Ø {p.matchAverage.toFixed(1)} · {p.legDartsThrown}D
                         {p.lastVisitDisplay.length > 0 && (
                           <span className="ml-3 text-ink/70">
-                            Letzte: {p.lastVisitDisplay.join(' ')}
+                            {t('tv.last')}: {p.lastVisitDisplay.join(' ')}
                           </span>
                         )}
                       </p>
@@ -187,7 +188,7 @@ const ScoreboardScreen: React.FC = () => {
           <div className="flex-none terminal-panel rounded-xl px-7 py-4 flex items-center justify-between gap-6">
             <div>
               <p className="text-xs font-bold uppercase tracking-widest text-ink-muted">
-                Aktuelle Aufnahme
+                {t('tv.currentVisit')}
               </p>
               <p className="text-4xl font-black tabular-nums text-accent leading-none mt-1">
                 {state.turnScore}
@@ -219,7 +220,7 @@ const ScoreboardScreen: React.FC = () => {
               <thead>
                 <tr className="border-b-2 border-line bg-surface">
                   <th className="py-4 px-5 text-xl font-black uppercase tracking-wider text-ink-muted w-32">
-                    Ziel
+                    {t('stats.target')}
                   </th>
                   {state.players.map((p, idx) => (
                     <th
@@ -268,7 +269,7 @@ const ScoreboardScreen: React.FC = () => {
 
           {state.winnerName && (
             <div className="flex-none text-center py-4 rounded-xl bg-board-green/20 border-2 border-board-green text-board-green text-3xl font-black uppercase tracking-wider">
-              SIEG · {state.winnerName}
+              {t('tv.winBanner', { name: state.winnerName })}
             </div>
           )}
         </div>
@@ -280,8 +281,8 @@ const ScoreboardScreen: React.FC = () => {
           <div
             className={`px-14 py-9 rounded-2xl border-4 shadow-2xl text-center animate-event-pulse backdrop-blur-sm ${
               overlayText.tone === 'bust'
-                ? 'bg-canvas/90 border-board-red text-board-red'
-                : 'bg-canvas/90 border-board-green text-board-green'
+                ? 'bg-canvas/95 border-board-red text-board-red'
+                : 'bg-canvas/95 border-board-green text-board-green'
             }`}
           >
             <p className="text-7xl lg:text-8xl font-black tracking-tight leading-none">

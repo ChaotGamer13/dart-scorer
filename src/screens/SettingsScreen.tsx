@@ -1,5 +1,6 @@
 import React, { ChangeEvent, useEffect, useRef, useState } from 'react';
 import { useSettings } from '../hooks/useSettings';
+import { useI18n } from '../hooks/useI18n';
 import { AppSettings, BackupEntry, SpielerProfil } from '../types';
 import { MAX_BACKUP_BYTES, buildBackupJson, parseBackupJson } from '../lib/storage';
 import { StorageInfo, UpdateInfo, getPlatformBridge } from '../platform';
@@ -64,6 +65,7 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
   onBack,
 }) => {
   const { settings, updateSetting } = useSettings();
+  const { language, setLanguage, t } = useI18n();
   const bridge = getPlatformBridge();
   const isDesktop = bridge.runtime === 'desktop';
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -92,10 +94,10 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
       const info = await bridge.checkForUpdates();
       if (info) {
         setFoundUpdate(info);
-        setUpdateStatus(`Neue Version v${info.version} verfügbar.`);
+        setUpdateStatus(t('update.found', { version: info.version }));
       } else {
         setFoundUpdate(null);
-        setUpdateStatus('Du nutzt bereits die aktuellste Version (oder bist offline).');
+        setUpdateStatus(t('update.upToDate'));
       }
     } finally {
       setUpdateChecking(false);
@@ -105,13 +107,15 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const handleInstallFoundUpdate = async () => {
     if (!bridge.downloadAndInstallUpdate) return;
     setInstallingUpdate(true);
-    setUpdateStatus('Lade Update herunter…');
+    setUpdateStatus(t('update.installing'));
     const res = await bridge.downloadAndInstallUpdate((pct) => {
-      setUpdateStatus(pct !== null ? `Lade Update herunter… ${pct}%` : 'Installiere Update…');
+      setUpdateStatus(
+        pct !== null ? t('update.downloading', { percent: pct }) : t('update.installing')
+      );
     });
     if (!res.ok) {
       setInstallingUpdate(false);
-      setUpdateStatus(res.error ?? 'Update konnte nicht installiert werden.');
+      setUpdateStatus(res.error ?? t('update.upToDate'));
     }
   };
 
@@ -320,21 +324,40 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
   };
 
   const seg = (active: boolean) =>
-    `px-3 py-1.5 rounded text-xs font-bold uppercase tracking-wider transition-colors ${
+    `min-h-[34px] px-3 py-1.5 rounded text-xs font-bold uppercase tracking-wider transition-colors ${
       active ? 'bg-accent text-sisal' : 'text-ink-muted hover:text-ink'
     }`;
 
   return (
-    <div className="flex flex-col flex-grow max-w-5xl mx-auto w-full gap-4 pb-6">
-      <ScreenHeader backLabel="Menü" onBack={onBack} title="System & Einstellungen" />
+    <div className="flex flex-col flex-grow max-w-7xl mx-auto w-full gap-4 pb-6">
+      <ScreenHeader backLabel={t('common.menu')} onBack={onBack} title={t('settings.title')} />
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
         {/* Display */}
-        <div className="terminal-panel rounded-lg p-4 h-min">
+        <div className="terminal-panel rounded-xl p-5 flex flex-col">
           <p className="text-xs font-bold uppercase tracking-wider text-accent border-b border-line pb-2 mb-1">
-            Anzeige &amp; Oberfläche
+            {t('settings.display')}
           </p>
-          <SettingsRow label="UI-Skalierung">
+          <SettingsRow label={t('settings.language')}>
+            <div className="flex gap-1 p-0.5 terminal-surface rounded-md">
+              <button
+                type="button"
+                onClick={() => setLanguage('en')}
+                className={seg(language === 'en')}
+              >
+                English (EN)
+              </button>
+              <button
+                type="button"
+                onClick={() => setLanguage('de')}
+                className={seg(language === 'de')}
+              >
+                Deutsch (DE)
+              </button>
+            </div>
+          </SettingsRow>
+
+          <SettingsRow label={t('settings.scale')}>
             <div className="flex gap-1 p-0.5 terminal-surface rounded-md">
               {[
                 { val: 0.9, label: '90%' },
@@ -353,26 +376,26 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
             </div>
           </SettingsRow>
 
-          <SettingsRow label="Farbschema">
+          <SettingsRow label={t('settings.theme')}>
             <div className="flex gap-1 p-0.5 terminal-surface rounded-md">
               <button
                 type="button"
                 onClick={() => updateSetting('theme', 'dark')}
                 className={seg(settings.theme === 'dark')}
               >
-                Anthrazit
+                {t('common.themeDarkFull')}
               </button>
               <button
                 type="button"
                 onClick={() => updateSetting('theme', 'light')}
                 className={seg(settings.theme === 'light')}
               >
-                Sisal Hell
+                {t('common.themeLightFull')}
               </button>
             </div>
           </SettingsRow>
 
-          <SettingsRow label="Akzentfarbe">
+          <SettingsRow label={t('settings.accent')}>
             <div className="flex gap-2">
               {ACCENT_COLORS.map((color) => (
                 <button
@@ -394,29 +417,29 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
         </div>
 
         {/* Audio */}
-        <div className="terminal-panel rounded-lg p-4 h-min">
+        <div className="terminal-panel rounded-xl p-5 flex flex-col">
           <p className="text-xs font-bold uppercase tracking-wider text-accent border-b border-line pb-2 mb-1">
-            Audio (Klick- &amp; Spiel-Effekte)
+            {t('settings.audio')}
           </p>
-          <SettingsRow label="Master">
+          <SettingsRow label={t('settings.master')}>
             <Slider value={settings.masterVolume} onChange={handleVolumeChange('masterVolume')} />
           </SettingsRow>
-          <SettingsRow label="Soundeffekte">
+          <SettingsRow label={t('settings.sfx')}>
             <Slider value={settings.sfxVolume} onChange={handleVolumeChange('sfxVolume')} />
           </SettingsRow>
-          <SettingsRow label="Tasten-Feedback">
+          <SettingsRow label={t('settings.uiFeedback')}>
             <Slider value={settings.uiVolume} onChange={handleVolumeChange('uiVolume')} />
           </SettingsRow>
         </div>
 
         {/* Gameplay */}
-        <div className="terminal-panel rounded-lg p-4 h-min">
+        <div className="terminal-panel rounded-xl p-5 flex flex-col">
           <p className="text-xs font-bold uppercase tracking-wider text-accent border-b border-line pb-2 mb-1">
-            Gameplay &amp; Eingabe
+            {t('settings.gameplay')}
           </p>
           <SettingsRow
-            label="Standard-Eingabe (X01)"
-            description="Einzeldart-Tastenfeld oder schnelle 3-Dart-Aufnahme (0–180)."
+            label={t('settings.defaultInput')}
+            description={t('settings.defaultInputDesc')}
           >
             <div className="flex gap-1 p-0.5 terminal-surface rounded-md">
               <button
@@ -437,58 +460,58 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
           </SettingsRow>
 
           <SettingsRow
-            label="Checkout-Vorschläge"
-            description="Finish-Wege passend zur verbleibenden Dart-Anzahl."
+            label={t('settings.showCheckout')}
+            description={t('settings.showCheckoutDesc')}
           >
             <ToggleSwitch
               checked={settings.showCheckoutSuggestion}
               onChange={handleToggleChange('showCheckoutSuggestion')}
-              ariaLabel="Checkout-Vorschläge"
+              ariaLabel={t('settings.showCheckout')}
             />
           </SettingsRow>
 
           <SettingsRow
-            label="Automatischer Zugwechsel"
-            description="Nach dem 3. Einzeldart automatisch zum nächsten Spieler."
+            label={t('settings.autoAdvance')}
+            description={t('settings.autoAdvanceDesc')}
           >
             <ToggleSwitch
               checked={settings.autoAdvanceTurn}
               onChange={handleToggleChange('autoAdvanceTurn')}
-              ariaLabel="Automatischer Zugwechsel"
+              ariaLabel={t('settings.autoAdvance')}
             />
           </SettingsRow>
 
           <SettingsRow
-            label="Display aktiv halten (Wake Lock)"
-            description="Verhindert während laufender Matches das Abschalten des Android-Displays."
+            label={t('settings.wakeLock')}
+            description={t('settings.wakeLockDesc')}
           >
             <ToggleSwitch
               checked={settings.keepScreenAwake}
               onChange={handleToggleChange('keepScreenAwake')}
-              ariaLabel="Display aktiv halten"
+              ariaLabel={t('settings.wakeLock')}
             />
           </SettingsRow>
         </div>
 
         {/* Data & Storage */}
-        <div className="terminal-panel rounded-lg p-4 h-min">
+        <div className="terminal-panel rounded-xl p-5 flex flex-col">
           <p className="text-xs font-bold uppercase tracking-wider text-accent border-b border-line pb-2 mb-3">
-            {isDesktop ? 'Lokaler Speicher & SQLite-Datenbank' : 'Daten & JSON-Backup'}
+            {isDesktop ? t('settings.storageDesktop') : t('settings.storageWeb')}
           </p>
 
           {isDesktop ? (
             <>
               <div className="terminal-surface rounded-md p-3 mb-3 space-y-1.5">
                 <p className="text-[10px] font-bold uppercase tracking-wider text-ink-muted">
-                  Aktiver Speicherordner
+                  {t('settings.activeFolder')}
                 </p>
                 <p className="text-xs font-mono text-ink break-all">
-                  {storageInfo ? storageInfo.currentPath : 'Lade Pfad...'}
+                  {storageInfo ? storageInfo.currentPath : t('settings.loadingPath')}
                 </p>
                 {storageInfo && (
                   <p className="text-[11px] text-ink-muted tabular-nums pt-1">
-                    {storageInfo.isCustomPath ? 'Benutzerdefinierter Pfad' : 'Standard (Dokumente)'} ·{' '}
-                    {storageInfo.backupCount} automatische(s) Backup(s)
+                    {storageInfo.isCustomPath ? t('settings.customPath') : t('settings.defaultDocs')} ·{' '}
+                    {t('settings.autoBackups', { count: storageInfo.backupCount })}
                   </p>
                 )}
               </div>
@@ -500,7 +523,7 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   onClick={handleChooseStorageDir}
                   className="min-h-[42px] rounded-md font-bold text-xs uppercase tracking-wider bg-accent hover:bg-accent-hover text-sisal transition-colors disabled:opacity-40"
                 >
-                  Ordner ändern
+                  {t('settings.changeFolder')}
                 </button>
                 <button
                   type="button"
@@ -508,7 +531,7 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   onClick={handleOpenStorageDir}
                   className="min-h-[42px] rounded-md font-bold text-xs uppercase tracking-wider border border-line bg-surface hover:bg-surface-hover text-ink transition-colors disabled:opacity-40"
                 >
-                  Ordner öffnen
+                  {t('settings.openFolder')}
                 </button>
                 <button
                   type="button"
@@ -516,7 +539,7 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   onClick={handleCreateBackupNow}
                   className="min-h-[42px] rounded-md font-bold text-xs uppercase tracking-wider border border-line bg-surface hover:bg-surface-hover text-ink transition-colors disabled:opacity-40"
                 >
-                  Backup jetzt
+                  {t('settings.backupNow')}
                 </button>
                 {storageInfo?.isCustomPath ? (
                   <button
@@ -525,7 +548,7 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
                     onClick={handleResetStorageDir}
                     className="min-h-[42px] rounded-md font-bold text-xs uppercase tracking-wider border border-line bg-surface hover:bg-surface-hover text-ink-muted transition-colors disabled:opacity-40"
                   >
-                    Standardpfad
+                    {t('settings.defaultFolder')}
                   </button>
                 ) : (
                   <button
@@ -534,7 +557,7 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
                     onClick={() => fileInputRef.current?.click()}
                     className="min-h-[42px] rounded-md font-bold text-xs uppercase tracking-wider border border-line bg-surface hover:bg-surface-hover text-ink-muted transition-colors disabled:opacity-40"
                   >
-                    Web-Import
+                    {t('settings.webImport')}
                   </button>
                 )}
               </div>
@@ -550,7 +573,7 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
               {backups.length > 0 && (
                 <div className="mt-3 pt-3 border-t border-line">
                   <p className="text-[10px] font-bold uppercase tracking-wider text-ink-muted mb-2">
-                    Vorhandene Backups ({backups.length})
+                    {t('settings.existingBackups', { count: backups.length })}
                   </p>
                   <div className="max-h-36 overflow-y-auto space-y-1.5 pr-0.5">
                     {backups.map((b) => (
@@ -568,9 +591,9 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
                           type="button"
                           disabled={storageBusy}
                           onClick={() => setPendingRestoreFile(b.fileName)}
-                          className="shrink-0 px-2.5 py-1 rounded border border-board-amber/60 bg-board-amber/15 hover:bg-board-amber/25 text-board-amber font-bold text-[10px] uppercase tracking-wider transition-colors disabled:opacity-40"
+                          className="shrink-0 min-h-[28px] px-2.5 py-1 rounded border border-board-amber/60 bg-board-amber/15 hover:bg-board-amber/25 text-board-amber font-bold text-[10px] uppercase tracking-wider transition-colors disabled:opacity-40"
                         >
-                          Restore
+                          {t('settings.restore')}
                         </button>
                       </div>
                     ))}
@@ -581,27 +604,27 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
               {bridge.supportsAutoUpdate && (
                 <div className="mt-3 pt-3 border-t border-line">
                   <p className="text-[10px] font-bold uppercase tracking-wider text-ink-muted mb-2">
-                    App-Updates (GitHub Releases)
+                    {t('update.sectionTitle')}
                   </p>
                   <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
                       disabled={updateChecking || installingUpdate}
                       onClick={() => void handleCheckUpdates()}
-                      className="min-h-[38px] px-4 rounded-md font-bold text-xs uppercase tracking-wider border border-line bg-surface hover:bg-surface-hover text-ink transition-colors disabled:opacity-40"
+                      className="min-h-[42px] px-4 rounded-md font-bold text-xs uppercase tracking-wider border border-line bg-surface hover:bg-surface-hover text-ink transition-colors disabled:opacity-40"
                     >
-                      {updateChecking ? 'Prüfe…' : 'Nach Updates suchen'}
+                      {updateChecking ? t('update.checking') : t('update.checkBtn')}
                     </button>
                     {foundUpdate && (
                       <button
                         type="button"
                         disabled={installingUpdate}
                         onClick={() => void handleInstallFoundUpdate()}
-                        className="min-h-[38px] px-4 rounded-md font-bold text-xs uppercase tracking-wider bg-board-green hover:bg-board-green-hover text-sisal transition-colors disabled:opacity-40"
+                        className="min-h-[42px] px-4 rounded-md font-bold text-xs uppercase tracking-wider bg-board-green hover:bg-board-green-hover text-sisal transition-colors disabled:opacity-40"
                       >
                         {installingUpdate
-                          ? 'Installiere…'
-                          : `v${foundUpdate.version} installieren`}
+                          ? t('update.installing')
+                          : t('update.installBtn', { version: foundUpdate.version })}
                       </button>
                     )}
                   </div>
@@ -613,25 +636,22 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
             </>
           ) : (
             <>
-              <p className="text-xs text-ink-muted mb-4">
-                Profile und Statistiken werden lokal in <code className="text-ink">localStorage</code>{' '}
-                gespeichert. Exportiere ein JSON-Backup zur Sicherung oder Migration in die Desktop-App.
-              </p>
+              <p className="text-xs text-ink-muted mb-4">{t('settings.webStorageDesc')}</p>
 
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={handleExport}
-                  className="min-h-[44px] rounded-md font-bold text-xs uppercase tracking-wider bg-accent hover:bg-accent-hover text-sisal transition-colors"
+                  className="min-h-[42px] rounded-md font-bold text-xs uppercase tracking-wider bg-accent hover:bg-accent-hover text-sisal transition-colors"
                 >
-                  JSON Export
+                  {t('settings.jsonExport')}
                 </button>
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="min-h-[44px] rounded-md font-bold text-xs uppercase tracking-wider border border-line bg-surface hover:bg-surface-hover text-ink transition-colors"
+                  className="min-h-[42px] rounded-md font-bold text-xs uppercase tracking-wider border border-line bg-surface hover:bg-surface-hover text-ink transition-colors"
                 >
-                  JSON Import
+                  {t('settings.jsonImport')}
                 </button>
                 <input
                   ref={fileInputRef}
@@ -661,12 +681,16 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
       {pendingImport && (
         <ConfirmationModal
           isOpen={true}
-          title="Backup importieren?"
-          message={`Deine aktuellen ${players.length} Profil(e) werden durch ${pendingImport.players.length} importierte Profil(e) ersetzt${pendingImport.settings ? ' (inkl. Einstellungen)' : ''}. Fortfahren?`}
+          title={t('settings.importTitle')}
+          message={t('settings.importMessage', {
+            current: players.length,
+            incoming: pendingImport.players.length,
+            withSettings: pendingImport.settings ? t('settings.importWithSettings') : '',
+          })}
           onConfirm={handleConfirmImport}
           onCancel={() => setPendingImport(null)}
-          confirmText="Importieren"
-          cancelText="Abbrechen"
+          confirmText={t('settings.importConfirm')}
+          cancelText={t('common.cancel')}
           confirmVariant="warning"
         />
       )}
@@ -674,12 +698,12 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
       {pendingRestoreFile && (
         <ConfirmationModal
           isOpen={true}
-          title="Backup wiederherstellen?"
-          message={`Der aktuelle Stand wird vorher automatisch gesichert. Möchtest du '${pendingRestoreFile}' wirklich wiederherstellen?`}
+          title={t('settings.restoreTitle')}
+          message={t('settings.restoreMessage', { file: pendingRestoreFile })}
           onConfirm={handleConfirmRestore}
           onCancel={() => setPendingRestoreFile(null)}
-          confirmText="Wiederherstellen"
-          cancelText="Abbrechen"
+          confirmText={t('settings.restoreConfirm')}
+          cancelText={t('common.cancel')}
           confirmVariant="warning"
         />
       )}

@@ -55,6 +55,14 @@ export function sanitizeSettings(
         : fallback.theme
     : fallback.theme;
 
+  const language = hasOwn('language')
+    ? obj.language === 'de'
+      ? 'de'
+      : obj.language === 'en'
+        ? 'en'
+        : fallback.language
+    : fallback.language;
+
   const defaultInputMode = hasOwn('defaultInputMode')
     ? obj.defaultInputMode === 'visit'
       ? 'visit'
@@ -76,6 +84,7 @@ export function sanitizeSettings(
   return {
     scale: hasOwn('scale') ? clampNumber(obj.scale, 0.8, 1.25, fallback.scale) : fallback.scale,
     theme,
+    language,
     accentColor,
     masterVolume: hasOwn('masterVolume')
       ? clampNumber(obj.masterVolume, 0, 100, fallback.masterVolume, true)
@@ -111,6 +120,7 @@ export function sanitizeSettings(
 export const defaultSettings: AppSettings = {
   scale: 1.0,
   theme: 'dark',
+  language: 'en',
   accentColor: '#1f8a4c',
   masterVolume: 100,
   announcerVolume: 100,

@@ -1,6 +1,7 @@
 import React from 'react';
 import { SpielerProfil } from '../types';
 import { useSettings } from '../hooks/useSettings';
+import { useI18n } from '../hooks/useI18n';
 
 interface PlayerCardProps {
   player: SpielerProfil;
@@ -53,6 +54,7 @@ const TrashIcon = () => (
 
 const PlayerCard: React.FC<PlayerCardProps> = ({ player, onEdit, onDelete, onViewStats }) => {
   const { playSound } = useSettings();
+  const { t } = useI18n();
 
   const createClickHandler = (action: () => void) => (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -70,21 +72,21 @@ const PlayerCard: React.FC<PlayerCardProps> = ({ player, onEdit, onDelete, onVie
       </div>
 
       <div className="grid grid-cols-4 gap-4 sm:gap-6">
-        <Stat label="Spiele" value={player.statistiken.gespielteSpiele} />
-        <Stat label="Avg" value={player.statistiken.threeDartAverage.toFixed(1)} />
-        <Stat label="CO %" value={`${player.statistiken.checkoutQuote.toFixed(0)}%`} />
-        <Stat label="180er" value={player.statistiken.anzahl180er} />
+        <Stat label={t('profiles.games')} value={player.statistiken.gespielteSpiele} />
+        <Stat label={t('profiles.avg')} value={player.statistiken.threeDartAverage.toFixed(1)} />
+        <Stat label={t('profiles.coPct')} value={`${player.statistiken.checkoutQuote.toFixed(0)}%`} />
+        <Stat label="180s" value={player.statistiken.anzahl180er} />
       </div>
 
       <div className="flex gap-1.5">
-        <ActionButton label="Statistiken anzeigen" onClick={createClickHandler(() => onViewStats(player))}>
+        <ActionButton label={t('profiles.viewStats')} onClick={createClickHandler(() => onViewStats(player))}>
           <StatsIcon />
         </ActionButton>
-        <ActionButton label="Profil bearbeiten" onClick={createClickHandler(() => onEdit(player))}>
+        <ActionButton label={t('profiles.editProfile')} onClick={createClickHandler(() => onEdit(player))}>
           <EditIcon />
         </ActionButton>
         <ActionButton
-          label="Profil löschen"
+          label={t('profiles.deleteProfile')}
           onClick={createClickHandler(() => onDelete(player.id))}
           className="!border-board-red/60 !bg-board-red/15 hover:!bg-board-red !text-board-red hover:!text-sisal"
         >

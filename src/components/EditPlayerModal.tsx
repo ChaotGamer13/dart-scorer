@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { SpielerProfil, Statistiken } from '../types';
 import { MAX_PLAYER_NAME_LENGTH } from '../lib/storage';
+import { useI18n } from '../hooks/useI18n';
 import BaseModal from './ui/BaseModal';
 
 interface EditPlayerModalProps {
@@ -41,6 +42,7 @@ const StatInput: React.FC<StatInputProps> = ({ label, name, value, max, onChange
 const EditPlayerModal: React.FC<EditPlayerModalProps> = ({ player, onUpdate, onClose }) => {
   const [formData, setFormData] = useState<SpielerProfil>(player);
   const [error, setError] = useState<string | null>(null);
+  const { t } = useI18n();
 
   useEffect(() => {
     setFormData(player);
@@ -59,7 +61,7 @@ const EditPlayerModal: React.FC<EditPlayerModalProps> = ({ player, onUpdate, onC
     e.preventDefault();
     const trimmedName = formData.name.trim().slice(0, MAX_PLAYER_NAME_LENGTH);
     if (!trimmedName) {
-      setError('Bitte gib einen gültigen Spielernamen ein.');
+      setError(t('edit.errEmptyName'));
       return;
     }
 
@@ -67,19 +69,19 @@ const EditPlayerModal: React.FC<EditPlayerModalProps> = ({ player, onUpdate, onC
     const gespielteSpiele = Math.max(0, Math.round(s.gespielteSpiele));
     const gewonneneSpiele = Math.max(0, Math.round(s.gewonneneSpiele));
     if (gewonneneSpiele > gespielteSpiele) {
-      setError('Gewonnene Spiele dürfen nicht größer als gespielte Spiele sein.');
+      setError(t('edit.errWinsExceed'));
       return;
     }
     if (s.threeDartAverage < 0 || s.threeDartAverage > 180) {
-      setError('3-Dart-Average muss zwischen 0 und 180 liegen.');
+      setError(t('edit.errAvgRange'));
       return;
     }
     if (s.checkoutQuote < 0 || s.checkoutQuote > 100) {
-      setError('Checkout-Quote muss zwischen 0 und 100 % liegen.');
+      setError(t('edit.errQuoteRange'));
       return;
     }
     if (s.highestCheckout < 0 || s.highestCheckout > 180) {
-      setError('Höchster Checkout muss zwischen 0 und 180 liegen.');
+      setError(t('edit.errCoRange'));
       return;
     }
 
@@ -118,16 +120,16 @@ const EditPlayerModal: React.FC<EditPlayerModalProps> = ({ player, onUpdate, onC
   return (
     <BaseModal
       isOpen={true}
-      ariaLabel="Profil bearbeiten"
+      ariaLabel={t('edit.title')}
       onClose={onClose}
       panelClassName="max-w-lg relative max-h-[90vh] overflow-y-auto"
     >
       <div className="flex items-center justify-between border-b border-line pb-3 mb-5">
-          <h2 className="text-lg font-bold uppercase tracking-wider text-ink">Profil bearbeiten</h2>
+          <h2 className="text-lg font-bold uppercase tracking-wider text-ink">{t('edit.title')}</h2>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Schließen"
+            aria-label={t('common.close')}
             className="text-ink-muted hover:text-ink transition-colors"
           >
             <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -139,7 +141,7 @@ const EditPlayerModal: React.FC<EditPlayerModalProps> = ({ player, onUpdate, onC
         <form onSubmit={handleSubmit}>
           <div className="mb-4">
             <label htmlFor="edit-player-name" className="block text-xs font-bold uppercase tracking-wider text-ink-muted mb-1">
-              Name
+              {t('edit.name')}
             </label>
             <input
               type="text"
@@ -155,12 +157,12 @@ const EditPlayerModal: React.FC<EditPlayerModalProps> = ({ player, onUpdate, onC
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <StatInput label="Gespielte Spiele" name="gespielteSpiele" value={formData.statistiken.gespielteSpiele} onChange={handleStatChange} />
-            <StatInput label="Gewonnene Spiele" name="gewonneneSpiele" value={formData.statistiken.gewonneneSpiele} onChange={handleStatChange} />
-            <StatInput label="3-Dart-Average" name="threeDartAverage" value={formData.statistiken.threeDartAverage} max={180} onChange={handleStatChange} />
-            <StatInput label="Checkout-Quote (%)" name="checkoutQuote" value={formData.statistiken.checkoutQuote} max={100} onChange={handleStatChange} />
-            <StatInput label="Anzahl 180er" name="anzahl180er" value={formData.statistiken.anzahl180er} onChange={handleStatChange} />
-            <StatInput label="Höchster Checkout" name="highestCheckout" value={formData.statistiken.highestCheckout} max={180} onChange={handleStatChange} />
+            <StatInput label={t('edit.played')} name="gespielteSpiele" value={formData.statistiken.gespielteSpiele} onChange={handleStatChange} />
+            <StatInput label={t('edit.won')} name="gewonneneSpiele" value={formData.statistiken.gewonneneSpiele} onChange={handleStatChange} />
+            <StatInput label={t('edit.avg')} name="threeDartAverage" value={formData.statistiken.threeDartAverage} max={180} onChange={handleStatChange} />
+            <StatInput label={t('edit.coPct')} name="checkoutQuote" value={formData.statistiken.checkoutQuote} max={100} onChange={handleStatChange} />
+            <StatInput label={t('edit.count180')} name="anzahl180er" value={formData.statistiken.anzahl180er} onChange={handleStatChange} />
+            <StatInput label={t('edit.bestCo')} name="highestCheckout" value={formData.statistiken.highestCheckout} max={180} onChange={handleStatChange} />
           </div>
 
           {error && (
@@ -175,14 +177,14 @@ const EditPlayerModal: React.FC<EditPlayerModalProps> = ({ player, onUpdate, onC
               onClick={onClose}
               className="min-h-[44px] px-4 border border-line bg-surface hover:bg-surface-hover text-ink font-semibold rounded-md transition-colors"
             >
-              Abbrechen
+              {t('common.cancel')}
             </button>
             <button
               type="submit"
               disabled={!formData.name.trim()}
               className="min-h-[44px] px-5 bg-accent hover:bg-accent-hover text-sisal font-bold rounded-md transition-colors disabled:opacity-35"
             >
-              Speichern
+              {t('common.save')}
             </button>
           </div>
         </form>

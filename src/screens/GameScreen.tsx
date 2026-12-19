@@ -8,6 +8,7 @@ import { useX01Game } from '../hooks/useX01Game';
 import { useSettings } from '../hooks/useSettings';
 import { useWakeLock } from '../hooks/useWakeLock';
 import { useUndoShortcut } from '../hooks/useUndoShortcut';
+import { useI18n } from '../hooks/useI18n';
 import Keypad from '../components/Keypad';
 import VisitKeypad from '../components/VisitKeypad';
 import WinnerModal from '../components/WinnerModal';
@@ -35,6 +36,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
   onBack,
 }) => {
   const { settings } = useSettings();
+  const { t } = useI18n();
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [inputMode, setInputMode] = useState<InputMode>(settings.defaultInputMode);
   const savedMatchRef = useRef(false);
@@ -77,12 +79,20 @@ const GameScreen: React.FC<GameScreenProps> = ({
   if (!currentPlayer) {
     return (
       <div className="h-[100dvh] flex items-center justify-center text-ink-muted">
-        Lade Match...
+        {t('game.loading')}
       </div>
     );
   }
 
   const isBotTurn = Boolean(currentPlayer.isBot);
+  const currentPlayerIdx = gamePlayers.findIndex((p) => p.id === currentPlayer.id);
+  const currentAccentHex =
+    PLAYER_ACCENT_COLORS[(currentPlayerIdx >= 0 ? currentPlayerIdx : 0) % PLAYER_ACCENT_COLORS.length];
+  const currentAvg =
+    currentPlayer.matchDartsThrown > 0
+      ? ((currentPlayer.matchPointsScored / currentPlayer.matchDartsThrown) * 3).toFixed(1)
+      : '0.0';
+  const otherPlayers = gamePlayers.filter((p) => p.id !== currentPlayer.id);
 
   return (
     <div className="h-[100dvh] max-h-[100dvh] overflow-hidden flex flex-col bg-canvas text-ink p-2 sm:p-3 gap-2 safe-area">
@@ -93,8 +103,8 @@ const GameScreen: React.FC<GameScreenProps> = ({
             type="button"
             onClick={() => setShowCancelModal(true)}
             className="h-9 w-9 terminal-surface hover:bg-surface-hover rounded-md flex items-center justify-center text-ink shrink-0 transition-colors"
-            aria-label="Spiel abbrechen"
-            title="Match abbrechen"
+            aria-label={t('game.abortTitle')}
+            title={t('game.abortTitle')}
           >
             <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -138,11 +148,11 @@ const GameScreen: React.FC<GameScreenProps> = ({
         <div className="flex items-center gap-2 shrink-0">
           {wakeLock.isActive && (
             <span
-              title="Display bleibt aktiv (Screen Wake Lock)"
+              title={t('game.awakeTitle')}
               className="hidden sm:inline-flex items-center gap-1.5 px-2 py-1 rounded border border-line bg-panel text-[10px] font-bold uppercase tracking-wider text-ink-muted"
             >
               <span className="w-1.5 h-1.5 rounded-full bg-board-green" />
-              Wach
+              {t('game.awake')}
             </span>
           )}
           <div className="flex terminal-surface rounded-md p-0.5">
@@ -177,10 +187,10 @@ const GameScreen: React.FC<GameScreenProps> = ({
 
       {/* Main Split Workspace (Zero-Scroll Desktop Widescreen + Compact Mobile Portrait/Landscape) */}
       <div className="flex-grow min-h-0 flex flex-col lg:grid lg:grid-cols-12 gap-2">
-        {/* LEFT COLUMN (Desktop) / TOP STRIP (Mobile): Scoreboard + Live Stats */}
+        {/* LEFT COLUMN (Desktop) / TOP STRIP (Mobile): Hero Score + Recent Visits + Live Stats */}
         <section className="flex-none lg:col-span-5 flex flex-col gap-2 min-h-0">
-          {/* Mobile Compact Player Strip (always visible without scrolling) */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-1 gap-1.5 lg:flex-grow lg:overflow-y-auto">
+          {/* Mobile Compact Player Strip */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 lg:hidden">
             {gamePlayers.map((p, idx) => {
               const isActive = p.id === currentPlayer.id;
               const displayScore = isActive ? liveStats.remainingScore : p.score;
@@ -193,7 +203,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
               return (
                 <div
                   key={p.id}
-                  className={`rounded-md border px-3 py-2 lg:py-3 flex items-center justify-between gap-2 transition-colors ${
+                  className={`rounded-md border px-3 py-2 flex items-center justify-between gap-2 transition-colors ${
                     isActive
                       ? 'bg-panel border-line-strong border-l-4'
                       : 'bg-panel/60 border-line opacity-75'
@@ -203,7 +213,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
                       <span
-                        className={`font-bold text-sm lg:text-base truncate ${
+                        className={`font-bold text-sm truncate ${
                           isActive ? 'text-ink' : 'text-ink-muted'
                         }`}
                       >
@@ -217,20 +227,125 @@ const GameScreen: React.FC<GameScreenProps> = ({
                     </div>
                     <div className="text-[11px] text-ink-muted tabular-nums flex items-center gap-1.5 mt-0.5">
                       <span>Ø {playerAvg}</span>
-                      <span className="hidden lg:inline">· {p.legDartsThrown}D</span>
-                      {p.lastVisitDisplay.length > 0 && (
-                        <span className="hidden sm:inline truncate max-w-[120px]">
-                          · {p.lastVisitDisplay.join(' ')}
-                        </span>
-                      )}
                     </div>
                   </div>
-                  <span className="font-black tracking-tight text-2xl sm:text-3xl lg:text-5xl tabular-nums text-ink leading-none">
+                  <span className="font-black tracking-tight text-2xl sm:text-3xl tabular-nums text-ink leading-none">
                     {displayScore}
                   </span>
                 </div>
               );
             })}
+          </div>
+
+          {/* Desktop Redesigned Left Column: Active Player Hero -> Recent Visits -> Opponents -> Live Stats */}
+          <div className="hidden lg:flex lg:flex-col gap-2.5 flex-grow min-h-0 overflow-y-auto">
+            {/* Active Player Hero Card */}
+            <div
+              className="terminal-panel rounded-xl p-4 xl:p-5 border-l-4 flex flex-col justify-between gap-3"
+              style={{ borderLeftColor: currentAccentHex }}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-accent">
+                    {t('game.atOche')}
+                  </p>
+                  <h2 className="text-2xl xl:text-3xl font-black text-ink truncate leading-tight mt-0.5">
+                    {currentPlayer.name}
+                  </h2>
+                  <p className="text-xs text-ink-muted tabular-nums mt-1">
+                    Ø {currentAvg} · {currentPlayer.legDartsThrown}D
+                  </p>
+                </div>
+                {config.legsToWin > 1 && (
+                  <span className="text-xs font-black px-2.5 py-1 rounded-md bg-surface border border-line tabular-nums text-accent shrink-0">
+                    {t('game.legs')}: {currentPlayer.legsWon}/{config.legsToWin}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-baseline justify-between gap-3 pt-1">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-ink-muted">
+                    {t('game.remaining')}
+                  </p>
+                  <p className="text-6xl xl:text-7xl font-black tracking-tight tabular-nums text-ink leading-none mt-0.5">
+                    {liveStats.remainingScore}
+                  </p>
+                </div>
+                {checkoutSuggestion && (
+                  <div className="px-3 py-1.5 rounded-md bg-board-green/15 border border-board-green text-board-green font-black text-sm xl:text-base tabular-nums whitespace-nowrap">
+                    {checkoutSuggestion}
+                  </div>
+                )}
+              </div>
+
+              {/* Compact Recent Visits History */}
+              <div className="border-t border-line pt-2.5">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-ink-muted mb-1.5">
+                  {t('game.recentVisits')}
+                </p>
+                {currentPlayer.lastVisitDisplay.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    {currentPlayer.lastVisitDisplay.map((v, i) => (
+                      <span
+                        key={`${i}-${v}`}
+                        className="px-2 py-0.5 rounded bg-surface border border-line font-mono text-xs font-bold tabular-nums text-ink"
+                      >
+                        {v}
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-ink-muted/70">{t('game.noVisitsYet')}</p>
+                )}
+              </div>
+            </div>
+
+            {/* Other Players Compact Strip */}
+            {otherPlayers.length > 0 && (
+              <div className="flex flex-col gap-1.5">
+                {otherPlayers.map((p) => {
+                  const origIdx = gamePlayers.findIndex((gp) => gp.id === p.id);
+                  const accentHex = PLAYER_ACCENT_COLORS[origIdx % PLAYER_ACCENT_COLORS.length];
+                  const playerAvg =
+                    p.matchDartsThrown > 0
+                      ? ((p.matchPointsScored / p.matchDartsThrown) * 3).toFixed(1)
+                      : '0.0';
+                  return (
+                    <div
+                      key={p.id}
+                      className="rounded-lg border border-line bg-panel/70 border-l-2 px-3.5 py-2.5 flex items-center justify-between gap-2"
+                      style={{ borderLeftColor: accentHex }}
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-bold text-sm text-ink-muted truncate">
+                            {p.name}
+                          </span>
+                          {config.legsToWin > 1 && (
+                            <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-surface border border-line tabular-nums text-accent">
+                              {p.legsWon}
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-ink-muted tabular-nums flex items-center gap-1.5 mt-0.5">
+                          <span>Ø {playerAvg}</span>
+                          <span>· {p.legDartsThrown}D</span>
+                          {p.lastVisitDisplay.length > 0 && (
+                            <span className="truncate max-w-[140px]">
+                              · {p.lastVisitDisplay.join(' ')}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <span className="font-black text-3xl tabular-nums text-ink/90 leading-none">
+                        {p.score}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {/* Desktop Live Stats Panel */}
@@ -246,10 +361,10 @@ const GameScreen: React.FC<GameScreenProps> = ({
             {isBotTurn ? (
               <div className="w-full py-2 flex items-center justify-between">
                 <span className="text-xs font-bold uppercase tracking-wider text-accent">
-                  KI-Gegner am Oche
+                  {t('game.botTurn')}
                 </span>
                 <span className="text-base font-bold text-ink">
-                  {currentPlayer.name} wirft...
+                  {t('game.botThrowing', { name: currentPlayer.name })}
                 </span>
               </div>
             ) : (
@@ -258,7 +373,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
                 <div className="flex items-baseline gap-3 min-w-0">
                   <div>
                     <p className="text-[10px] font-bold uppercase tracking-wider text-ink-muted">
-                      {inputMode === 'dart' ? 'Aufnahme' : 'Rest'}
+                      {inputMode === 'dart' ? t('game.visit') : t('game.remaining')}
                     </p>
                     <p className="text-3xl sm:text-4xl font-black tabular-nums text-ink leading-none">
                       {inputMode === 'dart' ? turnScore : liveStats.remainingScore}
@@ -277,11 +392,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
                   <DartSlotBar throws={currentThrows} />
                 ) : (
                   <div className="hidden sm:flex items-center gap-2 text-[11px] font-semibold text-ink-muted">
-                    <span>0–9 Eingabe</span>
-                    <span>·</span>
-                    <span>Enter OK</span>
-                    <span>·</span>
-                    <span>Strg+Z Undo</span>
+                    <span>{t('game.hintVisit')}</span>
                   </div>
                 )}
               </>
@@ -320,7 +431,11 @@ const GameScreen: React.FC<GameScreenProps> = ({
       {winner && (
         <WinnerModal
           winnerName={winner.name}
-          winnerText={`gewinnt ${config.mode} (${winner.legsWon} ${winner.legsWon === 1 ? 'Leg' : 'Legs'})`}
+          winnerText={t('game.winsX01', {
+            mode: config.mode,
+            legs: winner.legsWon,
+            legWord: winner.legsWon === 1 ? t('game.leg') : t('game.legs'),
+          })}
           summary={matchSummary}
           showRotateStarterToggle={players.length > 1}
           onRematch={(rotateStarter) => {
@@ -345,15 +460,15 @@ const GameScreen: React.FC<GameScreenProps> = ({
       {showCancelModal && (
         <ConfirmationModal
           isOpen={true}
-          title="Match abbrechen?"
-          message="Möchtest du das laufende Match beenden? Der Fortschritt wird nicht gespeichert."
+          title={t('game.abortTitle')}
+          message={t('game.abortMessage')}
           onConfirm={() => {
             setShowCancelModal(false);
             onBack();
           }}
           onCancel={() => setShowCancelModal(false)}
-          confirmText="Match beenden"
-          cancelText="Weiter spielen"
+          confirmText={t('game.abortConfirm')}
+          cancelText={t('game.abortCancel')}
           confirmVariant="danger"
         />
       )}

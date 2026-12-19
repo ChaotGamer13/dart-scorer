@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useSettings } from '../hooks/useSettings';
+import { useI18n } from '../hooks/useI18n';
 import { MAX_PLAYER_NAME_LENGTH } from '../lib/storage';
 
 interface AddPlayerFormProps {
@@ -10,6 +11,7 @@ const AddPlayerForm: React.FC<AddPlayerFormProps> = ({ onAddPlayer }) => {
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const { playSound } = useSettings();
+  const { t } = useI18n();
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -37,7 +39,7 @@ const AddPlayerForm: React.FC<AddPlayerFormProps> = ({ onAddPlayer }) => {
             setError(null);
             setName(e.target.value);
           }}
-          placeholder="Neuer Spielername"
+          placeholder={t('profiles.newPlaceholder')}
           className="flex-grow bg-surface text-ink placeholder-ink-muted border border-line rounded-md px-3.5 py-2.5 min-h-[44px] focus:outline-none focus:border-accent"
         />
         <button
@@ -48,7 +50,7 @@ const AddPlayerForm: React.FC<AddPlayerFormProps> = ({ onAddPlayer }) => {
           <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v12m6-6H6" />
           </svg>
-          <span>Hinzufügen</span>
+          <span>{t('common.add')}</span>
         </button>
       </form>
       {error && (

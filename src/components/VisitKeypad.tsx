@@ -4,6 +4,7 @@ import { QUICK_VISIT_SCORES } from '../lib/constants';
 import { isValidVisitScore } from '../lib/x01Engine';
 import { isCheckoutPossible } from '../lib/checkout';
 import { useSettings } from '../hooks/useSettings';
+import { useI18n } from '../hooks/useI18n';
 
 interface VisitKeypadProps {
   remainingScore: number;
@@ -30,6 +31,7 @@ const VisitKeypad: React.FC<VisitKeypadProps> = ({
   const [pendingCheckoutScore, setPendingCheckoutScore] = useState<number | null>(null);
   const submittingRef = useRef(false);
   const { playSound } = useSettings();
+  const { t } = useI18n();
 
   // Release synchronous double-submit lock after each turn/state update
   useEffect(() => {
@@ -161,7 +163,7 @@ const VisitKeypad: React.FC<VisitKeypadProps> = ({
       <div className="terminal-surface rounded-md px-3.5 py-2 flex items-center justify-between flex-none">
         <div className="flex flex-col">
           <span className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
-            3-Dart-Aufnahme (0–180)
+            {t('visit.title')}
           </span>
           {errorMessage && (
             <span className="text-xs font-semibold text-board-red mt-0.5">{errorMessage}</span>
@@ -180,7 +182,7 @@ const VisitKeypad: React.FC<VisitKeypadProps> = ({
       {pendingCheckoutScore !== null && (
         <div className="bg-board-green/15 border border-board-green rounded-md p-2.5 flex items-center justify-between gap-2 flex-wrap flex-none">
           <span className="text-xs sm:text-sm font-bold text-ink tabular-nums">
-            Checkout {pendingCheckoutScore} — Darts benötigt:
+            {t('visit.checkoutPrompt', { score: pendingCheckoutScore })}
           </span>
           <div className="flex gap-1.5">
             {([1, 2, 3] as const).map((darts) => {
@@ -265,7 +267,7 @@ const VisitKeypad: React.FC<VisitKeypadProps> = ({
         <button
           type="button"
           disabled={!canUndo}
-          title="Rückgängig (Strg+Z)"
+          title={`${t('common.undo')} (Ctrl+Z)`}
           onClick={() => {
             playSound('click', 'ui');
             setPendingCheckoutScore(null);
@@ -274,7 +276,7 @@ const VisitKeypad: React.FC<VisitKeypadProps> = ({
           }}
           className="min-h-[48px] rounded-md border border-board-amber bg-board-amber/15 hover:bg-board-amber/25 text-board-amber font-bold uppercase tracking-wider text-sm transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
         >
-          Undo
+          {t('common.undo')}
         </button>
         <button
           type="button"
@@ -282,7 +284,7 @@ const VisitKeypad: React.FC<VisitKeypadProps> = ({
           onClick={() => parsed !== null && attemptSubmit(parsed)}
           className="col-span-2 min-h-[48px] rounded-md border border-board-green bg-board-green hover:bg-board-green-hover text-sisal text-base sm:text-lg font-bold uppercase tracking-wider tabular-nums transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
         >
-          Eingabe ({parsed ?? 0})
+          {t('visit.submit', { score: parsed ?? 0 })}
         </button>
       </div>
     </div>

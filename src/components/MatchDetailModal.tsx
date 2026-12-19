@@ -1,5 +1,6 @@
 import React from 'react';
 import { MatchRecord } from '../types';
+import { useI18n } from '../hooks/useI18n';
 import BaseModal from './ui/BaseModal';
 
 interface MatchDetailModalProps {
@@ -7,9 +8,9 @@ interface MatchDetailModalProps {
   onClose: () => void;
 }
 
-const formatDateTime = (iso: string): string => {
+const formatDateTime = (iso: string, locale: string): string => {
   try {
-    return new Date(iso).toLocaleString('de-DE', {
+    return new Date(iso).toLocaleString(locale, {
       day: '2-digit',
       month: '2-digit',
       year: 'numeric',
@@ -22,6 +23,8 @@ const formatDateTime = (iso: string): string => {
 };
 
 const MatchDetailModal: React.FC<MatchDetailModalProps> = ({ match, onClose }) => {
+  const { language, t } = useI18n();
+  const dateLocale = language === 'de' ? 'de-DE' : 'en-US';
   const isX01 = match.mode === 'x01';
   const participants = [...(match.summary.participants ?? [])].sort((a, b) => {
     if (a.id === match.winnerId) return -1;
@@ -40,20 +43,20 @@ const MatchDetailModal: React.FC<MatchDetailModalProps> = ({ match, onClose }) =
       <div className="flex items-start justify-between gap-3 border-b border-line pb-3 mb-4">
         <div>
           <p className="text-[10px] font-bold uppercase tracking-widest text-accent">
-            Match-Details · {isX01 ? 'X01' : 'Cricket'}
+            {t('stats.detailTitle')} · {isX01 ? 'X01' : 'Cricket'}
           </p>
           <h2 className="text-lg sm:text-xl font-black text-ink mt-0.5">
             {isX01 ? match.summary.variant : `Cricket · ${match.summary.variant}`}
           </h2>
           <p className="text-xs text-ink-muted tabular-nums mt-0.5">
-            {formatDateTime(match.playedAt)} · Sieger:{' '}
+            {formatDateTime(match.playedAt, dateLocale)} · {t('stats.detailWinner')}:{' '}
             <span className="font-bold text-board-green">{match.summary.winnerName}</span>
           </p>
         </div>
         <button
           type="button"
           onClick={onClose}
-          aria-label="Schließen"
+          aria-label={t('common.close')}
           className="h-8 w-8 rounded border border-line bg-surface hover:bg-surface-hover text-ink-muted hover:text-ink flex items-center justify-center transition-colors shrink-0"
         >
           <svg
@@ -73,22 +76,22 @@ const MatchDetailModal: React.FC<MatchDetailModalProps> = ({ match, onClose }) =
         <table className="w-full text-left border-collapse text-xs sm:text-sm tabular-nums">
           <thead>
             <tr className="border-b border-line bg-panel text-[10px] font-bold uppercase tracking-wider text-ink-muted">
-              <th className="py-2 px-3">Spieler</th>
+              <th className="py-2 px-3">{t('stats.player')}</th>
               {isX01 ? (
                 <>
-                  <th className="py-2 px-2.5 text-right">Legs</th>
-                  <th className="py-2 px-2.5 text-right">3-Dart-Avg</th>
-                  <th className="py-2 px-2.5 text-right">First-9-Avg</th>
-                  <th className="py-2 px-2.5 text-right">CO %</th>
-                  <th className="py-2 px-2.5 text-right">Best Visit</th>
+                  <th className="py-2 px-2.5 text-right">{t('game.legs')}</th>
+                  <th className="py-2 px-2.5 text-right">{t('stats.threeDartAvg')}</th>
+                  <th className="py-2 px-2.5 text-right">{t('stats.first9Avg')}</th>
+                  <th className="py-2 px-2.5 text-right">{t('profiles.coPct')}</th>
+                  <th className="py-2 px-2.5 text-right">{t('stats.bestVisit')}</th>
                   <th className="py-2 px-2.5 text-right">Best CO</th>
-                  <th className="py-2 px-2.5 text-right">Best Leg</th>
+                  <th className="py-2 px-2.5 text-right">{t('stats.bestLeg')}</th>
                 </>
               ) : (
                 <>
-                  <th className="py-2 px-2.5 text-right">Punkte</th>
+                  <th className="py-2 px-2.5 text-right">{t('stats.points')}</th>
                   <th className="py-2 px-2.5 text-right">MPR</th>
-                  <th className="py-2 px-2.5 text-right">Marks</th>
+                  <th className="py-2 px-2.5 text-right">{t('stats.marks')}</th>
                 </>
               )}
             </tr>
@@ -107,7 +110,7 @@ const MatchDetailModal: React.FC<MatchDetailModalProps> = ({ match, onClose }) =
                     {p.name}
                     {isWinner && (
                       <span className="ml-2 text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-board-green/20 border border-board-green text-board-green">
-                        Sieg
+                        {t('common.win')}
                       </span>
                     )}
                   </td>
@@ -161,7 +164,7 @@ const MatchDetailModal: React.FC<MatchDetailModalProps> = ({ match, onClose }) =
           onClick={onClose}
           className="min-h-[42px] px-5 rounded-md border border-line bg-surface hover:bg-surface-hover text-sm font-bold text-ink transition-colors"
         >
-          Schließen
+          {t('common.close')}
         </button>
       </div>
     </BaseModal>

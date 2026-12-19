@@ -18,6 +18,7 @@ import {
 import { useSettings } from '../hooks/useSettings';
 import { useUndoShortcut } from '../hooks/useUndoShortcut';
 import { useIsDesktop } from '../hooks/usePlatform';
+import { useI18n } from '../hooks/useI18n';
 import Keypad from '../components/Keypad';
 import ScreenHeader from '../components/ui/ScreenHeader';
 
@@ -25,22 +26,23 @@ interface CheckoutTrainerScreenProps {
   onBack: () => void;
 }
 
-const RANGE_OPTIONS: { id: TrainerRange; label: string; sub: string }[] = [
-  { id: 'easy', label: 'Einfach', sub: '41–80' },
-  { id: 'medium', label: 'Mittel', sub: '61–120' },
-  { id: 'pro', label: 'Profi', sub: '101–170 (ohne Bogey)' },
-  { id: 'custom', label: 'Frei', sub: '2–170' },
-];
-
-const HINT_OPTIONS: { id: TrainerHintMode; label: string }[] = [
-  { id: 'always', label: 'Sofort' },
-  { id: 'after_miss', label: 'Nach 1. Dart' },
-  { id: 'off', label: 'Aus' },
-];
-
 const CheckoutTrainerScreen: React.FC<CheckoutTrainerScreenProps> = ({ onBack }) => {
   const { settings, updateSetting, playSound } = useSettings();
   const isDesktop = useIsDesktop();
+  const { t } = useI18n();
+
+  const rangeOptions: { id: TrainerRange; label: string; sub: string }[] = [
+    { id: 'easy', label: t('trainer.easy'), sub: '41–80' },
+    { id: 'medium', label: t('trainer.medium'), sub: '61–120' },
+    { id: 'pro', label: t('trainer.pro'), sub: t('trainer.proSub') },
+    { id: 'custom', label: t('trainer.custom'), sub: '2–170' },
+  ];
+
+  const hintOptions: { id: TrainerHintMode; label: string }[] = [
+    { id: 'always', label: t('trainer.hintAlways') },
+    { id: 'after_miss', label: t('trainer.hintAfterMiss') },
+    { id: 'off', label: t('trainer.hintOff') },
+  ];
 
   const [config, setConfig] = useState<CheckoutTrainerConfig>({
     range: 'easy',
@@ -152,16 +154,16 @@ const CheckoutTrainerScreen: React.FC<CheckoutTrainerScreenProps> = ({ onBack })
     const savedStreak = settings.checkoutTrainerBestStreak ?? 0;
 
     return (
-      <div className="terminal-panel rounded-lg p-4 sm:p-6 max-w-4xl mx-auto flex flex-col w-full gap-5">
-        <ScreenHeader backLabel="Menü" onBack={onBack} title="Checkout-Trainer" />
+      <div className="terminal-panel rounded-xl p-4 sm:p-6 max-w-5xl mx-auto flex flex-col w-full gap-5">
+        <ScreenHeader backLabel={t('common.menu')} onBack={onBack} title={t('trainer.title')} />
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div className="terminal-surface rounded-md p-3.5 md:col-span-2">
             <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-2">
-              Restpunkte-Bereich
+              {t('trainer.range')}
             </p>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              {RANGE_OPTIONS.map((opt) => (
+              {rangeOptions.map((opt) => (
                 <button
                   key={opt.id}
                   type="button"
@@ -176,7 +178,7 @@ const CheckoutTrainerScreen: React.FC<CheckoutTrainerScreenProps> = ({ onBack })
             {config.range === 'custom' && (
               <div className="mt-3 flex flex-wrap items-center gap-3">
                 <label className="text-xs font-bold uppercase tracking-wider text-ink-muted">
-                  Startwert (2–170):
+                  {t('trainer.customLabel')}
                 </label>
                 <input
                   type="number"
@@ -193,7 +195,9 @@ const CheckoutTrainerScreen: React.FC<CheckoutTrainerScreenProps> = ({ onBack })
                 />
                 {!customValid && (
                   <span className="text-xs font-semibold text-board-red">
-                    Kein gültiges {config.outMode === 'double' ? 'Double-Out' : 'Master-Out'}-Finish (Bogey-Zahl).
+                    {t('trainer.customInvalid', {
+                      mode: config.outMode === 'double' ? 'Double-Out' : 'Master-Out',
+                    })}
                   </span>
                 )}
               </div>
@@ -202,7 +206,7 @@ const CheckoutTrainerScreen: React.FC<CheckoutTrainerScreenProps> = ({ onBack })
 
           <div className="terminal-surface rounded-md p-3.5">
             <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-2">
-              Darts pro Versuch
+              {t('trainer.dartsAllowed')}
             </p>
             <div className="grid grid-cols-2 gap-1.5">
               {([3, 6] as TrainerDartsAllowed[]).map((d) => (
@@ -212,7 +216,11 @@ const CheckoutTrainerScreen: React.FC<CheckoutTrainerScreenProps> = ({ onBack })
                   onClick={() => setConfig((prev) => ({ ...prev, dartsAllowed: d }))}
                   className={segBtn(config.dartsAllowed === d)}
                 >
-                  {d} Darts ({d === 3 ? '1 Aufn.' : '2 Aufn.'})
+                  {t('trainer.dartsOption', {
+                    d,
+                    n: d === 3 ? 1 : 2,
+                    word: d === 3 ? t('trainer.visitWord') : t('trainer.visitsWord'),
+                  })}
                 </button>
               ))}
             </div>
@@ -220,7 +228,7 @@ const CheckoutTrainerScreen: React.FC<CheckoutTrainerScreenProps> = ({ onBack })
 
           <div className="terminal-surface rounded-md p-3.5">
             <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-2">
-              Out-Regel
+              {t('trainer.outRule')}
             </p>
             <div className="grid grid-cols-2 gap-1.5">
               {(
@@ -243,10 +251,10 @@ const CheckoutTrainerScreen: React.FC<CheckoutTrainerScreenProps> = ({ onBack })
 
           <div className="terminal-surface rounded-md p-3.5">
             <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-2">
-              Checkout-Weg anzeigen
+              {t('trainer.hintMode')}
             </p>
             <div className="grid grid-cols-3 gap-1.5">
-              {HINT_OPTIONS.map((opt) => (
+              {hintOptions.map((opt) => (
                 <button
                   key={opt.id}
                   type="button"
@@ -262,19 +270,23 @@ const CheckoutTrainerScreen: React.FC<CheckoutTrainerScreenProps> = ({ onBack })
           <div className="terminal-surface rounded-md p-3.5 flex items-center justify-between gap-4">
             <div>
               <p className="text-[10px] font-bold uppercase tracking-wider text-ink-muted">
-                Allzeit-Bestwerte
+                {t('trainer.allTimeBest')}
               </p>
-              <p className="text-xs text-ink-muted mt-0.5">Quote ab 10 Versuchen</p>
+              <p className="text-xs text-ink-muted mt-0.5">{t('trainer.allTimeSub')}</p>
             </div>
             <div className="flex gap-4 text-right tabular-nums">
               <div>
-                <p className="text-[10px] font-bold uppercase text-ink-muted">Beste Quote</p>
+                <p className="text-[10px] font-bold uppercase text-ink-muted">
+                  {t('trainer.bestQuote')}
+                </p>
                 <p className="text-lg font-black text-accent">
                   {savedQuote > 0 ? `${savedQuote.toFixed(1)}%` : '—'}
                 </p>
               </div>
               <div>
-                <p className="text-[10px] font-bold uppercase text-ink-muted">Beste Serie</p>
+                <p className="text-[10px] font-bold uppercase text-ink-muted">
+                  {t('trainer.bestStreak')}
+                </p>
                 <p className="text-lg font-black text-ink">{savedStreak}</p>
               </div>
             </div>
@@ -288,7 +300,7 @@ const CheckoutTrainerScreen: React.FC<CheckoutTrainerScreenProps> = ({ onBack })
             onClick={() => setSession(createInitialTrainerState(config))}
             className="w-full sm:w-auto min-h-[48px] px-8 bg-board-green hover:bg-board-green-hover text-sisal font-bold uppercase tracking-wider text-sm rounded-md transition-colors disabled:opacity-35 disabled:cursor-not-allowed"
           >
-            Training starten
+            {t('trainer.start')}
           </button>
         </div>
       </div>
@@ -308,14 +320,14 @@ const CheckoutTrainerScreen: React.FC<CheckoutTrainerScreenProps> = ({ onBack })
     <div className="flex-grow min-h-0 flex flex-col gap-2 max-w-6xl w-full mx-auto">
       <div className="flex-none">
         <ScreenHeader
-          backLabel="Setup"
+          backLabel={t('common.setup')}
           onBack={() => {
             clearAutoNext();
             setSession(null);
           }}
           title={
             <>
-              Checkout-Trainer ·{' '}
+              {t('trainer.title')} ·{' '}
               <span className="text-accent">
                 {session.config.outMode === 'double' ? 'Double-Out' : 'Master-Out'}
               </span>
@@ -323,7 +335,7 @@ const CheckoutTrainerScreen: React.FC<CheckoutTrainerScreenProps> = ({ onBack })
           }
           rightSlot={
             <span className="text-xs font-bold text-ink-muted tabular-nums">
-              {session.config.dartsAllowed}D-Modus
+              {session.config.dartsAllowed}D
             </span>
           }
         />
@@ -334,7 +346,7 @@ const CheckoutTrainerScreen: React.FC<CheckoutTrainerScreenProps> = ({ onBack })
         <section className="flex-none lg:col-span-5 flex flex-col gap-2.5">
           <div className="terminal-panel rounded-lg p-5 text-center">
             <p className="text-[11px] font-bold uppercase tracking-widest text-ink-muted">
-              Ziel {session.targetScore} · Rest
+              {t('trainer.targetRemaining', { target: session.targetScore })}
             </p>
             <p className="text-6xl sm:text-7xl font-black tabular-nums text-ink leading-none my-2">
               {session.remainingScore}
@@ -355,16 +367,16 @@ const CheckoutTrainerScreen: React.FC<CheckoutTrainerScreenProps> = ({ onBack })
                 }`}
               >
                 <span>
-                  {session.status === 'hit' && 'CHECKOUT GESCHAFFT!'}
-                  {session.status === 'bust' && 'BUST — Versuch verfehlt'}
-                  {session.status === 'miss' && 'Keine Darts mehr — verfehlt'}
+                  {session.status === 'hit' && t('trainer.hitBanner')}
+                  {session.status === 'bust' && t('trainer.bustBanner')}
+                  {session.status === 'miss' && t('trainer.missBanner')}
                 </span>
                 <button
                   type="button"
                   onClick={handleNextTarget}
                   className="px-3 py-1 rounded bg-surface border border-line text-ink text-xs font-bold uppercase tracking-wider hover:bg-surface-hover flex items-center gap-1"
                 >
-                  <span>Weiter</span>
+                  <span>{t('common.next')}</span>
                   {isDesktop && <span className="kbd-badge">↵</span>}
                 </button>
               </div>
@@ -394,23 +406,23 @@ const CheckoutTrainerScreen: React.FC<CheckoutTrainerScreenProps> = ({ onBack })
 
           <div className="terminal-panel rounded-lg p-3 grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-3 gap-1.5 tabular-nums text-center">
             <div className="terminal-surface rounded p-2">
-              <p className="text-[10px] font-bold uppercase text-ink-muted">Versuche</p>
+              <p className="text-[10px] font-bold uppercase text-ink-muted">{t('trainer.attempts')}</p>
               <p className="text-xl font-black text-ink">{session.attempts}</p>
             </div>
             <div className="terminal-surface rounded p-2">
-              <p className="text-[10px] font-bold uppercase text-ink-muted">Treffer</p>
+              <p className="text-[10px] font-bold uppercase text-ink-muted">{t('trainer.hits')}</p>
               <p className="text-xl font-black text-board-green">{session.hits}</p>
             </div>
             <div className="terminal-surface rounded p-2">
-              <p className="text-[10px] font-bold uppercase text-ink-muted">Quote</p>
+              <p className="text-[10px] font-bold uppercase text-ink-muted">{t('trainer.quote')}</p>
               <p className="text-xl font-black text-accent">{liveQuote}</p>
             </div>
             <div className="terminal-surface rounded p-2">
-              <p className="text-[10px] font-bold uppercase text-ink-muted">Serie</p>
+              <p className="text-[10px] font-bold uppercase text-ink-muted">{t('trainer.streak')}</p>
               <p className="text-xl font-black text-ink">{session.currentStreak}</p>
             </div>
             <div className="terminal-surface rounded p-2 col-span-2 lg:col-span-2">
-              <p className="text-[10px] font-bold uppercase text-ink-muted">Beste Serie (Session)</p>
+              <p className="text-[10px] font-bold uppercase text-ink-muted">{t('trainer.bestStreakSession')}</p>
               <p className="text-xl font-black text-accent">{session.bestStreak}</p>
             </div>
           </div>

@@ -1,4 +1,5 @@
 import React from 'react';
+import { useI18n } from '../hooks/useI18n';
 import BaseModal from './ui/BaseModal';
 
 interface ConfirmationModalProps {
@@ -25,30 +26,33 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
   message,
   onConfirm,
   onCancel,
-  confirmText = 'Bestätigen',
-  cancelText = 'Abbrechen',
+  confirmText,
+  cancelText,
   confirmVariant = 'danger',
-}) => (
-  <BaseModal isOpen={isOpen} ariaLabel={title} onClose={onCancel} panelClassName="max-w-sm">
-    <h2 className="text-lg font-bold uppercase tracking-wider text-ink mb-2">{title}</h2>
-    <p className="text-sm text-ink-muted mb-6">{message}</p>
-    <div className="flex justify-end gap-2">
-      <button
-        type="button"
-        onClick={onCancel}
-        className="min-h-[44px] px-4 border border-line bg-surface hover:bg-surface-hover text-ink font-semibold rounded-md transition-colors"
-      >
-        {cancelText}
-      </button>
-      <button
-        type="button"
-        onClick={onConfirm}
-        className={`min-h-[44px] px-4 border text-sisal font-bold rounded-md transition-colors ${CONFIRM_BUTTON_CLASSES[confirmVariant]}`}
-      >
-        {confirmText}
-      </button>
-    </div>
-  </BaseModal>
-);
+}) => {
+  const { t } = useI18n();
+  return (
+    <BaseModal isOpen={isOpen} ariaLabel={title} onClose={onCancel} panelClassName="max-w-sm">
+      <h2 className="text-lg font-bold uppercase tracking-wider text-ink mb-2">{title}</h2>
+      <p className="text-sm text-ink-muted mb-6">{message}</p>
+      <div className="flex justify-end gap-2">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="min-h-[44px] px-4 border border-line bg-surface hover:bg-surface-hover text-ink font-semibold rounded-md transition-colors"
+        >
+          {cancelText ?? t('common.cancel')}
+        </button>
+        <button
+          type="button"
+          onClick={onConfirm}
+          className={`min-h-[44px] px-4 border text-sisal font-bold rounded-md transition-colors ${CONFIRM_BUTTON_CLASSES[confirmVariant]}`}
+        >
+          {confirmText ?? t('common.confirm')}
+        </button>
+      </div>
+    </BaseModal>
+  );
+};
 
 export default ConfirmationModal;

@@ -2,6 +2,7 @@ import React from 'react';
 import CricketMark from './CricketMark';
 import { CricketPlayerState } from '../lib/cricketEngine';
 import { CRICKET_TARGETS } from '../lib/constants';
+import { useI18n } from '../hooks/useI18n';
 
 interface CricketScoreboardProps {
   players: CricketPlayerState[];
@@ -9,13 +10,14 @@ interface CricketScoreboardProps {
 }
 
 const CricketScoreboard: React.FC<CricketScoreboardProps> = ({ players, currentPlayerId }) => {
+  const { t } = useI18n();
   return (
     <div className="terminal-panel rounded-lg overflow-hidden">
       <table className="w-full text-center border-collapse">
         <thead>
           <tr className="border-b border-line bg-surface">
             <th className="py-1.5 px-2 text-xs font-bold uppercase tracking-wider text-ink-muted">
-              Ziel
+              {t('stats.target')}
             </th>
             {players.map((player) => (
               <th
