@@ -1,5 +1,5 @@
 use chrono::{Local, Utc};
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, OpenFlags};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::fs;
@@ -10,6 +10,34 @@ const CONFIG_FILENAME: &str = "storage-location.json";
 const DEFAULT_FOLDER_NAME: &str = "DartScorerPro";
 const BACKUPS_SUBDIR: &str = "backups";
 const MAX_BACKUPS: usize = 10;
+
+const MAX_PLAYERS: usize = 200;
+const MAX_PLAYER_NAME_LEN: usize = 50;
+const MAX_PLAYERS_JSON_BYTES: usize = 2 * 1024 * 1024;
+const MAX_SETTINGS_JSON_BYTES: usize = 64 * 1024;
+const MAX_MATCH_JSON_BYTES: usize = 256 * 1024;
+const MAX_ACTIVE_MATCH_JSON_BYTES: usize = 2 * 1024 * 1024;
+const MAX_PLAYED_AT_LEN: usize = 40;
+const MAX_FILENAME_LEN: usize = 100;
+
+fn is_safe_filename(name: &str, ext: &str) -> bool {
+    if name.is_empty() || name.len() > MAX_FILENAME_LEN || !name.to_ascii_lowercase().ends_with(ext) {
+        return false;
+    }
+    if name.contains("..") {
+        return false;
+    }
+    name.bytes()
+        .all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'_' || b == b'-')
+}
+
+fn is_safe_prefix(prefix: &str) -> bool {
+    !prefix.is_empty()
+        && prefix.len() <= 64
+        && prefix
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
 
 #[derive(Debug, Serialize, Deserialize)]
 struct LocationConfig {
@@ -124,6 +152,37 @@ impl StorageManager {
     }
 
     pub fn save_players(&mut self, players: &[Value]) -> Result<(), String> {
+        if players.len() > MAX_PLAYERS {
+            return Err(format!("Maximal {MAX_PLAYERS} Spielerprofile erlaubt."));
+        }
+
+        let mut prepared: Vec<(i64, String, String)> = Vec::with_capacity(players.len());
+        let mut total_bytes: usize = 0;
+
+        for player in players {
+            let id = player
+                .get("id")
+                .and_then(|v| v.as_i64())
+                .ok_or_else(|| "Spielerprofil hat keine gültige ID.".to_string())?;
+            let name = player
+                .get("name")
+                .and_then(|v| v.as_str())
+                .ok_or_else(|| "Spielerprofil hat keinen gültigen Namen.".to_string())?
+                .trim();
+            if name.is_empty() || name.chars().count() > MAX_PLAYER_NAME_LEN {
+                return Err(format!(
+                    "Spielername muss zwischen 1 und {MAX_PLAYER_NAME_LEN} Zeichen lang sein."
+                ));
+            }
+            let data_json = serde_json::to_string(player)
+                .map_err(|e| format!("Serialisierung fehlgeschlagen: {e}"))?;
+            total_bytes = total_bytes.saturating_add(data_json.len());
+            if total_bytes > MAX_PLAYERS_JSON_BYTES {
+                return Err("Die Spielerdaten überschreiten das erlaubte Größenlimit (2 MB).".to_string());
+            }
+            prepared.push((id, name.to_string(), data_json));
+        }
+
         let tx = self
             .conn
             .transaction()
@@ -140,18 +199,7 @@ impl StorageManager {
                 )
                 .map_err(|e| format!("SQL-Statement fehlgeschlagen: {e}"))?;
 
-            for player in players {
-                let id = player
-                    .get("id")
-                    .and_then(|v| v.as_i64())
-                    .ok_or_else(|| "Spielerprofil hat keine gültige ID.".to_string())?;
-                let name = player
-                    .get("name")
-                    .and_then(|v| v.as_str())
-                    .unwrap_or("")
-                    .to_string();
-                let data_json = serde_json::to_string(player)
-                    .map_err(|e| format!("Serialisierung fehlgeschlagen: {e}"))?;
+            for (id, name, data_json) in prepared {
                 stmt.execute(params![id, name, data_json, &now])
                     .map_err(|e| format!("Spieler konnte nicht gespeichert werden: {e}"))?;
             }
@@ -179,6 +227,9 @@ impl StorageManager {
     pub fn save_settings(&self, settings: &Value) -> Result<(), String> {
         let json_str = serde_json::to_string(settings)
             .map_err(|e| format!("Einstellungen konnten nicht serialisiert werden: {e}"))?;
+        if json_str.len() > MAX_SETTINGS_JSON_BYTES {
+            return Err("Einstellungen überschreiten das erlaubte Größenlimit (64 KB).".to_string());
+        }
         let now = Utc::now().to_rfc3339();
         self.conn
             .execute(
@@ -197,8 +248,17 @@ impl StorageManager {
         winner_id: Option<i64>,
         summary_json: &Value,
     ) -> Result<i64, String> {
+        if mode != "x01" && mode != "cricket" {
+            return Err("Ungültiger Spielmodus für die Match-Historie.".to_string());
+        }
+        if played_at.is_empty() || played_at.len() > MAX_PLAYED_AT_LEN {
+            return Err("Ungültiger Zeitstempel für das Match.".to_string());
+        }
         let json_str = serde_json::to_string(summary_json)
             .map_err(|e| format!("Match-Zusammenfassung konnte nicht serialisiert werden: {e}"))?;
+        if json_str.len() > MAX_MATCH_JSON_BYTES {
+            return Err("Match-Zusammenfassung überschreitet das erlaubte Größenlimit (256 KB).".to_string());
+        }
         self.conn
             .execute(
                 "INSERT INTO matches (mode, played_at, winner_id, summary_json) VALUES (?1, ?2, ?3, ?4)",
@@ -248,6 +308,9 @@ impl StorageManager {
     pub fn save_active_match(&self, payload: &Value) -> Result<(), String> {
         let json_str = serde_json::to_string(payload)
             .map_err(|e| format!("Laufendes Match konnte nicht serialisiert werden: {e}"))?;
+        if json_str.len() > MAX_ACTIVE_MATCH_JSON_BYTES {
+            return Err("Laufendes Match überschreitet das erlaubte Größenlimit (2 MB).".to_string());
+        }
         let now = Utc::now().to_rfc3339();
         self.conn
             .execute(
@@ -303,25 +366,34 @@ impl StorageManager {
     }
 
     pub fn restore_backup(&mut self, file_name: &str) -> Result<(), String> {
-        // Strict validation: single basename ending in .db (blocks path traversal)
-        if file_name.is_empty()
-            || file_name.contains('/')
-            || file_name.contains('\\')
-            || file_name.contains("..")
-            || !file_name.to_ascii_lowercase().ends_with(".db")
-        {
+        // Strict basename allowlist (blocks path traversal, separators, ADS `:`, null bytes)
+        if !is_safe_filename(file_name, ".db") {
             return Err("Ungültiger Backup-Dateiname.".to_string());
         }
 
-        let backup_path = self.current_dir.join(BACKUPS_SUBDIR).join(file_name);
-        if !backup_path.is_file() {
-            return Err("Die ausgewählte Backup-Datei wurde nicht gefunden.".to_string());
+        let backup_dir = self.current_dir.join(BACKUPS_SUBDIR);
+        let canonical_backup_dir = fs::canonicalize(&backup_dir)
+            .map_err(|_| "Der Backup-Ordner wurde nicht gefunden.".to_string())?;
+        let backup_path = backup_dir.join(file_name);
+        let canonical_backup_path = fs::canonicalize(&backup_path)
+            .map_err(|_| "Die ausgewählte Backup-Datei wurde nicht gefunden.".to_string())?;
+
+        // Defend against symlinks / junctions escaping the backup directory
+        if !canonical_backup_path.starts_with(&canonical_backup_dir)
+            || !canonical_backup_path.is_file()
+        {
+            return Err("Ungültiger Backup-Dateipfad.".to_string());
         }
 
-        // Verify the backup can be opened as SQLite before touching live DB
+        // Verify the backup read-only BEFORE touching live DB or writing WAL sidecars
         {
-            let check = open_and_migrate_db(&backup_path)?;
-            let _ = check.query_row("SELECT count(*) FROM players", [], |row| row.get::<_, i64>(0))
+            let check = Connection::open_with_flags(
+                &canonical_backup_path,
+                OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+            )
+            .map_err(|e| format!("Backup-Datei ist keine gültige SQLite-Datenbank: {e}"))?;
+            let _ = check
+                .query_row("SELECT count(*) FROM players", [], |row| row.get::<_, i64>(0))
                 .map_err(|e| format!("Backup-Datei enthält keine gültige Spieler-Tabelle: {e}"))?;
         }
 
@@ -339,11 +411,26 @@ impl StorageManager {
         let _ = fs::remove_file(db_path.with_extension("db-wal"));
         let _ = fs::remove_file(db_path.with_extension("db-shm"));
 
-        fs::copy(&backup_path, &db_path)
-            .map_err(|e| format!("Backup konnte nicht wiederhergestellt werden: {e}"))?;
+        if let Err(e) = fs::copy(&canonical_backup_path, &db_path) {
+            // Best-effort reopen of the existing live database so app never stays on in-memory DB
+            if let Ok(reopened) = open_and_migrate_db(&db_path) {
+                self.conn = reopened;
+            }
+            return Err(format!("Backup konnte nicht wiederhergestellt werden: {e}"));
+        }
 
-        self.conn = open_and_migrate_db(&db_path)?;
-        Ok(())
+        match open_and_migrate_db(&db_path) {
+            Ok(new_conn) => {
+                self.conn = new_conn;
+                Ok(())
+            }
+            Err(e) => {
+                if let Ok(reopened) = open_and_migrate_db(&db_path) {
+                    self.conn = reopened;
+                }
+                Err(e)
+            }
+        }
     }
 
     pub fn get_info(&self) -> StorageInfo {
@@ -365,6 +452,9 @@ impl StorageManager {
     }
 
     pub fn create_backup(&self, prefix: &str) -> Result<BackupCreateResult, String> {
+        if !is_safe_prefix(prefix) {
+            return Err("Ungültiger Backup-Präfix.".to_string());
+        }
         let backup_dir = self.current_dir.join(BACKUPS_SUBDIR);
         fs::create_dir_all(&backup_dir)
             .map_err(|e| format!("Backup-Ordner konnte nicht erstellt werden: {e}"))?;
@@ -408,11 +498,16 @@ impl StorageManager {
         }
         fs::create_dir_all(&new_dir)
             .map_err(|e| format!("Zielordner konnte nicht erstellt werden: {e}"))?;
+        if !new_dir.is_dir() {
+            return Err("Der gewählte Pfad ist kein Ordner.".to_string());
+        }
+        let canonical_dir = fs::canonicalize(&new_dir)
+            .map_err(|e| format!("Zielordner konnte nicht aufgelöst werden: {e}"))?;
 
-        let new_db_path = new_dir.join(DB_FILENAME);
+        let new_db_path = canonical_dir.join(DB_FILENAME);
 
         // If the target folder doesn't have a DB yet, snapshot our current DB into it.
-        if new_dir != self.current_dir && !new_db_path.exists() {
+        if canonical_dir != self.current_dir && !new_db_path.exists() {
             let dest_str = new_db_path.to_string_lossy().to_string();
             self.conn
                 .execute("VACUUM INTO ?1", params![dest_str])
@@ -423,7 +518,7 @@ impl StorageManager {
 
         let cfg = LocationConfig {
             custom_dir: if persist_as_custom {
-                Some(new_dir.to_string_lossy().to_string())
+                Some(canonical_dir.to_string_lossy().to_string())
             } else {
                 None
             },
@@ -431,7 +526,7 @@ impl StorageManager {
         write_location_config(&self.config_file, &cfg)?;
 
         self.conn = new_conn;
-        self.current_dir = new_dir;
+        self.current_dir = canonical_dir;
         Ok(self.current_dir.to_string_lossy().to_string())
     }
 
@@ -551,5 +646,141 @@ fn prune_old_backups(backup_dir: &Path) {
         for path in files.into_iter().take(remove_count) {
             let _ = fs::remove_file(path);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn make_temp_dir(label: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "dart-scorer-sec-test-{}-{}",
+            label,
+            Local::now().timestamp_nanos_opt().unwrap_or(0)
+        ));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).expect("create temp dir");
+        dir
+    }
+
+    fn init_manager(base: &Path) -> StorageManager {
+        let config_dir = base.join("config");
+        let data_dir = base.join("data");
+        fs::create_dir_all(&config_dir).expect("create config dir");
+        fs::create_dir_all(&data_dir).expect("create data dir");
+        let cfg = LocationConfig {
+            custom_dir: Some(data_dir.to_string_lossy().to_string()),
+        };
+        write_location_config(&config_dir.join(CONFIG_FILENAME), &cfg).expect("write cfg");
+        StorageManager::init(config_dir).expect("init manager")
+    }
+
+    #[test]
+    fn rejects_invalid_backup_filenames_and_ads() {
+        let base = make_temp_dir("backup-names");
+        let mut mgr = init_manager(&base);
+
+        for bad in [
+            "",
+            "../dart-scorer.db",
+            "sub/backup.db",
+            "sub\\backup.db",
+            "backup.db:stream",
+            "bad\0name.db",
+            "not-a-db.txt",
+            "space name.db",
+        ] {
+            assert!(
+                mgr.restore_backup(bad).is_err(),
+                "expected restore_backup({bad:?}) to fail"
+            );
+        }
+
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn rejects_corrupt_backup_without_modifying_it_or_breaking_live_db() {
+        let base = make_temp_dir("corrupt-backup");
+        let mut mgr = init_manager(&base);
+        mgr.save_players(&[json!({ "id": 1, "name": "Alice" })])
+            .expect("save player");
+
+        let backup_dir = mgr.current_dir().join(BACKUPS_SUBDIR);
+        fs::create_dir_all(&backup_dir).expect("create backup dir");
+        let bad_file = backup_dir.join("corrupt.db");
+        fs::write(&bad_file, b"not a sqlite database").expect("write corrupt file");
+
+        assert!(mgr.restore_backup("corrupt.db").is_err());
+        assert_eq!(
+            fs::read(&bad_file).expect("read corrupt file"),
+            b"not a sqlite database"
+        );
+        // Live DB must still be intact and usable
+        let players = mgr.load_players().expect("load players");
+        assert_eq!(players.len(), 1);
+
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn enforces_limits_in_save_players_settings_match_and_active_match() {
+        let base = make_temp_dir("limits");
+        let mut mgr = init_manager(&base);
+
+        // > 200 players rejected
+        let too_many: Vec<Value> = (1..=201)
+            .map(|i| json!({ "id": i, "name": format!("P{i}") }))
+            .collect();
+        assert!(mgr.save_players(&too_many).is_err());
+
+        // Name > 50 chars rejected
+        let long_name = "A".repeat(60);
+        assert!(mgr
+            .save_players(&[json!({ "id": 1, "name": long_name })])
+            .is_err());
+
+        // Settings > 64 KB rejected
+        let huge_settings = json!({ "blob": "x".repeat(70 * 1024) });
+        assert!(mgr.save_settings(&huge_settings).is_err());
+
+        // Invalid match mode rejected
+        assert!(mgr
+            .save_match("invalid_mode", "2026-12-19T12:00:00Z", Some(1), &json!({}))
+            .is_err());
+
+        // Oversized match summary rejected
+        let huge_summary = json!({ "blob": "x".repeat(300 * 1024) });
+        assert!(mgr
+            .save_match("x01", "2026-12-19T12:00:00Z", Some(1), &huge_summary)
+            .is_err());
+
+        // Oversized active match rejected
+        let huge_active = json!({ "blob": "x".repeat(3 * 1024 * 1024) });
+        assert!(mgr.save_active_match(&huge_active).is_err());
+
+        // Valid inputs still succeed
+        assert!(mgr
+            .save_players(&[json!({ "id": 1, "name": "Alice" })])
+            .is_ok());
+        assert!(mgr
+            .save_match("x01", "2026-12-19T12:00:00Z", Some(1), &json!({ "ok": true }))
+            .is_ok());
+
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn rejects_invalid_backup_prefix() {
+        let base = make_temp_dir("backup-prefix");
+        let mgr = init_manager(&base);
+
+        assert!(mgr.create_backup("../evil").is_err());
+        assert!(mgr.create_backup("a/b").is_err());
+        assert!(mgr.create_backup("valid_2026-12-19").is_ok());
+
+        let _ = fs::remove_dir_all(&base);
     }
 }

@@ -5,20 +5,26 @@ import {
   exportJsonFile,
   loadPlayersFromStorage,
   loadSettingsFromStorage,
+  normalizeActiveMatch,
+  normalizeMatchRecord,
   savePlayersToStorage,
   saveSettingsToStorage,
 } from '../lib/storage';
 import { PlatformBridge, SaveResult } from './PlatformBridge';
 
-const MAX_WEB_MATCHES = 100;
+const MAX_WEB_MATCHES = 500;
 
 function readMatchesWeb(): MatchRecord[] {
   try {
     const raw = localStorage.getItem(MATCHES_STORAGE_KEY);
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as MatchRecord[]) : [];
-  } catch {
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map(normalizeMatchRecord)
+      .filter((m): m is MatchRecord => m !== null);
+  } catch (error) {
+    console.error('Failed to read matches from localStorage', error);
     return [];
   }
 }
@@ -48,18 +54,20 @@ export const webBridge: PlatformBridge = {
       );
       localStorage.setItem(MATCHES_STORAGE_KEY, JSON.stringify(next));
       return { ok: true };
-    } catch {
+    } catch (error) {
+      console.error('Failed to save match to localStorage', error);
       return { ok: false, error: 'Match-Verlauf konnte nicht gespeichert werden.' };
     }
   },
   async loadMatches(limit = 100): Promise<MatchRecord[]> {
-    return readMatchesWeb().slice(0, limit);
+    return readMatchesWeb().slice(0, Math.max(1, Math.min(MAX_WEB_MATCHES, limit)));
   },
   async saveActiveMatch(snapshot: ActiveMatchSnapshot): Promise<SaveResult> {
     try {
       localStorage.setItem(ACTIVE_MATCH_STORAGE_KEY, JSON.stringify(snapshot));
       return { ok: true };
-    } catch {
+    } catch (error) {
+      console.error('Failed to save active match to localStorage', error);
       return { ok: false, error: 'Laufendes Match konnte nicht gesichert werden.' };
     }
   },
@@ -68,8 +76,9 @@ export const webBridge: PlatformBridge = {
       const raw = localStorage.getItem(ACTIVE_MATCH_STORAGE_KEY);
       if (!raw) return null;
       const parsed: unknown = JSON.parse(raw);
-      return parsed && typeof parsed === 'object' ? (parsed as ActiveMatchSnapshot) : null;
-    } catch {
+      return normalizeActiveMatch(parsed);
+    } catch (error) {
+      console.error('Failed to load active match from localStorage', error);
       return null;
     }
   },
@@ -77,8 +86,9 @@ export const webBridge: PlatformBridge = {
     try {
       localStorage.removeItem(ACTIVE_MATCH_STORAGE_KEY);
       return { ok: true };
-    } catch {
-      return { ok: false };
+    } catch (error) {
+      console.error('Failed to clear active match from localStorage', error);
+      return { ok: false, error: 'Laufendes Match konnte nicht gelöscht werden.' };
     }
   },
   async exportBackup(jsonContent, suggestedFileName) {

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { OutMode } from '../types';
 import { QUICK_VISIT_SCORES } from '../lib/constants';
 import { isValidVisitScore } from '../lib/x01Engine';
@@ -28,7 +28,13 @@ const VisitKeypad: React.FC<VisitKeypadProps> = ({
 }) => {
   const [input, setInput] = useState('');
   const [pendingCheckoutScore, setPendingCheckoutScore] = useState<number | null>(null);
+  const submittingRef = useRef(false);
   const { playSound } = useSettings();
+
+  // Release synchronous double-submit lock after each turn/state update
+  useEffect(() => {
+    submittingRef.current = false;
+  }, [remainingScore, disabled]);
 
   const parsed = input === '' ? null : parseInt(input, 10);
   const validation =
@@ -36,7 +42,7 @@ const VisitKeypad: React.FC<VisitKeypadProps> = ({
 
   const attemptSubmit = useCallback(
     (score: number) => {
-      if (disabled) return;
+      if (disabled || submittingRef.current) return;
       const check = isValidVisitScore(score, requiresDoubleIn);
       if (!check.valid) {
         playSound('bust', 'sfx');
@@ -51,10 +57,14 @@ const VisitKeypad: React.FC<VisitKeypadProps> = ({
         return;
       }
 
+      submittingRef.current = true;
       if (onSubmitVisit(score, 3)) {
         setInput('');
         setPendingCheckoutScore(null);
       }
+      window.setTimeout(() => {
+        submittingRef.current = false;
+      }, 0);
     },
     [disabled, onSubmitVisit, outMode, playSound, remainingScore, requiresDoubleIn]
   );

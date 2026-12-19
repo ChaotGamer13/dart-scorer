@@ -11,6 +11,7 @@ export const DEFAULT_X01_MODE: X01GameMode = 501;
 export const CRICKET_TARGETS = [20, 19, 18, 17, 16, 15, 25] as const;
 
 export const MAX_THROWS_PER_TURN = 3;
+export const MAX_UNDO_HISTORY = 150;
 
 /**
  * 3-dart visit totals between 0 and 180 that are mathematically impossible

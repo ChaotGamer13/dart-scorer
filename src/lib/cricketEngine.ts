@@ -1,5 +1,5 @@
 import { CricketConfig, DartThrow, Multiplier, SpielerProfil } from '../types';
-import { CRICKET_TARGETS, MAX_THROWS_PER_TURN } from './constants';
+import { CRICKET_TARGETS, MAX_THROWS_PER_TURN, MAX_UNDO_HISTORY } from './constants';
 import { formatDartDisplay, getDartPoints, isValidSingleDart } from './x01Engine';
 
 export interface CricketPlayerState {
@@ -24,6 +24,10 @@ export interface CricketEngineState extends CricketSnapshot {
 }
 
 const CRICKET_TARGET_SET: ReadonlySet<number> = new Set(CRICKET_TARGETS);
+
+function pushHistory(history: CricketSnapshot[], snapshot: CricketSnapshot): CricketSnapshot[] {
+  return [...history.slice(-(MAX_UNDO_HISTORY - 1)), snapshot];
+}
 
 function cloneSnapshot(state: CricketSnapshot): CricketSnapshot {
   return {
@@ -151,7 +155,7 @@ export function applyCricketDart(
       players: nextPlayers,
       currentThrows: newThrows,
       winnerId,
-      history: [...state.history, snapshot],
+      history: pushHistory(state.history, snapshot),
     };
   }
 
@@ -161,7 +165,7 @@ export function applyCricketDart(
       players: nextPlayers,
       currentPlayerIndex: (state.currentPlayerIndex + 1) % nextPlayers.length,
       currentThrows: [],
-      history: [...state.history, snapshot],
+      history: pushHistory(state.history, snapshot),
     };
   }
 
@@ -169,7 +173,7 @@ export function applyCricketDart(
     ...state,
     players: nextPlayers,
     currentThrows: newThrows,
-    history: [...state.history, snapshot],
+    history: pushHistory(state.history, snapshot),
   };
 }
 
@@ -182,7 +186,7 @@ export function commitCricketTurn(state: CricketEngineState): CricketEngineState
     ...state,
     currentPlayerIndex: (state.currentPlayerIndex + 1) % state.players.length,
     currentThrows: [],
-    history: [...state.history, snapshot],
+    history: pushHistory(state.history, snapshot),
   };
 }
 

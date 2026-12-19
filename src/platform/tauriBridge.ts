@@ -8,7 +8,14 @@ import {
   MatchRecordSummary,
   SpielerProfil,
 } from '../types';
-import { defaultSettings, normalizePlayer, sanitizeSettings } from '../lib/storage';
+import {
+  defaultSettings,
+  normalizeActiveMatch,
+  normalizeMatchRecord,
+  normalizePlayer,
+  sanitizeSettings,
+} from '../lib/storage';
+import { isTauriRuntime } from './runtime';
 import {
   BackupCreateResult,
   PlatformBridge,
@@ -25,9 +32,7 @@ interface RawMatchPayload {
   summaryJson: MatchRecordSummary;
 }
 
-export function isTauriRuntime(): boolean {
-  return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
-}
+export { isTauriRuntime };
 
 export const tauriBridge: PlatformBridge = {
   runtime: 'desktop',
@@ -88,14 +93,19 @@ export const tauriBridge: PlatformBridge = {
     try {
       const raw = await invoke<RawMatchPayload[]>('load_matches', { limit });
       if (!Array.isArray(raw)) return [];
-      return raw.map((r) => ({
-        id: r.id ?? undefined,
-        mode: r.mode === 'cricket' ? 'cricket' : 'x01',
-        playedAt: r.playedAt,
-        winnerId: r.winnerId,
-        summary: r.summaryJson,
-      }));
-    } catch {
+      return raw
+        .map((r) =>
+          normalizeMatchRecord({
+            id: r.id ?? undefined,
+            mode: r.mode,
+            playedAt: r.playedAt,
+            winnerId: r.winnerId,
+            summary: r.summaryJson,
+          })
+        )
+        .filter((m): m is MatchRecord => m !== null);
+    } catch (error) {
+      console.error('Failed to load matches from SQLite', error);
       return [];
     }
   },
@@ -114,9 +124,10 @@ export const tauriBridge: PlatformBridge = {
 
   async loadActiveMatch(): Promise<ActiveMatchSnapshot | null> {
     try {
-      const raw = await invoke<ActiveMatchSnapshot | null>('load_active_match');
-      return raw ?? null;
-    } catch {
+      const raw = await invoke<unknown>('load_active_match');
+      return normalizeActiveMatch(raw);
+    } catch (error) {
+      console.error('Failed to load active match from SQLite', error);
       return null;
     }
   },
@@ -197,7 +208,8 @@ export const tauriBridge: PlatformBridge = {
   async listBackups(): Promise<BackupEntry[]> {
     try {
       return await invoke<BackupEntry[]>('list_backups');
-    } catch {
+    } catch (error) {
+      console.error('Failed to list backups from SQLite storage', error);
       return [];
     }
   },

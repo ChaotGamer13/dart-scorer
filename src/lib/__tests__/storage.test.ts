@@ -1,10 +1,17 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
   MAX_BACKUP_BYTES,
+  MAX_IMPORTED_PLAYERS,
   MAX_PLAYER_NAME_LENGTH,
+  MATCHES_STORAGE_KEY,
+  ACTIVE_MATCH_STORAGE_KEY,
+  PLAYERS_STORAGE_KEY,
   buildBackupJson,
   createEmptyStats,
   defaultSettings,
+  loadPlayersFromStorage,
+  normalizeActiveMatch,
+  normalizeMatchRecord,
   normalizePlayer,
   parseBackupJson,
   sanitizeSettings,
@@ -119,5 +126,116 @@ describe('storage & webBridge', () => {
     expect(sRes.ok).toBe(false);
     expect(sRes.error).toBeDefined();
     expect(errorSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('normalizes MatchRecord and ActiveMatchSnapshot identically across adapters', async () => {
+    expect(normalizeMatchRecord(null)).toBeNull();
+    expect(normalizeMatchRecord({ mode: 'x01' })).toBeNull();
+
+    const validMatch = normalizeMatchRecord({
+      id: 7,
+      mode: 'invalid',
+      playedAt: '2026-12-19T12:00:00Z',
+      winnerId: 1,
+      summary: {
+        variant: '501 · Double-Out',
+        winnerName: 'Alice',
+        participants: [
+          { id: 1, name: 'Alice', legsWon: 1, average: 60.5 },
+          { bad: true },
+        ],
+      },
+    });
+    expect(validMatch).not.toBeNull();
+    expect(validMatch?.mode).toBe('x01');
+    expect(validMatch?.summary.participants).toHaveLength(1);
+
+    expect(normalizeActiveMatch(null)).toBeNull();
+    expect(normalizeActiveMatch({ players: [] })).toBeNull();
+    expect(
+      normalizeActiveMatch({
+        savedAt: '2026-12-19T12:00:00Z',
+        players: [makePlayer(1, 'Alice')],
+        config: { mode: 501, legsToWin: 1, outMode: 'double', inMode: 'straight' },
+        engineState: {
+          players: [makePlayer(1, 'Alice')],
+          currentPlayerIndex: 0,
+          currentThrows: [],
+          history: [],
+        },
+      })
+    ).not.toBeNull();
+
+    // Missing required config / engineState fields must be rejected
+    expect(
+      normalizeActiveMatch({
+        savedAt: '2026-12-19T12:00:00Z',
+        players: [makePlayer(1, 'Alice')],
+        config: { mode: 501, legsToWin: 1, outMode: 'double', inMode: 'straight' },
+        engineState: { currentPlayerIndex: 0 },
+      })
+    ).toBeNull();
+    expect(
+      normalizeActiveMatch({
+        savedAt: '2026-12-19T12:00:00Z',
+        players: [makePlayer(1, 'Alice')],
+        config: { mode: 999 },
+        engineState: {
+          players: [makePlayer(1, 'Alice')],
+          currentPlayerIndex: 0,
+          currentThrows: [],
+          history: [],
+        },
+      })
+    ).toBeNull();
+
+    // MatchRecord enforces participant count and string length caps
+    const longStr = 'X'.repeat(500);
+    const cappedMatch = normalizeMatchRecord({
+      id: 9,
+      mode: 'cricket',
+      playedAt: longStr,
+      winnerId: 1,
+      summary: {
+        variant: longStr,
+        winnerName: longStr,
+        participants: Array.from({ length: 12 }, (_, i) => ({
+          id: i + 1,
+          name: longStr,
+        })),
+      },
+    });
+    expect(cappedMatch).not.toBeNull();
+    expect(cappedMatch?.playedAt.length).toBe(40);
+    expect(cappedMatch?.summary.variant.length).toBe(60);
+    expect(cappedMatch?.summary.winnerName.length).toBe(MAX_PLAYER_NAME_LENGTH);
+    expect(cappedMatch?.summary.participants).toHaveLength(8);
+    expect(cappedMatch?.summary.participants[0].name.length).toBe(MAX_PLAYER_NAME_LENGTH);
+
+    // webBridge sanitizes corrupted localStorage entries
+    const store = new Map<string, string>();
+    store.set(
+      MATCHES_STORAGE_KEY,
+      JSON.stringify([{ bad: true }, validMatch])
+    );
+    store.set(ACTIVE_MATCH_STORAGE_KEY, JSON.stringify({ players: 'not-an-array' }));
+    store.set(
+      PLAYERS_STORAGE_KEY,
+      JSON.stringify(Array.from({ length: 220 }, (_, i) => makePlayer(i + 1, `P${i + 1}`)))
+    );
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => store.set(k, v),
+      removeItem: (k: string) => store.delete(k),
+      clear: () => store.clear(),
+      key: () => null,
+      length: store.size,
+    });
+
+    const matches = await webBridge.loadMatches(50);
+    expect(matches).toHaveLength(1);
+    expect(matches[0].id).toBe(7);
+    expect(await webBridge.loadActiveMatch()).toBeNull();
+    expect(loadPlayersFromStorage()).toHaveLength(MAX_IMPORTED_PLAYERS);
   });
 });

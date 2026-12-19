@@ -66,6 +66,7 @@ const App: React.FC = () => {
   const [playerToDelete, setPlayerToDelete] = useState<SpielerProfil | null>(null);
   const { replaceSettings } = useSettings();
   const gameStateRef = useRef<ActiveGameState | null>(gameState);
+  const activeMatchEpochRef = useRef<number>(0);
   gameStateRef.current = gameState;
 
   // Global F11 fullscreen toggle & Esc back-navigation for non-game screens (desktop keyboard-first)
@@ -135,17 +136,30 @@ const App: React.FC = () => {
           ? engineState.matchWinnerId !== null
           : engineState.winnerId !== null;
       if (hasWinner) {
+        activeMatchEpochRef.current += 1;
         void bridge.clearActiveMatch();
         setResumableMatch(null);
         return;
       }
 
-      void bridge.saveActiveMatch({
-        savedAt: new Date().toISOString(),
-        players: active.players,
-        config: active.config,
-        engineState,
-      });
+      const epoch = activeMatchEpochRef.current;
+      void bridge
+        .saveActiveMatch({
+          savedAt: new Date().toISOString(),
+          players: active.players,
+          config: active.config,
+          engineState,
+        })
+        .then((res) => {
+          // If the match ended/aborted while saving was in flight, ensure it is cleared
+          if (epoch !== activeMatchEpochRef.current) {
+            void bridge.clearActiveMatch();
+            return;
+          }
+          if (!res.ok) {
+            console.error('Auto-save failed:', res.error);
+          }
+        });
     },
     [bridge]
   );
@@ -162,6 +176,7 @@ const App: React.FC = () => {
   };
 
   const handleStartGame = (selectedPlayers: SpielerProfil[], config: GameConfig) => {
+    activeMatchEpochRef.current += 1;
     setResumableMatch(null);
     setGameState({ players: selectedPlayers, config });
     setCurrentScreen('game');
@@ -169,6 +184,7 @@ const App: React.FC = () => {
 
   const handleResumeMatch = () => {
     if (!resumableMatch) return;
+    activeMatchEpochRef.current += 1;
     setGameState({
       players: resumableMatch.players,
       config: resumableMatch.config,
@@ -179,6 +195,7 @@ const App: React.FC = () => {
   };
 
   const handleDiscardMatch = () => {
+    activeMatchEpochRef.current += 1;
     setResumableMatch(null);
     void bridge.clearActiveMatch();
   };
@@ -273,6 +290,7 @@ const App: React.FC = () => {
   };
 
   const handleBackToMain = () => {
+    activeMatchEpochRef.current += 1;
     setGameState(null);
     setResumableMatch(null);
     void bridge.clearActiveMatch();

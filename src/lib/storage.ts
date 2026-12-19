@@ -1,4 +1,13 @@
-import { AppSettings, BackupPayload, SpielerProfil, Statistiken } from '../types';
+import {
+  ActiveMatchSnapshot,
+  AppSettings,
+  BackupPayload,
+  GameConfig,
+  MatchParticipantRecord,
+  MatchRecord,
+  SpielerProfil,
+  Statistiken,
+} from '../types';
 
 export const PLAYERS_STORAGE_KEY = 'dart-scorer-players';
 export const SETTINGS_STORAGE_KEY = 'dart-scorer-settings';
@@ -8,6 +17,11 @@ export const ACTIVE_MATCH_STORAGE_KEY = 'dart-scorer-active-match';
 export const MAX_BACKUP_BYTES = 2 * 1024 * 1024;
 export const MAX_IMPORTED_PLAYERS = 200;
 export const MAX_PLAYER_NAME_LENGTH = 50;
+export const MAX_MATCH_PARTICIPANTS = 8;
+export const MAX_MATCH_VARIANT_LENGTH = 60;
+export const MAX_PLAYED_AT_LENGTH = 40;
+
+const VALID_X01_MODES: ReadonlySet<number> = new Set([101, 201, 301, 401, 501, 701]);
 
 const HEX_COLOR_RE = /^#[0-9a-f]{6}$/i;
 
@@ -215,6 +229,7 @@ export function loadPlayersFromStorage(): SpielerProfil[] {
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
     return parsed
+      .slice(0, MAX_IMPORTED_PLAYERS)
       .map(normalizePlayer)
       .filter((p): p is SpielerProfil => p !== null);
   } catch (error) {
@@ -347,4 +362,120 @@ export function parseBackupJson(
   } catch {
     return { ok: false, error: 'Die Datei konnte nicht als JSON gelesen werden.' };
   }
+}
+
+export function normalizeMatchRecord(raw: unknown): MatchRecord | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const obj = raw as Record<string, unknown>;
+  const playedAt =
+    typeof obj.playedAt === 'string' && obj.playedAt
+      ? obj.playedAt.slice(0, MAX_PLAYED_AT_LENGTH)
+      : null;
+  const rawSummary =
+    obj.summary && typeof obj.summary === 'object' && !Array.isArray(obj.summary)
+      ? (obj.summary as Record<string, unknown>)
+      : null;
+
+  if (!playedAt || !rawSummary || !Array.isArray(rawSummary.participants)) {
+    return null;
+  }
+
+  const participants: MatchParticipantRecord[] = [];
+  for (const entry of rawSummary.participants.slice(0, MAX_MATCH_PARTICIPANTS)) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+    const p = entry as Record<string, unknown>;
+    if (typeof p.id !== 'number' || !Number.isFinite(p.id) || typeof p.name !== 'string') {
+      continue;
+    }
+    participants.push({
+      id: p.id,
+      name: p.name.slice(0, MAX_PLAYER_NAME_LENGTH),
+      isBot: typeof p.isBot === 'boolean' ? p.isBot : undefined,
+      legsWon: typeof p.legsWon === 'number' && Number.isFinite(p.legsWon) ? p.legsWon : undefined,
+      average: typeof p.average === 'number' && Number.isFinite(p.average) ? p.average : undefined,
+      count180:
+        typeof p.count180 === 'number' && Number.isFinite(p.count180) ? p.count180 : undefined,
+      highestCheckout:
+        typeof p.highestCheckout === 'number' && Number.isFinite(p.highestCheckout)
+          ? p.highestCheckout
+          : undefined,
+      score: typeof p.score === 'number' && Number.isFinite(p.score) ? p.score : undefined,
+      mpr: typeof p.mpr === 'number' && Number.isFinite(p.mpr) ? p.mpr : undefined,
+      totalMarks:
+        typeof p.totalMarks === 'number' && Number.isFinite(p.totalMarks)
+          ? p.totalMarks
+          : undefined,
+    });
+  }
+
+  if (participants.length === 0) return null;
+
+  return {
+    id: typeof obj.id === 'number' && Number.isFinite(obj.id) ? obj.id : undefined,
+    mode: obj.mode === 'cricket' ? 'cricket' : 'x01',
+    playedAt,
+    winnerId: typeof obj.winnerId === 'number' && Number.isFinite(obj.winnerId) ? obj.winnerId : null,
+    summary: {
+      variant:
+        typeof rawSummary.variant === 'string'
+          ? rawSummary.variant.slice(0, MAX_MATCH_VARIANT_LENGTH)
+          : '',
+      winnerName:
+        typeof rawSummary.winnerName === 'string'
+          ? rawSummary.winnerName.slice(0, MAX_PLAYER_NAME_LENGTH)
+          : '—',
+      participants,
+    },
+  };
+}
+
+export function normalizeActiveMatch(raw: unknown): ActiveMatchSnapshot | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const obj = raw as Record<string, unknown>;
+  if (!Array.isArray(obj.players) || obj.players.length === 0) return null;
+  if (!obj.config || typeof obj.config !== 'object' || Array.isArray(obj.config)) return null;
+  if (!obj.engineState || typeof obj.engineState !== 'object' || Array.isArray(obj.engineState)) {
+    return null;
+  }
+
+  const cfg = obj.config as Record<string, unknown>;
+  const isValidX01Config =
+    typeof cfg.mode === 'number' &&
+    VALID_X01_MODES.has(cfg.mode) &&
+    typeof cfg.legsToWin === 'number' &&
+    Number.isInteger(cfg.legsToWin) &&
+    cfg.legsToWin >= 1 &&
+    (cfg.outMode === 'double' || cfg.outMode === 'straight' || cfg.outMode === 'master') &&
+    (cfg.inMode === 'straight' || cfg.inMode === 'double');
+  const isValidCricketConfig =
+    cfg.mode === 'cricket' && (cfg.variant === 'standard' || cfg.variant === 'cutthroat');
+  if (!isValidX01Config && !isValidCricketConfig) return null;
+
+  const es = obj.engineState as Record<string, unknown>;
+  if (!Array.isArray(es.players) || es.players.length === 0) return null;
+  if (
+    typeof es.currentPlayerIndex !== 'number' ||
+    !Number.isInteger(es.currentPlayerIndex) ||
+    es.currentPlayerIndex < 0 ||
+    es.currentPlayerIndex >= es.players.length
+  ) {
+    return null;
+  }
+  if (!Array.isArray(es.currentThrows) || !Array.isArray(es.history)) return null;
+
+  const players = obj.players
+    .slice(0, MAX_MATCH_PARTICIPANTS)
+    .map(normalizePlayer)
+    .filter((p): p is SpielerProfil => p !== null);
+  if (players.length === 0) return null;
+
+  return {
+    savedAt:
+      typeof obj.savedAt === 'string'
+        ? obj.savedAt.slice(0, MAX_PLAYED_AT_LENGTH)
+        : new Date().toISOString(),
+    players,
+    config: obj.config as GameConfig,
+    engineState: obj.engineState,
+  };
 }

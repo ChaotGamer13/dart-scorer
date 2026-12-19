@@ -220,6 +220,19 @@ fn reset_storage_directory(state: State<'_, AppState>) -> Result<StorageChangeRe
     }
 }
 
+const MAX_EXPORT_BYTES: usize = 5 * 1024 * 1024;
+const MAX_SUGGESTED_NAME_LEN: usize = 100;
+
+fn is_safe_export_name(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= MAX_SUGGESTED_NAME_LEN
+        && name.to_ascii_lowercase().ends_with(".json")
+        && !name.contains("..")
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'_' || b == b'-')
+}
+
 #[tauri::command]
 fn open_storage_directory(state: State<'_, AppState>) -> Result<(), String> {
     let dir = {
@@ -230,16 +243,21 @@ fn open_storage_directory(state: State<'_, AppState>) -> Result<(), String> {
         storage.current_dir().to_path_buf()
     };
 
-    if !dir.exists() {
+    if !dir.is_dir() {
         return Err("Der Speicherordner existiert nicht.".to_string());
+    }
+    let canonical_dir = fs::canonicalize(&dir)
+        .map_err(|e| format!("Speicherordner konnte nicht aufgelöst werden: {e}"))?;
+    if !canonical_dir.is_dir() {
+        return Err("Der Speicherordner ist kein gültiges Verzeichnis.".to_string());
     }
 
     #[cfg(target_os = "windows")]
-    let status = Command::new("explorer").arg(&dir).spawn();
+    let status = Command::new("explorer").arg(&canonical_dir).spawn();
     #[cfg(target_os = "macos")]
-    let status = Command::new("open").arg(&dir).spawn();
+    let status = Command::new("open").arg(&canonical_dir).spawn();
     #[cfg(all(unix, not(target_os = "macos")))]
-    let status = Command::new("xdg-open").arg(&dir).spawn();
+    let status = Command::new("xdg-open").arg(&canonical_dir).spawn();
 
     status
         .map(|_| ())
@@ -252,11 +270,20 @@ fn export_backup(
     json_content: String,
     suggested_file_name: String,
 ) -> Result<(), String> {
+    if json_content.len() > MAX_EXPORT_BYTES {
+        return Err("Die Backup-Datei ist zu groß (max. 5 MB).".to_string());
+    }
+    let safe_name = if is_safe_export_name(&suggested_file_name) {
+        suggested_file_name
+    } else {
+        "dart-scorer-backup.json".to_string()
+    };
+
     let dest = app
         .dialog()
         .file()
         .set_title("Backup speichern")
-        .set_file_name(&suggested_file_name)
+        .set_file_name(&safe_name)
         .add_filter("JSON Backup", &["json"])
         .blocking_save_file();
 

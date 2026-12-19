@@ -11,7 +11,7 @@ import {
   commitCurrentTurn,
   createInitialX01State,
   getLivePlayerStats,
-  undoLastX01Action,
+  undoLastHumanX01Action,
 } from '../lib/x01Engine';
 import { generateBotVisit } from '../lib/botEngine';
 import { useSettings } from './useSettings';
@@ -141,14 +141,20 @@ export const useX01Game = (
     config.outMode,
   ]);
 
+  const commitEngine = useCallback((next: X01EngineState) => {
+    engineRef.current = next;
+    setEngine(next);
+  }, []);
+
   const handleThrow = useCallback(
     (value: number, multiplier: Multiplier) => {
-      if (currentPlayer?.isBot) return;
+      const prev = engineRef.current;
+      if (prev.players[prev.currentPlayerIndex]?.isBot) return;
       setVisitError(null);
       playSound('hit', 'sfx');
-      setEngine((prev) => applyDartThrow(prev, value, multiplier, settings.autoAdvanceTurn));
+      commitEngine(applyDartThrow(prev, value, multiplier, settings.autoAdvanceTurn));
     },
-    [currentPlayer?.isBot, playSound, settings.autoAdvanceTurn]
+    [commitEngine, playSound, settings.autoAdvanceTurn]
   );
 
   const handleMiss = useCallback(() => {
@@ -156,10 +162,11 @@ export const useX01Game = (
   }, [handleThrow]);
 
   const handleEndTurn = useCallback(() => {
-    if (currentPlayer?.isBot) return;
+    const prev = engineRef.current;
+    if (prev.players[prev.currentPlayerIndex]?.isBot) return;
     setVisitError(null);
-    setEngine((prev) => commitCurrentTurn(prev));
-  }, [currentPlayer?.isBot]);
+    commitEngine(commitCurrentTurn(prev));
+  }, [commitEngine]);
 
   const handleVisitSubmit = useCallback(
     (score: number, dartsUsed?: 1 | 2 | 3): boolean => {
@@ -173,38 +180,25 @@ export const useX01Game = (
         return false;
       }
       setVisitError(null);
-      engineRef.current = result.state;
-      setEngine(result.state);
+      commitEngine(result.state);
       playSound('hit', 'sfx');
       return true;
     },
-    [playSound]
+    [commitEngine, playSound]
   );
 
   const handleUndo = useCallback(() => {
     clearBotTimer();
     setVisitError(null);
-    setEngine((prev) => {
-      let next = undoLastX01Action(prev);
-      // If we undid right onto a Bot's turn, step back one more so the human player gets their turn back
-      while (
-        next.history.length > 0 &&
-        next.players[next.currentPlayerIndex]?.isBot
-      ) {
-        next = undoLastX01Action(next);
-      }
-      return next;
-    });
-  }, [clearBotTimer]);
+    commitEngine(undoLastHumanX01Action(engineRef.current));
+  }, [clearBotTimer, commitEngine]);
 
   const handleRematch = useCallback(() => {
     clearBotTimer();
     setVisitError(null);
     lastPlayedEventRef.current = null;
-    const fresh = createInitialX01State(players, config);
-    engineRef.current = fresh;
-    setEngine(fresh);
-  }, [clearBotTimer, players, config]);
+    commitEngine(createInitialX01State(players, config));
+  }, [clearBotTimer, commitEngine, players, config]);
 
   const matchSummary: X01MatchPlayerSummary[] = useMemo(
     () => buildMatchSummary(engine),

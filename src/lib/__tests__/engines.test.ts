@@ -7,6 +7,7 @@ import {
   createInitialX01State,
   isValidSingleDart,
   isValidVisitScore,
+  undoLastHumanX01Action,
   undoLastX01Action,
 } from '../x01Engine';
 import {
@@ -19,7 +20,7 @@ import {
   getPossibleCheckoutDartCounts,
   isCheckoutPossible,
 } from '../checkout';
-import { generateBotVisit } from '../botEngine';
+import { createBotProfile, generateBotVisit } from '../botEngine';
 import {
   MAX_BACKUP_BYTES,
   buildBackupJson,
@@ -111,6 +112,8 @@ describe('X01 Engine Rules & Multi-Step Undo', () => {
     state = applyDartThrow(state, 20, 'S', true);
     expect(state.lastEvent?.type).toBe('bust');
     expect(state.players[0].score).toBe(40);
+    expect(state.players[0].legDartsThrown).toBe(6);
+    expect(state.players[0].matchDartsThrown).toBe(6);
     expect(state.currentPlayerIndex).toBe(1);
   });
 
@@ -318,6 +321,56 @@ describe('X01 Engine Rules & Multi-Step Undo', () => {
     expect(dartsState.matchWinnerId).toBe(1);
     expect(dartsState.players[0].checkoutAttempts).toBe(3);
     expect(dartsState.players[0].checkoutHits).toBe(1);
+  });
+
+  it('prevents human Undo from crossing back into a won leg when the Bot opened the new leg', () => {
+    const human = makePlayer(1, 'Alice');
+    const bot = createBotProfile(50);
+    let state = createInitialX01State([human, bot], {
+      mode: 101,
+      legsToWin: 2,
+      outMode: 'straight',
+      inMode: 'straight',
+    });
+
+    // Alice wins Leg 1 in 2 darts; Bot opens Leg 2
+    state = applyVisitScore(state, 101, { dartsUsed: 2 }).state;
+    expect(state.currentLegNumber).toBe(2);
+    expect(state.currentPlayerIndex).toBe(1);
+
+    // Bot throws 60 in Leg 2; now Alice is up
+    state = applyVisitScore(state, 60).state;
+    expect(state.currentPlayerIndex).toBe(0);
+
+    // Clicking Undo must NOT revert Alice's Leg 1 win
+    const afterUndo = undoLastHumanX01Action(state);
+    expect(afterUndo.currentLegNumber).toBe(2);
+    expect(afterUndo.players[0].legsWon).toBe(1);
+  });
+
+  it('caps undo history at 150 snapshots in X01 and Cricket engines', () => {
+    const p1 = makePlayer(1, 'Alice');
+    const p2 = makePlayer(2, 'Bob');
+
+    let x01 = createInitialX01State([p1, p2], {
+      mode: 701,
+      legsToWin: 1,
+      outMode: 'double',
+      inMode: 'straight',
+    });
+    for (let i = 0; i < 180; i++) {
+      x01 = applyDartThrow(x01, 1, 'S', true);
+    }
+    expect(x01.history.length).toBeLessThanOrEqual(150);
+
+    let cricket = createInitialCricketState([p1, p2], {
+      mode: 'cricket',
+      variant: 'standard',
+    });
+    for (let i = 0; i < 180; i++) {
+      cricket = applyCricketDart(cricket, 0, 'S', true);
+    }
+    expect(cricket.history.length).toBeLessThanOrEqual(150);
   });
 });
 

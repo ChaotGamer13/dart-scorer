@@ -10,6 +10,7 @@ import {
 import {
   IMPOSSIBLE_3_DART_SCORES,
   MAX_THROWS_PER_TURN,
+  MAX_UNDO_HISTORY,
 } from './constants';
 import { isCheckoutPossible } from './checkout';
 
@@ -195,6 +196,10 @@ function recordVisitMilestones(player: X01PlayerState, visitPoints: number): X01
   };
 }
 
+function pushHistory(history: X01Snapshot[], snapshot: X01Snapshot): X01Snapshot[] {
+  return [...history.slice(-(MAX_UNDO_HISTORY - 1)), snapshot];
+}
+
 function advanceToNextPlayer(
   state: X01EngineState,
   updatedPlayers: X01PlayerState[],
@@ -212,7 +217,7 @@ function advanceToNextPlayer(
     turnStartDoubledIn: nextPlayer.hasDoubledIn,
     turnCheckoutAttempts: 0,
     lastEvent,
-    history: [...state.history, snapshot],
+    history: pushHistory(state.history, snapshot),
   };
 }
 
@@ -251,7 +256,7 @@ function handleLegWon(
         darts: legDarts,
         checkout: checkoutScore,
       },
-      history: [...state.history, snapshot],
+      history: pushHistory(state.history, snapshot),
     };
   }
 
@@ -283,7 +288,7 @@ function handleLegWon(
       darts: legDarts,
       checkout: checkoutScore,
     },
-    history: [...state.history, snapshot],
+    history: pushHistory(state.history, snapshot),
   };
 }
 
@@ -294,15 +299,15 @@ function applyDartBust(
   turnCheckoutAttempts: number,
   snapshot: X01Snapshot
 ): X01EngineState {
-  const dartsInTurn = newThrows.length;
+  // PDC standard: a busted visit always counts as a full 3-dart turn for averages
   const updatedPlayers = state.players.map((p, idx) =>
     idx === state.currentPlayerIndex
       ? {
           ...p,
           score: state.turnStartScore,
           hasDoubledIn: state.turnStartDoubledIn,
-          legDartsThrown: p.legDartsThrown + dartsInTurn,
-          matchDartsThrown: p.matchDartsThrown + dartsInTurn,
+          legDartsThrown: p.legDartsThrown + MAX_THROWS_PER_TURN,
+          matchDartsThrown: p.matchDartsThrown + MAX_THROWS_PER_TURN,
           checkoutAttempts: p.checkoutAttempts + turnCheckoutAttempts,
           lastVisitDisplay: [...newThrows.map((t) => t.display), 'BUST'],
           lastVisitTotal: 0,
@@ -438,7 +443,7 @@ export function applyDartThrow(
     currentThrows: newThrows,
     turnCheckoutAttempts,
     lastEvent: null,
-    history: [...state.history, snapshot],
+    history: pushHistory(state.history, snapshot),
   };
 }
 
@@ -645,6 +650,23 @@ export function undoLastX01Action(state: X01EngineState): X01EngineState {
     config: state.config,
     history: state.history.slice(0, -1),
   };
+}
+
+/**
+ * Undo helper for interactive play against a Bot:
+ * skips back over Bot turns within the same leg, but never crosses a leg boundary
+ * when doing so would undo a human player's already-won previous leg.
+ */
+export function undoLastHumanX01Action(state: X01EngineState): X01EngineState {
+  let next = undoLastX01Action(state);
+  while (next.history.length > 0 && next.players[next.currentPlayerIndex]?.isBot) {
+    const candidate = undoLastX01Action(next);
+    if (candidate.currentLegNumber !== next.currentLegNumber) {
+      return state;
+    }
+    next = candidate;
+  }
+  return next;
 }
 
 export function getLivePlayerStats(state: X01EngineState): {
