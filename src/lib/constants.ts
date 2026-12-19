@@ -10,7 +10,15 @@ export type AroundTheClockGameMode = typeof AROUND_THE_CLOCK_MODE;
 export const SHANGHAI_MODE = 'shanghai' as const;
 export type ShanghaiGameMode = typeof SHANGHAI_MODE;
 
-export type GameMode = X01GameMode | CricketGameMode | AroundTheClockGameMode | ShanghaiGameMode;
+export const KILLER_MODE = 'killer' as const;
+export type KillerGameMode = typeof KILLER_MODE;
+
+export type GameMode =
+  | X01GameMode
+  | CricketGameMode
+  | AroundTheClockGameMode
+  | ShanghaiGameMode
+  | KillerGameMode;
 
 export const DEFAULT_X01_MODE: X01GameMode = 501;
 

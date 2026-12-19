@@ -431,5 +431,33 @@ describe('storage & webBridge', () => {
         },
       })
     ).toBeNull();
+
+    // Killer active match validation
+    expect(
+      normalizeActiveMatch({
+        savedAt: '2026-12-19T22:20:00Z',
+        players: [makePlayer(1, 'Alice'), makePlayer(2, 'Bob'), makePlayer(3, 'Charlie')],
+        config: { mode: 'killer', maxLives: 3, playerNumbers: [5, 10, 15] },
+        engineState: {
+          players: [makePlayer(1, 'Alice'), makePlayer(2, 'Bob'), makePlayer(3, 'Charlie')],
+          currentPlayerIndex: 0,
+          currentThrows: [],
+          history: [],
+        },
+      })
+    ).not.toBeNull();
+    expect(
+      normalizeActiveMatch({
+        savedAt: '2026-12-19T22:20:00Z',
+        players: [makePlayer(1, 'Alice'), makePlayer(2, 'Bob'), makePlayer(3, 'Charlie')],
+        config: { mode: 'killer', maxLives: 4, playerNumbers: [5, 5, 15] },
+        engineState: {
+          players: [makePlayer(1, 'Alice'), makePlayer(2, 'Bob'), makePlayer(3, 'Charlie')],
+          currentPlayerIndex: 0,
+          currentThrows: [],
+          history: [],
+        },
+      })
+    ).toBeNull();
   });
 });

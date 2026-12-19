@@ -1,6 +1,7 @@
 import {
   AroundTheClockGameMode,
   CricketGameMode,
+  KillerGameMode,
   ShanghaiGameMode,
   X01GameMode,
 } from './lib/constants';
@@ -106,7 +107,18 @@ export interface ShanghaiConfig {
   range: ShanghaiRange;
 }
 
-export type GameConfig = X01Config | CricketConfig | AroundTheClockConfig | ShanghaiConfig;
+export interface KillerConfig {
+  mode: KillerGameMode;
+  maxLives: 3 | 5;
+  playerNumbers: number[];
+}
+
+export type GameConfig =
+  | X01Config
+  | CricketConfig
+  | AroundTheClockConfig
+  | ShanghaiConfig
+  | KillerConfig;
 
 export interface X01MatchPlayerSummary {
   id: number;

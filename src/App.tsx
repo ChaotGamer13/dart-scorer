@@ -12,6 +12,7 @@ import { X01EngineState, getOutModeLabel } from './lib/x01Engine';
 import { CricketEngineState } from './lib/cricketEngine';
 import { AtcEngineState } from './lib/aroundTheClockEngine';
 import { ShanghaiEngineState } from './lib/shanghaiEngine';
+import { KillerEngineState } from './lib/killerEngine';
 import MainMenu from './screens/MainMenu';
 import ProfileManager from './screens/ProfileManager';
 import GameSetup from './screens/GameSetup';
@@ -25,6 +26,7 @@ import Bobs27Screen from './screens/Bobs27Screen';
 import JdcChallengeScreen from './screens/JdcChallengeScreen';
 import AroundTheClockScreen from './screens/AroundTheClockScreen';
 import ShanghaiScreen from './screens/ShanghaiScreen';
+import KillerScreen from './screens/KillerScreen';
 import ConfirmationModal from './components/ConfirmationModal';
 import { useSettings } from './hooks/useSettings';
 import { useProfiles } from './hooks/useProfiles';
@@ -60,6 +62,9 @@ function formatResumeLabel(snapshot: ActiveMatchSnapshot): string {
   }
   if (snapshot.config.mode === 'shanghai') {
     return `Shanghai — ${names}`;
+  }
+  if (snapshot.config.mode === 'killer') {
+    return `Killer — ${names}`;
   }
   const variant = snapshot.config.variant === 'cutthroat' ? 'Cut-Throat' : 'Standard';
   return `Cricket (${variant}) — ${names}`;
@@ -209,7 +214,14 @@ const App: React.FC = () => {
   }, [bridge, isHydrated]);
 
   const handleEngineChange = useCallback(
-    (engineState: X01EngineState | CricketEngineState | AtcEngineState | ShanghaiEngineState) => {
+    (
+      engineState:
+        | X01EngineState
+        | CricketEngineState
+        | AtcEngineState
+        | ShanghaiEngineState
+        | KillerEngineState
+    ) => {
       const active = gameStateRef.current;
       if (!active) return;
 
@@ -492,6 +504,17 @@ const App: React.FC = () => {
                 players={gameState.players}
                 config={gameState.config}
                 initialEngineState={(gameState.initialEngineState as ShanghaiEngineState) ?? null}
+                onEngineChange={handleEngineChange}
+                onBack={handleBackToMain}
+              />
+            );
+          }
+          if (gameState.config.mode === 'killer') {
+            return (
+              <KillerScreen
+                players={gameState.players}
+                config={gameState.config}
+                initialEngineState={(gameState.initialEngineState as KillerEngineState) ?? null}
                 onEngineChange={handleEngineChange}
                 onBack={handleBackToMain}
               />

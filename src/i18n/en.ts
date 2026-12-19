@@ -387,6 +387,23 @@ export const en = {
   'shanghai.abortTitle': 'Abort Shanghai?',
   'shanghai.abortMessage': 'Do you want to end the current match? Progress will be lost.',
   'shanghai.loading': 'Loading Shanghai...',
+
+  // Killer
+  'killer.title': 'Killer',
+  'killer.maxLives': 'Max Lives',
+  'killer.drawNumbers': 'Draw Numbers',
+  'killer.number': 'Number',
+  'killer.lives': 'Lives',
+  'killer.badge': 'KILLER',
+  'killer.eliminated': 'OUT',
+  'killer.charging': 'Charging',
+  'killer.attacking': 'Attacking',
+  'killer.minPlayers': 'Select 3 to 6 players for Killer.',
+  'killer.duplicateNumbers': 'Each player must have a unique number (1–20).',
+  'killer.winsKiller': 'wins Killer as the last survivor!',
+  'killer.abortTitle': 'Abort Killer?',
+  'killer.abortMessage': 'Do you want to end the current match? Progress will be lost.',
+  'killer.loading': 'Loading Killer...',
 } as const;
 
 export type TranslationKey = keyof typeof en;

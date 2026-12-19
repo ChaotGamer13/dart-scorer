@@ -389,4 +389,21 @@ export const de: Record<TranslationKey, string> = {
   'shanghai.abortTitle': 'Shanghai abbrechen?',
   'shanghai.abortMessage': 'Möchtest du das laufende Match beenden? Der Fortschritt geht verloren.',
   'shanghai.loading': 'Lade Shanghai...',
+
+  // Killer
+  'killer.title': 'Killer',
+  'killer.maxLives': 'Max. Leben',
+  'killer.drawNumbers': 'Zahlen auslosen',
+  'killer.number': 'Zahl',
+  'killer.lives': 'Leben',
+  'killer.badge': 'KILLER',
+  'killer.eliminated': 'RAUS',
+  'killer.charging': 'Aufladen',
+  'killer.attacking': 'Angreifen',
+  'killer.minPlayers': 'Wähle 3 bis 6 Spieler für Killer.',
+  'killer.duplicateNumbers': 'Jeder Spieler benötigt eine eindeutige Zahl (1–20).',
+  'killer.winsKiller': 'gewinnt Killer als letzter Überlebender!',
+  'killer.abortTitle': 'Killer abbrechen?',
+  'killer.abortMessage': 'Möchtest du das laufende Match beenden? Der Fortschritt geht verloren.',
+  'killer.loading': 'Lade Killer...',
 };

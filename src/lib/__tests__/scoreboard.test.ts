@@ -3,10 +3,12 @@ import {
   buildAtcScoreboardState,
   buildBobs27ScoreboardState,
   buildCricketScoreboardState,
+  buildKillerScoreboardState,
   buildShanghaiScoreboardState,
   buildX01ScoreboardState,
   validateScoreboardState,
 } from '../scoreboard';
+import { createInitialKillerState, applyKillerDart } from '../killerEngine';
 import { createInitialShanghaiState, applyShanghaiDart } from '../shanghaiEngine';
 import { createInitialAtcState, applyAtcDart } from '../aroundTheClockEngine';
 import { createInitialBobs27State, applyBobs27Hits } from '../bobs27Engine';
@@ -193,6 +195,27 @@ describe('scoreboard payloads & webBridge fallback', () => {
       expect(validated.winReason).toBe('shanghai');
       expect(validated.winnerName).toBe('Alice');
       expect(validated.players[0].score).toBe(6);
+    }
+  });
+
+  it('builds and validates Killer scoreboard payloads', () => {
+    const p1 = makePlayer(1, 'Alice');
+    const p2 = makePlayer(2, 'Bob');
+    const p3 = makePlayer(3, 'Charlie');
+    const config = { mode: 'killer' as const, maxLives: 3 as const, playerNumbers: [5, 10, 15] };
+    let engine = createInitialKillerState([p1, p2, p3], config);
+    engine = applyKillerDart(engine, 5, 'T'); // Alice becomes KILLER
+
+    const payload = buildKillerScoreboardState(engine);
+    expect(Object.prototype.hasOwnProperty.call(payload, 'history')).toBe(false);
+
+    const validated = validateScoreboardState(JSON.parse(JSON.stringify(payload)));
+    expect(validated?.mode).toBe('killer');
+    if (validated?.mode === 'killer') {
+      expect(validated.players[0].number).toBe(5);
+      expect(validated.players[0].lives).toBe(3);
+      expect(validated.players[0].isKiller).toBe(true);
+      expect(validated.players[1].eliminated).toBe(false);
     }
   });
 });

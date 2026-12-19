@@ -13,12 +13,14 @@ import {
   CRICKET_MODE,
   DEFAULT_X01_MODE,
   GameMode,
+  KILLER_MODE,
   LEG_OPTIONS,
   SET_LEG_OPTIONS,
   SET_OPTIONS,
   SHANGHAI_MODE,
   X01_MODES,
 } from '../lib/constants';
+import { assignRandomKillerNumbers, hasUniqueKillerNumbers } from '../lib/killerEngine';
 import { createBotProfile } from '../lib/botEngine';
 import { movePlayerOrder, shufflePlayers } from '../lib/playerOrder';
 import ScreenHeader from '../components/ui/ScreenHeader';
@@ -53,13 +55,31 @@ const GameSetup: React.FC<GameSetupProps> = ({
   const [atcVariant, setAtcVariant] = useState<AroundTheClockVariant>('all');
   const [atcFastTrack, setAtcFastTrack] = useState<boolean>(false);
   const [shanghaiRange, setShanghaiRange] = useState<ShanghaiRange>('classic');
+  const [killerMaxLives, setKillerMaxLives] = useState<3 | 5>(3);
+  const [killerNumbers, setKillerNumbers] = useState<Record<number, number>>({});
   const [botEnabled, setBotEnabled] = useState<boolean>(initialBotEnabled);
   const [botAverage, setBotAverage] = useState<number>(50);
 
   const isX01 = typeof gameMode === 'number';
   const isAtc = gameMode === AROUND_THE_CLOCK_MODE;
   const isShanghai = gameMode === SHANGHAI_MODE;
-  const maxHumanPlayers = isX01 && botEnabled ? 3 : 4;
+  const isKiller = gameMode === KILLER_MODE;
+  const maxHumanPlayers = isKiller ? 6 : isX01 && botEnabled ? 3 : 4;
+
+  const currentKillerNums = selectedPlayers.map(
+    (p, idx) => killerNumbers[p.id] ?? ((idx % 20) + 1)
+  );
+  const killerNumbersValid =
+    !isKiller || (selectedPlayers.length >= 3 && hasUniqueKillerNumbers(currentKillerNums));
+
+  const handleDrawKillerNumbers = () => {
+    const drawn = assignRandomKillerNumbers(selectedPlayers.length);
+    const next: Record<number, number> = {};
+    selectedPlayers.forEach((p, idx) => {
+      next[p.id] = drawn[idx];
+    });
+    setKillerNumbers(next);
+  };
 
   const handleModeChange = (mode: GameMode) => {
     setGameMode(mode);
@@ -126,6 +146,13 @@ const GameSetup: React.FC<GameSetupProps> = ({
         mode: SHANGHAI_MODE,
         range: shanghaiRange,
       });
+    } else if (isKiller) {
+      if (selectedPlayers.length < 3 || !hasUniqueKillerNumbers(currentKillerNums)) return;
+      onStartGame(selectedPlayers, {
+        mode: KILLER_MODE,
+        maxLives: killerMaxLives,
+        playerNumbers: currentKillerNums,
+      });
     } else {
       onStartGame(selectedPlayers, {
         mode: CRICKET_MODE,
@@ -162,7 +189,7 @@ const GameSetup: React.FC<GameSetupProps> = ({
             <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-2.5">
               {t('setup.gameMode')}
             </p>
-            <div className="grid grid-cols-3 sm:grid-cols-9 gap-1.5">
+            <div className="grid grid-cols-5 sm:grid-cols-10 gap-1.5">
               {X01_MODES.map((mode) => (
                 <button
                   key={mode}
@@ -195,6 +222,14 @@ const GameSetup: React.FC<GameSetupProps> = ({
                 title={t('shanghai.title')}
               >
                 SHG
+              </button>
+              <button
+                type="button"
+                onClick={() => handleModeChange(KILLER_MODE)}
+                className={segBtn(gameMode === KILLER_MODE)}
+                title={t('killer.title')}
+              >
+                KLR
               </button>
             </div>
           </div>
@@ -418,6 +453,76 @@ const GameSetup: React.FC<GameSetupProps> = ({
                 </p>
               )}
             </div>
+          ) : isKiller ? (
+            <div className="terminal-surface rounded-lg p-4 flex flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+                  {t('killer.maxLives')}
+                </p>
+                <div className="flex gap-1.5">
+                  {([3, 5] as const).map((lives) => (
+                    <button
+                      key={lives}
+                      type="button"
+                      onClick={() => setKillerMaxLives(lives)}
+                      className={`${segBtn(killerMaxLives === lives)} w-16 tabular-nums`}
+                    >
+                      {lives}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {selectedPlayers.length > 0 && (
+                <div className="border-t border-line pt-3 flex flex-col gap-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+                      {t('killer.number')} (1–20)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleDrawKillerNumbers}
+                      className="text-xs font-bold uppercase tracking-wider px-3 py-1 rounded border border-accent bg-accent/15 text-accent hover:bg-accent/25 transition-colors"
+                    >
+                      {t('killer.drawNumbers')}
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                    {selectedPlayers.map((p, idx) => (
+                      <div
+                        key={p.id}
+                        className="flex items-center justify-between gap-2 bg-panel border border-line rounded px-2.5 py-1.5"
+                      >
+                        <span className="text-xs font-bold text-ink truncate">{p.name}</span>
+                        <input
+                          type="number"
+                          min={1}
+                          max={20}
+                          value={killerNumbers[p.id] ?? (idx % 20) + 1}
+                          onChange={(e) => {
+                            const val = Math.max(
+                              1,
+                              Math.min(20, parseInt(e.target.value, 10) || 1)
+                            );
+                            setKillerNumbers((prev) => ({ ...prev, [p.id]: val }));
+                          }}
+                          className="w-16 bg-canvas border border-line rounded px-2 py-0.5 text-sm font-black text-center tabular-nums text-ink"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {selectedPlayers.length < 3 && (
+                <p className="text-xs font-semibold text-board-red">{t('killer.minPlayers')}</p>
+              )}
+              {selectedPlayers.length >= 3 && !hasUniqueKillerNumbers(currentKillerNums) && (
+                <p className="text-xs font-semibold text-board-red">
+                  {t('killer.duplicateNumbers')}
+                </p>
+              )}
+            </div>
           ) : (
             <div className="terminal-surface rounded-lg p-4">
               <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-2.5">
@@ -549,7 +654,11 @@ const GameSetup: React.FC<GameSetupProps> = ({
           <button
             type="button"
             onClick={handleStart}
-            disabled={selectedPlayers.length === 0 || (isShanghai && selectedPlayers.length < 2)}
+            disabled={
+              selectedPlayers.length === 0 ||
+              (isShanghai && selectedPlayers.length < 2) ||
+              !killerNumbersValid
+            }
             className="w-full min-h-[54px] px-8 bg-board-green hover:bg-board-green-hover text-sisal font-black uppercase tracking-wider text-sm rounded-lg transition-colors disabled:opacity-35 disabled:cursor-not-allowed"
           >
             {t('setup.startMatch')}

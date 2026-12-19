@@ -1,6 +1,7 @@
 import { AroundTheClockVariant, CricketConfig, DartThrow, ShanghaiRange, X01Config } from '../types';
 import { X01EngineState, X01Event, getInModeLabel, getOutModeLabel } from './x01Engine';
 import { CricketEngineState } from './cricketEngine';
+import { KillerEngineState, KillerStatus } from './killerEngine';
 import {
   ShanghaiEngineState,
   ShanghaiStatus,
@@ -131,6 +132,25 @@ export interface ScoreboardShanghaiState {
   players: ScoreboardShanghaiPlayer[];
 }
 
+export interface ScoreboardKillerPlayer {
+  id: number;
+  name: string;
+  number: number;
+  lives: number;
+  isKiller: boolean;
+  eliminated: boolean;
+}
+
+export interface ScoreboardKillerState {
+  mode: 'killer';
+  status: KillerStatus;
+  maxLives: 3 | 5;
+  currentPlayerIndex: number;
+  currentThrows: string[];
+  winnerName: string | null;
+  players: ScoreboardKillerPlayer[];
+}
+
 export interface ScoreboardIdleState {
   mode: 'idle';
 }
@@ -141,7 +161,8 @@ export type ScoreboardStatePayload =
   | ScoreboardCricketState
   | ScoreboardBobs27State
   | ScoreboardAtcState
-  | ScoreboardShanghaiState;
+  | ScoreboardShanghaiState
+  | ScoreboardKillerState;
 
 export function buildX01ScoreboardState(
   engine: X01EngineState,
@@ -290,6 +311,28 @@ export function buildShanghaiScoreboardState(
       name: p.name,
       score: p.score,
       lastVisitDisplay: p.lastVisitDisplay.slice(0, 3),
+    })),
+  };
+}
+
+export function buildKillerScoreboardState(engine: KillerEngineState): ScoreboardKillerState {
+  const winner =
+    engine.winnerId !== null ? engine.players.find((p) => p.id === engine.winnerId) ?? null : null;
+
+  return {
+    mode: 'killer',
+    status: engine.status,
+    maxLives: engine.config.maxLives,
+    currentPlayerIndex: engine.currentPlayerIndex,
+    currentThrows: engine.currentThrows.map((t: DartThrow) => t.display),
+    winnerName: winner ? winner.name : null,
+    players: engine.players.map((p) => ({
+      id: p.id,
+      name: p.name,
+      number: p.number,
+      lives: p.lives,
+      isKiller: p.isKiller,
+      eliminated: p.eliminated,
     })),
   };
 }
@@ -588,6 +631,52 @@ export function validateScoreboardState(raw: unknown): ScoreboardStatePayload | 
         : [],
       winnerName: typeof obj.winnerName === 'string' ? obj.winnerName.slice(0, 50) : null,
       winReason,
+      players,
+    };
+  }
+
+  if (obj.mode === 'killer') {
+    if (!Array.isArray(obj.players) || obj.players.length === 0) return null;
+    if (
+      typeof obj.currentPlayerIndex !== 'number' ||
+      !Number.isInteger(obj.currentPlayerIndex) ||
+      obj.currentPlayerIndex < 0 ||
+      obj.currentPlayerIndex >= obj.players.length
+    ) {
+      return null;
+    }
+    const status: KillerStatus = obj.status === 'finished' ? 'finished' : 'active';
+    const maxLives: 3 | 5 = obj.maxLives === 5 ? 5 : 3;
+    const players: ScoreboardKillerPlayer[] = [];
+    for (const entry of obj.players.slice(0, 8)) {
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return null;
+      const p = entry as Record<string, unknown>;
+      if (
+        typeof p.id !== 'number' ||
+        typeof p.name !== 'string' ||
+        typeof p.number !== 'number' ||
+        typeof p.lives !== 'number'
+      ) {
+        return null;
+      }
+      players.push({
+        id: p.id,
+        name: p.name.slice(0, 50),
+        number: Math.max(1, Math.min(20, Math.round(p.number))),
+        lives: Math.max(0, Math.min(maxLives, Math.round(p.lives))),
+        isKiller: typeof p.isKiller === 'boolean' ? p.isKiller : false,
+        eliminated: typeof p.eliminated === 'boolean' ? p.eliminated : false,
+      });
+    }
+    return {
+      mode: 'killer',
+      status,
+      maxLives,
+      currentPlayerIndex: obj.currentPlayerIndex,
+      currentThrows: Array.isArray(obj.currentThrows)
+        ? obj.currentThrows.filter((t): t is string => typeof t === 'string').slice(0, 3)
+        : [],
+      winnerName: typeof obj.winnerName === 'string' ? obj.winnerName.slice(0, 50) : null,
       players,
     };
   }

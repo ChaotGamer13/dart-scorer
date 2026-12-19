@@ -562,7 +562,23 @@ export function normalizeActiveMatch(raw: unknown): ActiveMatchSnapshot | null {
     typeof cfg.fastTrack === 'boolean';
   const isValidShanghaiConfig =
     cfg.mode === 'shanghai' && (cfg.range === 'classic' || cfg.range === 'high');
-  if (!isValidX01Config && !isValidCricketConfig && !isValidAtcConfig && !isValidShanghaiConfig) {
+  const isValidKillerConfig =
+    cfg.mode === 'killer' &&
+    (cfg.maxLives === 3 || cfg.maxLives === 5) &&
+    Array.isArray(cfg.playerNumbers) &&
+    cfg.playerNumbers.length >= 3 &&
+    cfg.playerNumbers.length <= 6 &&
+    new Set(cfg.playerNumbers).size === cfg.playerNumbers.length &&
+    cfg.playerNumbers.every(
+      (n) => typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 20
+    );
+  if (
+    !isValidX01Config &&
+    !isValidCricketConfig &&
+    !isValidAtcConfig &&
+    !isValidShanghaiConfig &&
+    !isValidKillerConfig
+  ) {
     return null;
   }
 

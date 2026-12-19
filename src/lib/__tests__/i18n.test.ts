@@ -191,4 +191,34 @@ describe('i18n helpers & persistence', () => {
     expect(translate('en', 'shanghai.banner')).toBe('SHANGHAI!');
     expect(translate('de', 'shanghai.banner')).toBe('SHANGHAI!');
   });
+
+  it('provides EN and DE translations for Killer keys', () => {
+    const keys = [
+      'killer.title',
+      'killer.maxLives',
+      'killer.drawNumbers',
+      'killer.number',
+      'killer.lives',
+      'killer.badge',
+      'killer.eliminated',
+      'killer.charging',
+      'killer.attacking',
+      'killer.minPlayers',
+      'killer.duplicateNumbers',
+      'killer.winsKiller',
+      'killer.abortTitle',
+      'killer.abortMessage',
+      'killer.loading',
+    ] as const;
+
+    for (const key of keys) {
+      expect(translate('en', key)).not.toBe(key);
+      expect(translate('de', key)).not.toBe(key);
+    }
+
+    expect(translate('de', 'killer.drawNumbers')).toBe('Zahlen auslosen');
+    expect(translate('en', 'killer.drawNumbers')).toBe('Draw Numbers');
+    expect(translate('en', 'killer.badge')).toBe('KILLER');
+    expect(translate('de', 'killer.badge')).toBe('KILLER');
+  });
 });
