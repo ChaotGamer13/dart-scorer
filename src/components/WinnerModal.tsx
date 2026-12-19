@@ -22,8 +22,14 @@ const WinnerModal: React.FC<WinnerModalProps> = ({
 }) => {
   const [rotateStarter, setRotateStarter] = useState(true);
   const { t } = useI18n();
+  const hasSets = Boolean(summary?.some((p) => (p.setsWon ?? 0) > 0));
   const sortedSummary = summary
-    ? [...summary].sort((a, b) => b.legsWon - a.legsWon || b.matchAverage - a.matchAverage)
+    ? [...summary].sort((a, b) => {
+        if (hasSets && (b.setsWon ?? 0) !== (a.setsWon ?? 0)) {
+          return (b.setsWon ?? 0) - (a.setsWon ?? 0);
+        }
+        return b.legsWon - a.legsWon || b.matchAverage - a.matchAverage;
+      })
     : null;
 
   return (
@@ -55,6 +61,11 @@ const WinnerModal: React.FC<WinnerModalProps> = ({
                   <span className="font-bold text-ink truncate">{p.name}</span>
                 </div>
                 <div className="flex items-center gap-3 text-xs sm:text-sm text-ink-muted shrink-0">
+                  {hasSets && (
+                    <span className="font-black text-accent">
+                      {p.setsWon ?? 0} {(p.setsWon ?? 0) === 1 ? t('game.set') : t('game.sets')}
+                    </span>
+                  )}
                   <span className="font-black text-ink">
                     {p.legsWon} {p.legsWon === 1 ? t('game.leg') : t('game.legs')}
                   </span>

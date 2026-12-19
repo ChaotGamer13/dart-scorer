@@ -31,4 +31,32 @@ describe('i18n helpers & persistence', () => {
     const cleanInvalid = sanitizeSettings({ language: 'es' }, defaultSettings);
     expect(cleanInvalid.language).toBe('en');
   });
+
+  it('provides EN and DE translations for Sets & Legs keys', () => {
+    const keys = [
+      'setup.formatLegsOnly',
+      'setup.formatSetsAndLegs',
+      'setup.setsToWin',
+      'setup.legsPerSet',
+      'setup.firstToSets',
+      'game.set',
+      'game.sets',
+      'game.winsX01Sets',
+      'tv.setWon',
+    ] as const;
+
+    for (const key of keys) {
+      expect(translate('en', key)).not.toBe(key);
+      expect(translate('de', key)).not.toBe(key);
+    }
+
+    expect(translate('en', 'setup.formatLegsOnly')).toBe('Legs Only');
+    expect(translate('de', 'setup.formatLegsOnly')).toBe('Nur Legs');
+    expect(translate('en', 'setup.formatSetsAndLegs')).toBe('Sets & Legs');
+    expect(translate('de', 'setup.formatSetsAndLegs')).toBe('Sets & Legs');
+    expect(translate('en', 'setup.firstToSets', { count: 3 })).toBe('First to 3 Sets');
+    expect(translate('de', 'setup.firstToSets', { count: 3 })).toBe('First to 3 Sets');
+    expect(translate('en', 'tv.setWon')).toBe('SET WON');
+    expect(translate('de', 'tv.setWon')).toBe('SET GEWONNEN');
+  });
 });

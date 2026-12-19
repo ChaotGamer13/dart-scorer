@@ -50,6 +50,56 @@ describe('scoreboard payloads & webBridge fallback', () => {
       expect(validated.players[0].score).toBe(441);
       expect(validated.currentThrows).toEqual(['T20']);
       expect(validated.turnScore).toBe(60);
+      expect(validated.setsToWin).toBe(1);
+      expect(validated.setNumber).toBe(1);
+    }
+  });
+
+  it('builds and validates X01 scoreboard payloads in Sets & Legs mode', () => {
+    const p1 = makePlayer(1, 'Alice');
+    const p2 = makePlayer(2, 'Bob');
+    const config = {
+      mode: 501 as const,
+      setsToWin: 3,
+      legsToWin: 2,
+      outMode: 'double' as const,
+      inMode: 'straight' as const,
+    };
+    const engine = createInitialX01State([p1, p2], config);
+
+    const payload = buildX01ScoreboardState(engine, config, 501, '');
+    const validated = validateScoreboardState(JSON.parse(JSON.stringify(payload)));
+    expect(validated?.mode).toBe('x01');
+    if (validated?.mode === 'x01') {
+      expect(validated.setsToWin).toBe(3);
+      expect(validated.maxSets).toBe(5);
+      expect(validated.setNumber).toBe(1);
+      expect(validated.legsToWin).toBe(2);
+      expect(validated.maxLegs).toBe(3);
+      expect(validated.players[0].setsWon).toBe(0);
+    }
+
+    // Legacy payload without set fields stays valid with safe defaults
+    const legacy = validateScoreboardState({
+      mode: 'x01',
+      legNumber: 2,
+      maxLegs: 3,
+      legsToWin: 2,
+      startMode: 501,
+      outLabel: 'Double-Out',
+      inLabel: 'Straight-In',
+      currentPlayerIndex: 0,
+      currentThrows: [],
+      turnScore: 0,
+      checkoutSuggestion: '',
+      lastEvent: null,
+      players: [{ id: 1, name: 'Alice', score: 301, legsWon: 1, matchAverage: 55, legDartsThrown: 6, lastVisitDisplay: [] }],
+    });
+    expect(legacy?.mode).toBe('x01');
+    if (legacy?.mode === 'x01') {
+      expect(legacy.setsToWin).toBe(1);
+      expect(legacy.setNumber).toBe(1);
+      expect(legacy.players[0].setsWon).toBe(0);
     }
   });
 

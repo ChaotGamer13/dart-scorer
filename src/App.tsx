@@ -273,18 +273,25 @@ const App: React.FC = () => {
       const active = gameStateRef.current;
       if (active && typeof active.config.mode === 'number') {
         const winnerName = summary.find((s) => s.id === winnerId)?.name ?? '—';
+        const isSetPlay = Boolean(active.config.setsToWin && active.config.setsToWin > 1);
+        const variantParts = [
+          `${active.config.mode}`,
+          getOutModeLabel(active.config.outMode),
+          ...(isSetPlay ? [`First to ${active.config.setsToWin} Sets`] : []),
+        ];
         void bridge.saveMatch({
           mode: 'x01',
           playedAt: new Date().toISOString(),
           winnerId,
           summary: {
-            variant: `${active.config.mode} · ${getOutModeLabel(active.config.outMode)}`,
+            variant: variantParts.join(' · '),
             winnerName,
             participants: summary.map((s) => ({
               id: s.id,
               name: s.name,
               isBot: s.isBot,
               legsWon: s.legsWon,
+              ...(isSetPlay ? { setsWon: s.setsWon ?? 0 } : {}),
               average: Number(s.matchAverage.toFixed(2)),
               first9Average: Number(s.first9Average.toFixed(2)),
               checkoutPercent:

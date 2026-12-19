@@ -421,6 +421,223 @@ describe('X01 Engine Rules & Multi-Step Undo', () => {
   });
 });
 
+describe('X01 Sets & Legs Mode (PDC Throw-Off Rotation)', () => {
+  it('handles set win, resets current-set legs, and ends match when setsToWin is reached', () => {
+    const p1 = makePlayer(1, 'Alice');
+    const p2 = makePlayer(2, 'Bob');
+    let state = createInitialX01State([p1, p2], {
+      mode: 101,
+      setsToWin: 2,
+      legsToWin: 2, // Best of 3 legs per set
+      outMode: 'straight',
+      inMode: 'straight',
+    });
+
+    expect(state.currentSetNumber).toBe(1);
+    expect(state.currentLegNumber).toBe(1);
+    expect(state.setStarterIndex).toBe(0);
+    expect(state.legStarterIndex).toBe(0);
+    expect(state.players[0].setsWon).toBe(0);
+    expect(state.players[1].setsWon).toBe(0);
+
+    // Set 1, Leg 1: Alice wins
+    state = applyVisitScore(state, 101, { dartsUsed: 2 }).state;
+    expect(state.lastEvent?.type).toBe('leg_won');
+    expect(state.players[0].legsWon).toBe(1);
+    expect(state.players[0].setsWon).toBe(0);
+    expect(state.currentSetNumber).toBe(1);
+    expect(state.currentLegNumber).toBe(2);
+    expect(state.currentPlayerIndex).toBe(1); // Bob starts Leg 2
+
+    // Set 1, Leg 2: Bob throws 60, Alice wins Leg 2 -> Alice wins Set 1 (2-0)!
+    state = applyVisitScore(state, 60).state;
+    state = applyVisitScore(state, 101, { dartsUsed: 2 }).state;
+    expect(state.lastEvent?.type).toBe('set_won');
+    expect(state.players[0].setsWon).toBe(1);
+    expect(state.players[1].setsWon).toBe(0);
+    // Legs reset for Set 2
+    expect(state.players[0].legsWon).toBe(0);
+    expect(state.players[1].legsWon).toBe(0);
+    expect(state.currentSetNumber).toBe(2);
+    expect(state.currentLegNumber).toBe(1);
+    // PDC rule: Set 2 ALWAYS starts with Bob (index 1), even though Bob already started Set 1 Leg 2
+    expect(state.setStarterIndex).toBe(1);
+    expect(state.legStarterIndex).toBe(1);
+    expect(state.currentPlayerIndex).toBe(1);
+
+    // Set 2, Leg 1: Bob wins
+    state = applyVisitScore(state, 101, { dartsUsed: 2 }).state;
+    expect(state.players[1].legsWon).toBe(1);
+    expect(state.currentPlayerIndex).toBe(0); // Alice starts Set 2 Leg 2
+
+    // Set 2, Leg 2: Alice wins
+    state = applyVisitScore(state, 101, { dartsUsed: 2 }).state;
+    expect(state.players[0].legsWon).toBe(1);
+    expect(state.currentPlayerIndex).toBe(1); // Bob starts Set 2 Leg 3 (decider)
+
+    // Set 2, Leg 3: Bob wins Set 2 (2-1) -> Match tied 1-1 in Sets!
+    state = applyVisitScore(state, 101, { dartsUsed: 2 }).state;
+    expect(state.lastEvent?.type).toBe('set_won');
+    expect(state.players[0].setsWon).toBe(1);
+    expect(state.players[1].setsWon).toBe(1);
+    expect(state.currentSetNumber).toBe(3);
+    expect(state.currentLegNumber).toBe(1);
+    // PDC rule: Set 3 starts with Alice (index 0)
+    expect(state.setStarterIndex).toBe(0);
+    expect(state.legStarterIndex).toBe(0);
+    expect(state.currentPlayerIndex).toBe(0);
+
+    // Set 3, Leg 1: Alice wins
+    state = applyVisitScore(state, 101, { dartsUsed: 2 }).state;
+    // Set 3, Leg 2: Bob throws 50, Alice wins Leg 2 -> Alice wins Set 3 & Match (2-1 in sets)!
+    state = applyVisitScore(state, 50).state;
+    state = applyVisitScore(state, 101, { dartsUsed: 2 }).state;
+
+    expect(state.matchWinnerId).toBe(1);
+    expect(state.lastEvent?.type).toBe('match_won');
+    expect(state.players[0].setsWon).toBe(2);
+    expect(state.players[0].legsWon).toBe(2);
+    expect(state.players[1].setsWon).toBe(1);
+    expect(state.players[1].legsWon).toBe(0);
+
+    const summary = buildMatchSummary(state);
+    expect(summary[0].setsWon).toBe(2);
+    expect(summary[1].setsWon).toBe(1);
+    expect(summary[0].totalLegsWon).toBe(5);
+    expect(summary[1].totalLegsWon).toBe(2);
+  });
+
+  it('rotates set and leg starters accurately with 3 players', () => {
+    const p1 = makePlayer(1, 'Alice');
+    const p2 = makePlayer(2, 'Bob');
+    const p3 = makePlayer(3, 'Charlie');
+    let state = createInitialX01State([p1, p2, p3], {
+      mode: 101,
+      setsToWin: 3,
+      legsToWin: 2,
+      outMode: 'straight',
+      inMode: 'straight',
+    });
+
+    // Set 1 starts with Alice (0)
+    expect(state.setStarterIndex).toBe(0);
+    expect(state.currentPlayerIndex).toBe(0);
+
+    // Alice wins Set 1 Leg 1 -> Leg 2 starts with Bob (1)
+    state = applyVisitScore(state, 101, { dartsUsed: 2 }).state;
+    expect(state.currentPlayerIndex).toBe(1);
+    // Bob throws 10, Charlie throws 10, Alice wins Set 1 Leg 2 -> Set 2 starts with Bob (1)
+    state = applyVisitScore(state, 10).state;
+    state = applyVisitScore(state, 10).state;
+    state = applyVisitScore(state, 101, { dartsUsed: 2 }).state;
+    expect(state.currentSetNumber).toBe(2);
+    expect(state.setStarterIndex).toBe(1);
+    expect(state.legStarterIndex).toBe(1);
+    expect(state.currentPlayerIndex).toBe(1);
+
+    // Bob wins Set 2 Leg 1 -> Leg 2 starts with Charlie (2)
+    state = applyVisitScore(state, 101, { dartsUsed: 2 }).state;
+    expect(state.currentPlayerIndex).toBe(2);
+    // Charlie throws 10, Alice throws 10, Bob wins Set 2 Leg 2 -> Set 3 starts with Charlie (2)
+    state = applyVisitScore(state, 10).state;
+    state = applyVisitScore(state, 10).state;
+    state = applyVisitScore(state, 101, { dartsUsed: 2 }).state;
+    expect(state.currentSetNumber).toBe(3);
+    expect(state.setStarterIndex).toBe(2);
+    expect(state.legStarterIndex).toBe(2);
+    expect(state.currentPlayerIndex).toBe(2);
+  });
+
+  it('supports multi-step Undo across set boundaries and restores all stats & starters', () => {
+    const p1 = makePlayer(1, 'Alice');
+    const p2 = makePlayer(2, 'Bob');
+    let state = createInitialX01State([p1, p2], {
+      mode: 101,
+      setsToWin: 2,
+      legsToWin: 2,
+      outMode: 'double',
+      inMode: 'straight',
+    });
+
+    // Set 1, Leg 1: Alice scores 61, Bob scores 60, Alice checks out 40 (1D)
+    state = applyVisitScore(state, 61).state;
+    state = applyVisitScore(state, 60).state;
+    state = applyVisitScore(state, 40, { dartsUsed: 1 }).state;
+    expect(state.players[0].legsWon).toBe(1);
+    expect(state.currentLegNumber).toBe(2);
+    expect(state.currentPlayerIndex).toBe(1);
+
+    // Set 1, Leg 2: Bob scores 60, Alice scores 61, Bob scores 20, Alice checks out 40 (1D) -> wins Set 1!
+    state = applyVisitScore(state, 60).state;
+    state = applyVisitScore(state, 61).state;
+    state = applyVisitScore(state, 20).state;
+    state = applyVisitScore(state, 40, { dartsUsed: 1 }).state;
+
+    expect(state.currentSetNumber).toBe(2);
+    expect(state.currentLegNumber).toBe(1);
+    expect(state.setStarterIndex).toBe(1);
+    expect(state.legStarterIndex).toBe(1);
+    expect(state.currentPlayerIndex).toBe(1);
+    expect(state.players[0].setsWon).toBe(1);
+    expect(state.players[0].legsWon).toBe(0);
+    expect(state.players[0].totalLegsWon).toBe(2);
+
+    // Throw a dart in Set 2, Leg 1
+    state = applyVisitScore(state, 41).state;
+    expect(state.players[1].score).toBe(60);
+
+    // Undo visit in Set 2, Leg 1
+    state = undoLastX01Action(state);
+    expect(state.players[1].score).toBe(101);
+    expect(state.currentSetNumber).toBe(2);
+    expect(state.currentLegNumber).toBe(1);
+
+    // Undo Set-1-winning checkout -> back into Set 1, Leg 2!
+    state = undoLastX01Action(state);
+    expect(state.currentSetNumber).toBe(1);
+    expect(state.currentLegNumber).toBe(2);
+    expect(state.setStarterIndex).toBe(0);
+    expect(state.legStarterIndex).toBe(1);
+    expect(state.currentPlayerIndex).toBe(0);
+    expect(state.players[0].setsWon).toBe(0);
+    expect(state.players[0].legsWon).toBe(1);
+    expect(state.players[0].totalLegsWon).toBe(1);
+    expect(state.players[0].score).toBe(40);
+    expect(state.players[1].score).toBe(21);
+  });
+
+  it('prevents human Undo from crossing back across a set boundary when Bot started the new set', () => {
+    const human = makePlayer(1, 'Alice');
+    const bot = createBotProfile(50);
+    let state = createInitialX01State([human, bot], {
+      mode: 101,
+      setsToWin: 2,
+      legsToWin: 2,
+      outMode: 'straight',
+      inMode: 'straight',
+    });
+
+    // Alice wins Set 1, Leg 1
+    state = applyVisitScore(state, 101, { dartsUsed: 2 }).state;
+    // Bot throws 40, Alice wins Set 1, Leg 2 -> Alice wins Set 1, Bot starts Set 2!
+    state = applyVisitScore(state, 40).state;
+    state = applyVisitScore(state, 101, { dartsUsed: 2 }).state;
+    expect(state.currentSetNumber).toBe(2);
+    expect(state.currentLegNumber).toBe(1);
+    expect(state.currentPlayerIndex).toBe(1);
+
+    // Bot throws 60 in Set 2, Leg 1; now Alice is at the oche
+    state = applyVisitScore(state, 60).state;
+    expect(state.currentPlayerIndex).toBe(0);
+
+    // Clicking Undo must NOT revert Alice's Set 1 win
+    const afterUndo = undoLastHumanX01Action(state);
+    expect(afterUndo.currentSetNumber).toBe(2);
+    expect(afterUndo.currentLegNumber).toBe(1);
+    expect(afterUndo.players[0].setsWon).toBe(1);
+  });
+});
+
 describe('Cricket Engine (Standard & Cut-Throat)', () => {
   const closeAllExceptBull = (
     initial: ReturnType<typeof createInitialCricketState>

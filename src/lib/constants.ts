@@ -37,6 +37,13 @@ export const LEG_OPTIONS = [
   { label: 'Best of 7', legsToWin: 4 },
 ] as const;
 
+export const SET_OPTIONS = [2, 3, 4, 5] as const;
+
+export const SET_LEG_OPTIONS = [
+  { label: 'Best of 3', legsToWin: 2 },
+  { label: 'Best of 5', legsToWin: 3 },
+] as const;
+
 export const PLAYER_ACCENT_COLORS = [
   '#1f8a4c', // dartboard green
   '#c83232', // dartboard red

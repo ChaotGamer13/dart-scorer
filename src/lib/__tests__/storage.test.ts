@@ -280,5 +280,59 @@ describe('storage & webBridge', () => {
     expect(newRecord?.summary.participants[0].checkoutPercent).toBe(33.3);
     expect(newRecord?.summary.participants[0].bestVisit).toBe(140);
     expect(newRecord?.summary.participants[0].bestLegDarts).toBe(18);
+
+    // Sets & Legs config validation in normalizeActiveMatch & setsWon in normalizeMatchRecord
+    expect(
+      normalizeActiveMatch({
+        savedAt: '2026-12-19T12:00:00Z',
+        players: [makePlayer(1, 'Alice')],
+        config: { mode: 501, setsToWin: 3, legsToWin: 2, outMode: 'double', inMode: 'straight' },
+        engineState: {
+          players: [makePlayer(1, 'Alice')],
+          currentPlayerIndex: 0,
+          currentThrows: [],
+          history: [],
+        },
+      })
+    ).not.toBeNull();
+    expect(
+      normalizeActiveMatch({
+        savedAt: '2026-12-19T12:00:00Z',
+        players: [makePlayer(1, 'Alice')],
+        config: { mode: 501, setsToWin: -1, legsToWin: 2, outMode: 'double', inMode: 'straight' },
+        engineState: {
+          players: [makePlayer(1, 'Alice')],
+          currentPlayerIndex: 0,
+          currentThrows: [],
+          history: [],
+        },
+      })
+    ).toBeNull();
+    expect(
+      normalizeActiveMatch({
+        savedAt: '2026-12-19T12:00:00Z',
+        players: [makePlayer(1, 'Alice')],
+        config: { mode: 501, setsToWin: 2.5, legsToWin: 2, outMode: 'double', inMode: 'straight' },
+        engineState: {
+          players: [makePlayer(1, 'Alice')],
+          currentPlayerIndex: 0,
+          currentThrows: [],
+          history: [],
+        },
+      })
+    ).toBeNull();
+
+    const setsRecord = normalizeMatchRecord({
+      id: 3,
+      mode: 'x01',
+      playedAt: '2026-12-19T20:00:00Z',
+      winnerId: 1,
+      summary: {
+        variant: '501 · Double-Out · First to 3 Sets',
+        winnerName: 'Alice',
+        participants: [{ id: 1, name: 'Alice', setsWon: 3, legsWon: 2, average: 64.2 }],
+      },
+    });
+    expect(setsRecord?.summary.participants[0].setsWon).toBe(3);
   });
 });

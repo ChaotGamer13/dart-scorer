@@ -9,6 +9,7 @@ export interface ScoreboardX01Player {
   isBot?: boolean;
   score: number;
   legsWon: number;
+  setsWon: number;
   matchAverage: number;
   legDartsThrown: number;
   lastVisitDisplay: string[];
@@ -16,6 +17,9 @@ export interface ScoreboardX01Player {
 
 export interface ScoreboardX01State {
   mode: 'x01';
+  setNumber: number;
+  maxSets: number;
+  setsToWin: number;
   legNumber: number;
   maxLegs: number;
   legsToWin: number;
@@ -65,8 +69,13 @@ export function buildX01ScoreboardState(
   const active = engine.players[engine.currentPlayerIndex];
   const turnScore = engine.currentThrows.reduce((sum, t) => sum + t.points, 0);
 
+  const setsToWin = config.setsToWin && config.setsToWin > 1 ? config.setsToWin : 1;
+
   return {
     mode: 'x01',
+    setNumber: engine.currentSetNumber ?? 1,
+    maxSets: setsToWin * 2 - 1,
+    setsToWin,
     legNumber: engine.currentLegNumber,
     maxLegs: config.legsToWin * 2 - 1,
     legsToWin: config.legsToWin,
@@ -88,6 +97,7 @@ export function buildX01ScoreboardState(
         isBot: p.isBot,
         score: active && p.id === active.id ? remainingScore : p.score,
         legsWon: p.legsWon,
+        setsWon: p.setsWon ?? 0,
         matchAverage: liveDarts > 0 ? Number(((livePoints / liveDarts) * 3).toFixed(1)) : 0,
         legDartsThrown: p.legDartsThrown + (isCurrent ? engine.currentThrows.length : 0),
         lastVisitDisplay: p.lastVisitDisplay.slice(0, 4),
@@ -163,6 +173,10 @@ export function validateScoreboardState(raw: unknown): ScoreboardStatePayload | 
         isBot: typeof p.isBot === 'boolean' ? p.isBot : undefined,
         score: p.score,
         legsWon: p.legsWon,
+        setsWon:
+          typeof p.setsWon === 'number' && Number.isFinite(p.setsWon)
+            ? Math.max(0, Math.round(p.setsWon))
+            : 0,
         matchAverage: typeof p.matchAverage === 'number' && Number.isFinite(p.matchAverage) ? p.matchAverage : 0,
         legDartsThrown:
           typeof p.legDartsThrown === 'number' && Number.isFinite(p.legDartsThrown)
@@ -176,6 +190,18 @@ export function validateScoreboardState(raw: unknown): ScoreboardStatePayload | 
 
     return {
       mode: 'x01',
+      setNumber:
+        typeof obj.setNumber === 'number' && Number.isFinite(obj.setNumber) && obj.setNumber >= 1
+          ? Math.round(obj.setNumber)
+          : 1,
+      maxSets:
+        typeof obj.maxSets === 'number' && Number.isFinite(obj.maxSets) && obj.maxSets >= 1
+          ? Math.round(obj.maxSets)
+          : 1,
+      setsToWin:
+        typeof obj.setsToWin === 'number' && Number.isFinite(obj.setsToWin) && obj.setsToWin >= 1
+          ? Math.round(obj.setsToWin)
+          : 1,
       legNumber: typeof obj.legNumber === 'number' ? obj.legNumber : 1,
       maxLegs: typeof obj.maxLegs === 'number' ? obj.maxLegs : 1,
       legsToWin: typeof obj.legsToWin === 'number' ? obj.legsToWin : 1,

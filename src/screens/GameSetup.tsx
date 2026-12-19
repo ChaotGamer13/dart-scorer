@@ -5,6 +5,8 @@ import {
   DEFAULT_X01_MODE,
   GameMode,
   LEG_OPTIONS,
+  SET_LEG_OPTIONS,
+  SET_OPTIONS,
   X01_MODES,
 } from '../lib/constants';
 import { createBotProfile } from '../lib/botEngine';
@@ -31,7 +33,10 @@ const GameSetup: React.FC<GameSetupProps> = ({
     allPlayers.length > 0 ? [allPlayers[0]] : []
   );
   const [gameMode, setGameMode] = useState<GameMode>(DEFAULT_X01_MODE);
+  const [formatType, setFormatType] = useState<'legs' | 'sets'>('legs');
   const [legsToWin, setLegsToWin] = useState<number>(1);
+  const [setsToWin, setSetsToWin] = useState<number>(2);
+  const [legsPerSet, setLegsPerSet] = useState<number>(2);
   const [outMode, setOutMode] = useState<OutMode>('double');
   const [inMode, setInMode] = useState<InMode>('straight');
   const [cricketVariant, setCricketVariant] = useState<CricketVariant>('standard');
@@ -89,7 +94,8 @@ const GameSetup: React.FC<GameSetupProps> = ({
         : selectedPlayers;
       onStartGame(participants, {
         mode: gameMode,
-        legsToWin,
+        legsToWin: formatType === 'sets' ? legsPerSet : legsToWin,
+        ...(formatType === 'sets' ? { setsToWin } : {}),
         outMode,
         inMode,
       });
@@ -152,22 +158,79 @@ const GameSetup: React.FC<GameSetupProps> = ({
 
           {isX01 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="terminal-surface rounded-lg p-4">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-2.5">
+              <div className="terminal-surface rounded-lg p-4 flex flex-col gap-2.5">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
                   {t('setup.matchFormat')}
                 </p>
                 <div className="grid grid-cols-2 gap-1.5">
-                  {LEG_OPTIONS.map((opt) => (
-                    <button
-                      key={opt.legsToWin}
-                      type="button"
-                      onClick={() => setLegsToWin(opt.legsToWin)}
-                      className={segBtn(legsToWin === opt.legsToWin)}
-                    >
-                      {legLabel(opt.legsToWin)}
-                    </button>
-                  ))}
+                  <button
+                    type="button"
+                    onClick={() => setFormatType('legs')}
+                    className={segBtn(formatType === 'legs')}
+                  >
+                    {t('setup.formatLegsOnly')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFormatType('sets')}
+                    className={segBtn(formatType === 'sets')}
+                  >
+                    {t('setup.formatSetsAndLegs')}
+                  </button>
                 </div>
+
+                {formatType === 'legs' ? (
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {LEG_OPTIONS.map((opt) => (
+                      <button
+                        key={opt.legsToWin}
+                        type="button"
+                        onClick={() => setLegsToWin(opt.legsToWin)}
+                        className={segBtn(legsToWin === opt.legsToWin)}
+                      >
+                        {legLabel(opt.legsToWin)}
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-2">
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-ink-muted mb-1">
+                        {t('setup.setsToWin')}
+                      </p>
+                      <div className="grid grid-cols-4 gap-1.5">
+                        {SET_OPTIONS.map((count) => (
+                          <button
+                            key={count}
+                            type="button"
+                            onClick={() => setSetsToWin(count)}
+                            className={`${segBtn(setsToWin === count)} tabular-nums`}
+                            title={t('setup.firstToSets', { count })}
+                          >
+                            {count}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-ink-muted mb-1">
+                        {t('setup.legsPerSet')}
+                      </p>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {SET_LEG_OPTIONS.map((opt) => (
+                          <button
+                            key={opt.legsToWin}
+                            type="button"
+                            onClick={() => setLegsPerSet(opt.legsToWin)}
+                            className={segBtn(legsPerSet === opt.legsToWin)}
+                          >
+                            {legLabel(opt.legsToWin)}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="terminal-surface rounded-lg p-4">

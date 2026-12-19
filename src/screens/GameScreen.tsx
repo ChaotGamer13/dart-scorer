@@ -84,6 +84,8 @@ const GameScreen: React.FC<GameScreenProps> = ({
     );
   }
 
+  const setsToWin = config.setsToWin && config.setsToWin > 1 ? config.setsToWin : 1;
+  const isSetPlay = setsToWin > 1;
   const isBotTurn = Boolean(currentPlayer.isBot);
   const currentPlayerIdx = gamePlayers.findIndex((p) => p.id === currentPlayer.id);
   const currentAccentHex =
@@ -113,8 +115,18 @@ const GameScreen: React.FC<GameScreenProps> = ({
 
           <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-ink-muted truncate">
             <span className="text-ink font-black tabular-nums">{config.mode}</span>
+            {isSetPlay && (
+              <>
+                <span>·</span>
+                <span className="tabular-nums">
+                  {t('game.set')} {engine.currentSetNumber ?? 1}/{setsToWin * 2 - 1}
+                </span>
+              </>
+            )}
             <span>·</span>
-            <span className="tabular-nums">Leg {engine.currentLegNumber}/{config.legsToWin * 2 - 1}</span>
+            <span className="tabular-nums">
+              {t('game.leg')} {engine.currentLegNumber}/{config.legsToWin * 2 - 1}
+            </span>
             <span className="hidden sm:inline">·</span>
             <span className="hidden sm:inline">{getOutModeLabel(config.outMode)}</span>
             {config.inMode === 'double' && (
@@ -140,6 +152,8 @@ const GameScreen: React.FC<GameScreenProps> = ({
             {engine.lastEvent.type === 'ton_180' && `180 · ${engine.lastEvent.playerName}`}
             {engine.lastEvent.type === 'leg_won' &&
               `LEG · ${engine.lastEvent.playerName} (${engine.lastEvent.darts}D)`}
+            {engine.lastEvent.type === 'set_won' &&
+              `SET ${engine.lastEvent.setNumber} · ${engine.lastEvent.playerName} (${engine.lastEvent.darts}D)`}
             {engine.lastEvent.type === 'match_won' && `MATCH · ${engine.lastEvent.playerName}`}
           </div>
         )}
@@ -219,10 +233,16 @@ const GameScreen: React.FC<GameScreenProps> = ({
                       >
                         {p.name}
                       </span>
-                      {config.legsToWin > 1 && (
-                        <span className="text-[11px] font-black px-1.5 py-0.5 rounded bg-surface border border-line tabular-nums text-accent">
-                          {p.legsWon}
+                      {isSetPlay ? (
+                        <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-surface border border-line tabular-nums text-accent shrink-0">
+                          S{p.setsWon ?? 0}·L{p.legsWon}
                         </span>
+                      ) : (
+                        config.legsToWin > 1 && (
+                          <span className="text-[11px] font-black px-1.5 py-0.5 rounded bg-surface border border-line tabular-nums text-accent">
+                            {p.legsWon}
+                          </span>
+                        )
                       )}
                     </div>
                     <div className="text-[11px] text-ink-muted tabular-nums flex items-center gap-1.5 mt-0.5">
@@ -256,10 +276,21 @@ const GameScreen: React.FC<GameScreenProps> = ({
                     Ø {currentAvg} · {currentPlayer.legDartsThrown}D
                   </p>
                 </div>
-                {config.legsToWin > 1 && (
-                  <span className="text-xs font-black px-2.5 py-1 rounded-md bg-surface border border-line tabular-nums text-accent shrink-0">
-                    {t('game.legs')}: {currentPlayer.legsWon}/{config.legsToWin}
-                  </span>
+                {isSetPlay ? (
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span className="text-xs font-black px-2.5 py-1 rounded-md bg-accent/15 border border-accent tabular-nums text-accent">
+                      {t('game.sets')}: {currentPlayer.setsWon ?? 0}/{setsToWin}
+                    </span>
+                    <span className="text-xs font-black px-2.5 py-1 rounded-md bg-surface border border-line tabular-nums text-ink">
+                      {t('game.legs')}: {currentPlayer.legsWon}/{config.legsToWin}
+                    </span>
+                  </div>
+                ) : (
+                  config.legsToWin > 1 && (
+                    <span className="text-xs font-black px-2.5 py-1 rounded-md bg-surface border border-line tabular-nums text-accent shrink-0">
+                      {t('game.legs')}: {currentPlayer.legsWon}/{config.legsToWin}
+                    </span>
+                  )
                 )}
               </div>
 
@@ -322,10 +353,16 @@ const GameScreen: React.FC<GameScreenProps> = ({
                           <span className="font-bold text-sm text-ink-muted truncate">
                             {p.name}
                           </span>
-                          {config.legsToWin > 1 && (
-                            <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-surface border border-line tabular-nums text-accent">
-                              {p.legsWon}
+                          {isSetPlay ? (
+                            <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-surface border border-line tabular-nums text-accent shrink-0">
+                              S{p.setsWon ?? 0} · L{p.legsWon}
                             </span>
+                          ) : (
+                            config.legsToWin > 1 && (
+                              <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-surface border border-line tabular-nums text-accent">
+                                {p.legsWon}
+                              </span>
+                            )
                           )}
                         </div>
                         <div className="text-[11px] text-ink-muted tabular-nums flex items-center gap-1.5 mt-0.5">
@@ -431,11 +468,19 @@ const GameScreen: React.FC<GameScreenProps> = ({
       {winner && (
         <WinnerModal
           winnerName={winner.name}
-          winnerText={t('game.winsX01', {
-            mode: config.mode,
-            legs: winner.legsWon,
-            legWord: winner.legsWon === 1 ? t('game.leg') : t('game.legs'),
-          })}
+          winnerText={
+            isSetPlay
+              ? t('game.winsX01Sets', {
+                  mode: config.mode,
+                  sets: winner.setsWon ?? 0,
+                  setWord: (winner.setsWon ?? 0) === 1 ? t('game.set') : t('game.sets'),
+                })
+              : t('game.winsX01', {
+                  mode: config.mode,
+                  legs: winner.legsWon,
+                  legWord: winner.legsWon === 1 ? t('game.leg') : t('game.legs'),
+                })
+          }
           summary={matchSummary}
           showRotateStarterToggle={players.length > 1}
           onRematch={(rotateStarter) => {

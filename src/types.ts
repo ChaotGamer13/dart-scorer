@@ -72,6 +72,7 @@ export interface DartThrow {
 export interface X01Config {
   mode: X01GameMode;
   legsToWin: number;
+  setsToWin?: number;
   outMode: OutMode;
   inMode: InMode;
 }
@@ -88,6 +89,8 @@ export interface X01MatchPlayerSummary {
   name: string;
   isBot?: boolean;
   legsWon: number;
+  setsWon?: number;
+  totalLegsWon?: number;
   matchPointsScored: number;
   matchDartsThrown: number;
   matchAverage: number;
@@ -119,6 +122,7 @@ export interface MatchParticipantRecord {
   isBot?: boolean;
   // X01 fields
   legsWon?: number;
+  setsWon?: number;
   average?: number;
   first9Average?: number;
   checkoutPercent?: number;

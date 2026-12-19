@@ -436,6 +436,10 @@ export function normalizeMatchRecord(raw: unknown): MatchRecord | null {
       name: p.name.slice(0, MAX_PLAYER_NAME_LENGTH),
       isBot: typeof p.isBot === 'boolean' ? p.isBot : undefined,
       legsWon: typeof p.legsWon === 'number' && Number.isFinite(p.legsWon) ? p.legsWon : undefined,
+      setsWon:
+        typeof p.setsWon === 'number' && Number.isFinite(p.setsWon) && p.setsWon >= 0
+          ? Math.round(p.setsWon)
+          : undefined,
       average: typeof p.average === 'number' && Number.isFinite(p.average) ? p.average : undefined,
       first9Average:
         typeof p.first9Average === 'number' && Number.isFinite(p.first9Average)
@@ -499,12 +503,19 @@ export function normalizeActiveMatch(raw: unknown): ActiveMatchSnapshot | null {
   }
 
   const cfg = obj.config as Record<string, unknown>;
+  const isValidX01Sets =
+    cfg.setsToWin === undefined ||
+    (typeof cfg.setsToWin === 'number' &&
+      Number.isInteger(cfg.setsToWin) &&
+      cfg.setsToWin >= 1 &&
+      cfg.setsToWin <= 10);
   const isValidX01Config =
     typeof cfg.mode === 'number' &&
     VALID_X01_MODES.has(cfg.mode) &&
     typeof cfg.legsToWin === 'number' &&
     Number.isInteger(cfg.legsToWin) &&
     cfg.legsToWin >= 1 &&
+    isValidX01Sets &&
     (cfg.outMode === 'double' || cfg.outMode === 'straight' || cfg.outMode === 'master') &&
     (cfg.inMode === 'straight' || cfg.inMode === 'double');
   const isValidCricketConfig =

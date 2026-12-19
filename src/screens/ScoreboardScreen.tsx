@@ -64,6 +64,14 @@ const ScoreboardScreen: React.FC = () => {
         sub: `${ev.playerName} (${ev.darts}D${high})`,
         tone: 'win',
       });
+    } else if (ev.type === 'set_won') {
+      const high =
+        ev.checkout >= 100 ? ` · ${t('tv.highFinish')} ${ev.checkout}` : ` · CO ${ev.checkout}`;
+      setOverlayText({
+        label: `${t('tv.setWon')} ${ev.setNumber}`,
+        sub: `${ev.playerName} (${ev.darts}D${high})`,
+        tone: 'win',
+      });
     } else if (ev.type === 'match_won') {
       setOverlayText({
         label: t('tv.matchWon'),
@@ -88,7 +96,9 @@ const ScoreboardScreen: React.FC = () => {
           </span>
           {state.mode === 'x01' && (
             <span className="ml-3 text-base font-bold uppercase tracking-wider text-ink-muted tabular-nums">
-              {state.startMode} · Leg {state.legNumber}/{state.maxLegs} · {state.outLabel}
+              {state.startMode}
+              {state.setsToWin > 1 ? ` · Set ${state.setNumber}/${state.maxSets}` : ''} · Leg{' '}
+              {state.legNumber}/{state.maxLegs} · {state.outLabel}
               {state.inLabel === 'Double-In' ? ' · Double-In' : ''}
             </span>
           )}
@@ -157,15 +167,36 @@ const ScoreboardScreen: React.FC = () => {
                         )}
                       </p>
                     </div>
-                    {state.legsToWin > 1 && (
-                      <div className="px-4 py-2 rounded-lg bg-surface border border-line text-center shrink-0">
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
-                          Legs
-                        </p>
-                        <p className="text-3xl font-black tabular-nums text-accent leading-none mt-0.5">
-                          {p.legsWon}
-                        </p>
+                    {state.setsToWin > 1 ? (
+                      <div className="flex items-center gap-2 shrink-0">
+                        <div className="px-4 py-2 rounded-lg bg-accent/15 border border-accent text-center">
+                          <p className="text-[11px] font-bold uppercase tracking-wider text-accent">
+                            {t('game.sets')}
+                          </p>
+                          <p className="text-3xl font-black tabular-nums text-accent leading-none mt-0.5">
+                            {p.setsWon}
+                          </p>
+                        </div>
+                        <div className="px-4 py-2 rounded-lg bg-surface border border-line text-center">
+                          <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+                            {t('game.legs')}
+                          </p>
+                          <p className="text-3xl font-black tabular-nums text-ink leading-none mt-0.5">
+                            {p.legsWon}
+                          </p>
+                        </div>
                       </div>
+                    ) : (
+                      state.legsToWin > 1 && (
+                        <div className="px-4 py-2 rounded-lg bg-surface border border-line text-center shrink-0">
+                          <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+                            {t('game.legs')}
+                          </p>
+                          <p className="text-3xl font-black tabular-nums text-accent leading-none mt-0.5">
+                            {p.legsWon}
+                          </p>
+                        </div>
+                      )
                     )}
                   </div>
 

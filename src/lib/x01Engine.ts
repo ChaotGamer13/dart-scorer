@@ -22,6 +22,8 @@ export interface X01PlayerState {
   score: number;
   hasDoubledIn: boolean;
   legsWon: number;
+  setsWon: number;
+  totalLegsWon: number;
   legDartsThrown: number;
   legPointsScored: number;
   matchDartsThrown: number;
@@ -44,7 +46,9 @@ export interface X01Snapshot {
   players: X01PlayerState[];
   currentPlayerIndex: number;
   legStarterIndex: number;
+  setStarterIndex: number;
   currentLegNumber: number;
+  currentSetNumber: number;
   currentThrows: DartThrow[];
   turnStartScore: number;
   turnStartDoubledIn: boolean;
@@ -56,6 +60,7 @@ export interface X01Snapshot {
 export type X01Event =
   | { type: 'bust'; playerName: string }
   | { type: 'leg_won'; playerName: string; darts: number; checkout: number }
+  | { type: 'set_won'; playerName: string; darts: number; checkout: number; setNumber: number }
   | { type: 'match_won'; playerName: string; darts: number; checkout: number }
   | { type: 'ton_180'; playerName: string };
 
@@ -136,7 +141,9 @@ function cloneSnapshot(state: X01Snapshot): X01Snapshot {
     })),
     currentPlayerIndex: state.currentPlayerIndex,
     legStarterIndex: state.legStarterIndex,
+    setStarterIndex: state.setStarterIndex,
     currentLegNumber: state.currentLegNumber,
+    currentSetNumber: state.currentSetNumber,
     currentThrows: state.currentThrows.map((t) => ({ ...t })),
     turnStartScore: state.turnStartScore,
     turnStartDoubledIn: state.turnStartDoubledIn,
@@ -163,6 +170,8 @@ export function createInitialX01State(
     score: config.mode,
     hasDoubledIn: config.inMode === 'straight',
     legsWon: 0,
+    setsWon: 0,
+    totalLegsWon: 0,
     legDartsThrown: 0,
     legPointsScored: 0,
     matchDartsThrown: 0,
@@ -186,7 +195,9 @@ export function createInitialX01State(
     players,
     currentPlayerIndex: safeStarter,
     legStarterIndex: safeStarter,
+    setStarterIndex: safeStarter,
     currentLegNumber: 1,
+    currentSetNumber: 1,
     currentThrows: [],
     turnStartScore: config.mode,
     turnStartDoubledIn: config.inMode === 'straight',
@@ -273,13 +284,17 @@ function handleLegWon(
 ): X01EngineState {
   const winner = updatedPlayers[winnerIndex];
   const newLegsWon = winner.legsWon + 1;
+  const newTotalLegsWon = (winner.totalLegsWon ?? winner.legsWon) + 1;
+  const setsToWin = state.config.setsToWin && state.config.setsToWin > 1 ? state.config.setsToWin : 1;
+  const isSetPlay = setsToWin > 1;
 
-  const playersWithWin = updatedPlayers.map((p, idx) =>
+  const playersWithLegWin = updatedPlayers.map((p, idx) =>
     idx === winnerIndex
       ? {
           ...p,
           score: 0,
           legsWon: newLegsWon,
+          totalLegsWon: newTotalLegsWon,
           bestLegDarts: p.bestLegDarts === null ? legDarts : Math.min(p.bestLegDarts, legDarts),
           checkoutHits: p.checkoutHits + 1,
           highestCheckout: Math.max(p.highestCheckout, checkoutScore),
@@ -287,10 +302,72 @@ function handleLegWon(
       : p
   );
 
-  if (newLegsWon >= state.config.legsToWin) {
+  // Set-Play mode: check if the winner also won the current set
+  if (isSetPlay && newLegsWon >= state.config.legsToWin) {
+    const newSetsWon = (winner.setsWon ?? 0) + 1;
+    const playersWithSetWin = playersWithLegWin.map((p, idx) =>
+      idx === winnerIndex ? { ...p, setsWon: newSetsWon } : p
+    );
+
+    if (newSetsWon >= setsToWin) {
+      return {
+        ...state,
+        players: playersWithSetWin,
+        currentThrows: [],
+        matchWinnerId: winner.id,
+        lastEvent: {
+          type: 'match_won',
+          playerName: winner.name,
+          darts: legDarts,
+          checkout: checkoutScore,
+        },
+        history: pushHistory(state.history, snapshot),
+      };
+    }
+
+    // PDC throw-off rotation: next set ALWAYS starts with the next player after current set's starter
+    const prevSetStarter = state.setStarterIndex ?? state.legStarterIndex;
+    const nextSetStarterIndex = (prevSetStarter + 1) % playersWithSetWin.length;
+    const completedSetNumber = state.currentSetNumber ?? 1;
+    const resetForNextSet = playersWithSetWin.map((p) => ({
+      ...p,
+      score: state.config.mode,
+      hasDoubledIn: state.config.inMode === 'straight',
+      legsWon: 0,
+      legDartsThrown: 0,
+      legPointsScored: 0,
+      lastVisitDisplay: [],
+      lastVisitTotal: null,
+    }));
+
     return {
       ...state,
-      players: playersWithWin,
+      players: resetForNextSet,
+      currentPlayerIndex: nextSetStarterIndex,
+      setStarterIndex: nextSetStarterIndex,
+      legStarterIndex: nextSetStarterIndex,
+      currentSetNumber: completedSetNumber + 1,
+      currentLegNumber: 1,
+      currentThrows: [],
+      turnStartScore: state.config.mode,
+      turnStartDoubledIn: state.config.inMode === 'straight',
+      turnCheckoutAttempts: 0,
+      lastEvent: {
+        type: 'set_won',
+        playerName: winner.name,
+        darts: legDarts,
+        checkout: checkoutScore,
+        setNumber: completedSetNumber,
+      },
+      history: pushHistory(state.history, snapshot),
+    };
+  }
+
+  // Legs-only mode: match ends when legsToWin is reached
+  if (!isSetPlay && newLegsWon >= state.config.legsToWin) {
+    return {
+      ...state,
+      players: playersWithLegWin,
       currentThrows: [],
       matchWinnerId: winner.id,
       lastEvent: {
@@ -303,9 +380,9 @@ function handleLegWon(
     };
   }
 
-  // Start next leg with rotated starting player
-  const nextStarterIndex = (state.legStarterIndex + 1) % playersWithWin.length;
-  const resetForNextLeg = playersWithWin.map((p) => ({
+  // Start next leg within the current set (or legs-only match) with rotated leg starter
+  const nextStarterIndex = (state.legStarterIndex + 1) % playersWithLegWin.length;
+  const resetForNextLeg = playersWithLegWin.map((p) => ({
     ...p,
     score: state.config.mode,
     hasDoubledIn: state.config.inMode === 'straight',
@@ -712,7 +789,10 @@ export function undoLastHumanX01Action(state: X01EngineState): X01EngineState {
   let next = undoLastX01Action(state);
   while (next.history.length > 0 && next.players[next.currentPlayerIndex]?.isBot) {
     const candidate = undoLastX01Action(next);
-    if (candidate.currentLegNumber !== next.currentLegNumber) {
+    if (
+      candidate.currentLegNumber !== next.currentLegNumber ||
+      (candidate.currentSetNumber ?? 1) !== (next.currentSetNumber ?? 1)
+    ) {
       return state;
     }
     next = candidate;
@@ -754,6 +834,8 @@ export function buildMatchSummary(state: X01EngineState): X01MatchPlayerSummary[
     name: p.name,
     isBot: p.isBot,
     legsWon: p.legsWon,
+    setsWon: p.setsWon ?? 0,
+    totalLegsWon: p.totalLegsWon ?? p.legsWon,
     matchPointsScored: p.matchPointsScored,
     matchDartsThrown: p.matchDartsThrown,
     matchAverage: p.matchDartsThrown > 0 ? (p.matchPointsScored / p.matchDartsThrown) * 3 : 0,

@@ -61,6 +61,7 @@ export const useX01Game = (
       playSound('bust', 'sfx');
     } else if (
       engine.lastEvent.type === 'match_won' ||
+      engine.lastEvent.type === 'set_won' ||
       engine.lastEvent.type === 'leg_won' ||
       engine.lastEvent.type === 'ton_180'
     ) {
@@ -105,6 +106,7 @@ export const useX01Game = (
     clearBotTimer,
     currentPlayer?.id,
     currentPlayer?.isBot,
+    engine.currentSetNumber,
     engine.currentLegNumber,
     engine.matchWinnerId,
     engine.history.length,
