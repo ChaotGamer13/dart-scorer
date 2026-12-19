@@ -21,10 +21,12 @@ import {
 } from '../checkout';
 import { generateBotVisit } from '../botEngine';
 import {
+  MAX_BACKUP_BYTES,
   buildBackupJson,
   createEmptyStats,
   defaultSettings,
   parseBackupJson,
+  sanitizeSettings,
 } from '../storage';
 import { IMPOSSIBLE_3_DART_SCORES } from '../constants';
 import { SpielerProfil } from '../../types';
@@ -60,6 +62,18 @@ describe('Checkout Engine (Single Source of Truth)', () => {
     expect(isCheckoutPossible(180, 2, 'master')).toBe(false);
     expect(isCheckoutPossible(1, 1, 'straight')).toBe(true);
     expect(isCheckoutPossible(1, 1, 'double')).toBe(false);
+  });
+
+  it('prefers Singles for Straight-Out, Doubles before Triples for Master-Out, and Double first for Double-In', () => {
+    expect(getCheckoutSuggestion(3, 1, 'straight')).toBe('3');
+    expect(getCheckoutSuggestion(18, 1, 'straight')).toBe('18');
+    expect(getCheckoutSuggestion(18, 1, 'master')).toBe('D9');
+    expect(getCheckoutSuggestion(12, 1, 'master')).toBe('D6');
+
+    const di101 = getCheckoutSuggestion(101, 3, 'double', true);
+    expect(di101.startsWith('D') || di101.startsWith('Bull')).toBe(true);
+    expect(isCheckoutPossible(1, 1, 'straight', true)).toBe(false);
+    expect(isCheckoutPossible(180, 3, 'master', true)).toBe(false);
   });
 });
 
@@ -253,6 +267,58 @@ describe('X01 Engine Rules & Multi-Step Undo', () => {
     const summary = buildMatchSummary(state);
     expect(summary[0].matchPointsScored).toBe(61);
   });
+
+  it('validates Double-In visit scores, records explicit busts, and counts per-dart checkout attempts', () => {
+    // Double-In visit validation
+    for (const invalid of [1, 159, 162, 163, 165, 166, 168, 169, 171, 174, 177, 180]) {
+      expect(isValidVisitScore(invalid, true).valid).toBe(false);
+    }
+    for (const valid of [0, 2, 40, 158, 160, 161, 164, 167, 170]) {
+      expect(isValidVisitScore(valid, true).valid).toBe(true);
+    }
+
+    // Explicit bust via applyVisitScore (e.g. bot bust) emits bust event
+    const p1 = makePlayer(1, 'Alice');
+    const p2 = makePlayer(2, 'Bob');
+    let bustState = createInitialX01State([p1, p2], {
+      mode: 101,
+      legsToWin: 1,
+      outMode: 'double',
+      inMode: 'straight',
+    });
+    bustState = applyVisitScore(bustState, 0, { isBust: true, hadCheckoutAttempt: true }).state;
+    expect(bustState.lastEvent?.type).toBe('bust');
+    expect(bustState.players[0].lastVisitDisplay).toEqual(['BUST']);
+    expect(bustState.players[0].checkoutAttempts).toBe(1);
+    expect(bustState.players[0].score).toBe(101);
+
+    // Visit mode does NOT count a checkout attempt at 170 unless on 1-dart finish
+    let attemptState = createInitialX01State([p1, p2], {
+      mode: 301,
+      legsToWin: 1,
+      outMode: 'double',
+      inMode: 'straight',
+    });
+    attemptState = applyVisitScore(attemptState, 131).state; // 170 remaining
+    attemptState = applyVisitScore(attemptState, 60).state;
+    attemptState = applyVisitScore(attemptState, 45).state; // threw 45 at 170
+    expect(attemptState.players[0].checkoutAttempts).toBe(0);
+
+    // Single-dart mode counts every dart thrown on a 1-dart finish
+    let dartsState = createInitialX01State([p1], {
+      mode: 101,
+      legsToWin: 1,
+      outMode: 'double',
+      inMode: 'straight',
+    });
+    dartsState = applyVisitScore(dartsState, 61).state; // 40 remaining
+    dartsState = applyDartThrow(dartsState, 20, 'S', true); // attempt 1 -> 20 left
+    dartsState = applyDartThrow(dartsState, 10, 'S', true); // attempt 2 -> 10 left
+    dartsState = applyDartThrow(dartsState, 5, 'D', true);  // attempt 3 -> checkout!
+    expect(dartsState.matchWinnerId).toBe(1);
+    expect(dartsState.players[0].checkoutAttempts).toBe(3);
+    expect(dartsState.players[0].checkoutHits).toBe(1);
+  });
 });
 
 describe('Cricket Engine (Standard & Cut-Throat)', () => {
@@ -341,6 +407,31 @@ describe('Cricket Engine (Standard & Cut-Throat)', () => {
     state = applyCricketDart(state, 25, 'S', true);
     expect(state.winnerId).toBeNull();
   });
+
+  it('does not count dead marks after a target is closed by all players', () => {
+    const p1 = makePlayer(1, 'Alice');
+    const p2 = makePlayer(2, 'Bob');
+    let state = createInitialCricketState([p1, p2], {
+      mode: 'cricket',
+      variant: 'standard',
+    });
+
+    // Alice closes 20 with T20 (3 effective marks)
+    state = applyCricketDart(state, 20, 'T', true);
+    expect(state.players[0].totalMarks).toBe(3);
+    // Misses to end Alice's turn
+    state = applyCricketDart(state, 0, 'S', true);
+    state = applyCricketDart(state, 0, 'S', true);
+
+    // Bob closes 20 with T20 (3 effective marks)
+    state = applyCricketDart(state, 20, 'T', true);
+    expect(state.players[1].totalMarks).toBe(3);
+
+    // Bob hits another T20 on dead number 20 -> score & totalMarks unchanged
+    state = applyCricketDart(state, 20, 'T', true);
+    expect(state.players[1].totalMarks).toBe(3);
+    expect(state.players[1].score).toBe(0);
+  });
 });
 
 describe('Bot Engine & JSON Storage', () => {
@@ -378,10 +469,35 @@ describe('Bot Engine & JSON Storage', () => {
 
     const result = generateBotVisit(16, 50, 'double', rng);
     expect(result.score).toBe(0);
+    expect(result.isBust).toBe(true);
     expect(result.hadCheckoutAttempt).toBe(true);
   });
 
-  it('exports and imports JSON backup cleanly', () => {
+  it('bot avoids T19 self-bust on odd low finish leaves and respects Double-In', () => {
+    // Remaining 41 with 1 dart: simulate missing D20 twice? No, 41 has 2-dart route 9, D16.
+    // Force rem = 55, dart 1 misses 15 to neighbor 10 -> 45, dart 2 misses 13 to neighbor 4 -> 41, dart 3 aims S1 (NOT T19!).
+    // With roll=0.05 on dart 3, bot hits S1 -> 40 left, no bust!
+    const rngSafe = (() => {
+      const seq = [
+        0.95, 0.1, // dart 1 on 15 -> neighbor 10 (wait: neighbors of 15 are [10, 2])
+        0.95, 0.1, // dart 2 on 13 -> neighbor 4 (neighbors of 13 are [4, 6])
+        0.05,      // dart 3 on 41 (1 dart left, no 1-dart finish): aims 1 -> hits S1
+      ];
+      let i = 0;
+      return () => seq[i++] ?? 0.05;
+    })();
+    const safeRes = generateBotVisit(55, 60, 'double', rngSafe);
+    expect(safeRes.isBust).toBe(false);
+    expect(safeRes.score).toBe(15);
+
+    // Double-In: bot misses D20 on all 3 darts (all single hits) -> score must be 0
+    const rngMissDI = () => 0.8;
+    const diRes = generateBotVisit(301, 50, 'double', rngMissDI, { requiresDoubleIn: true });
+    expect(diRes.score).toBe(0);
+    expect(diRes.isBust).toBe(false);
+  });
+
+  it('exports and imports JSON backup cleanly with strict validation and sanitization', () => {
     const players = [makePlayer(1, 'Alice'), makePlayer(2, 'Bob')];
     const json = buildBackupJson(players, defaultSettings);
     const parsed = parseBackupJson(json);
@@ -389,6 +505,43 @@ describe('Bot Engine & JSON Storage', () => {
     if (parsed.ok) {
       expect(parsed.players).toHaveLength(2);
       expect(parsed.players[0].name).toBe('Alice');
+    }
+
+    // Rejects oversized backup
+    const oversized = ' '.repeat(MAX_BACKUP_BYTES + 1);
+    expect(parseBackupJson(oversized).ok).toBe(false);
+
+    // Rejects empty players list (prevents accidental wipe)
+    expect(parseBackupJson(JSON.stringify({ players: [] })).ok).toBe(false);
+
+    // Sanitizes malicious/corrupted settings and drops unknown keys
+    const dirtySettings = JSON.parse(
+      '{"scale":999,"masterVolume":"NaN","sfxVolume":-20,"accentColor":"javascript:alert(1)","theme":"neon","__proto__":{"polluted":true},"extra":"bad"}'
+    );
+    const clean = sanitizeSettings(dirtySettings, defaultSettings);
+    expect(clean.scale).toBe(1.25);
+    expect(clean.masterVolume).toBe(defaultSettings.masterVolume);
+    expect(clean.sfxVolume).toBe(0);
+    expect(clean.accentColor).toBe(defaultSettings.accentColor);
+    expect(clean.theme).toBe(defaultSettings.theme);
+    expect(Object.prototype.hasOwnProperty.call(clean, 'extra')).toBe(false);
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+
+    // Clamps negative stats and deduplicates duplicate IDs/names
+    const dupPayload = JSON.stringify({
+      players: [
+        { id: 1, name: 'Alice', statistiken: { gespielteSpiele: 5, gewonneneSpiele: 99, anzahl180er: -4 } },
+        { id: 1, name: 'Bob', statistiken: { gespielteSpiele: 2, gewonneneSpiele: 1 } },
+        { id: 2, name: 'alice', statistiken: { gespielteSpiele: 1, gewonneneSpiele: 1 } },
+      ],
+    });
+    const dedup = parseBackupJson(dupPayload);
+    expect(dedup.ok).toBe(true);
+    if (dedup.ok) {
+      expect(dedup.players).toHaveLength(2);
+      expect(dedup.players[0].id).not.toBe(dedup.players[1].id);
+      expect(dedup.players[0].statistiken.gewonneneSpiele).toBe(5);
+      expect(dedup.players[0].statistiken.anzahl180er).toBe(0);
     }
   });
 });

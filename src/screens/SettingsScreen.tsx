@@ -1,7 +1,11 @@
 import React, { ChangeEvent, useRef, useState } from 'react';
 import { useSettings } from '../hooks/useSettings';
 import { AppSettings, SpielerProfil } from '../types';
-import { downloadBackupJson, parseBackupJson } from '../lib/storage';
+import { MAX_BACKUP_BYTES, buildBackupJson, parseBackupJson } from '../lib/storage';
+import { getPlatformBridge } from '../platform';
+import ConfirmationModal from '../components/ConfirmationModal';
+import ScreenHeader from '../components/ui/ScreenHeader';
+import ToggleSwitch from '../components/ui/ToggleSwitch';
 
 interface SettingsScreenProps {
   players: SpielerProfil[];
@@ -65,43 +69,70 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
     type: 'success' | 'error';
     text: string;
   } | null>(null);
+  const [pendingImport, setPendingImport] = useState<{
+    players: SpielerProfil[];
+    settings?: AppSettings;
+  } | null>(null);
 
   const handleVolumeChange = (key: VolumeKey) => (e: ChangeEvent<HTMLInputElement>) => {
     updateSetting(key, parseInt(e.target.value, 10));
   };
 
-  const handleToggleChange = (key: ToggleKey) => (e: ChangeEvent<HTMLInputElement>) => {
-    updateSetting(key, e.target.checked);
+  const handleToggleChange = (key: ToggleKey) => (checked: boolean) => {
+    updateSetting(key, checked);
   };
 
-  const handleExport = () => {
-    downloadBackupJson(players, settings);
-    setBackupStatus({
-      type: 'success',
-      text: `Backup mit ${players.length} Profil(en) exportiert.`,
-    });
+  const handleExport = async () => {
+    const json = buildBackupJson(players, settings);
+    const dateStr = new Date().toISOString().slice(0, 10);
+    const res = await getPlatformBridge().exportBackup(
+      json,
+      `dart-scorer-backup-${dateStr}.json`
+    );
+    if (res.ok) {
+      setBackupStatus({
+        type: 'success',
+        text: `Backup mit ${players.length} Profil(en) exportiert.`,
+      });
+    } else {
+      setBackupStatus({
+        type: 'error',
+        text: res.error ?? 'Backup-Datei konnte nicht exportiert werden.',
+      });
+    }
   };
 
   const handleFileImport = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (file.size > MAX_BACKUP_BYTES) {
+      setBackupStatus({ type: 'error', text: 'Die Backup-Datei ist zu groß (max. 2 MB).' });
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
     try {
       const text = await file.text();
       const result = parseBackupJson(text);
       if (!result.ok) {
         setBackupStatus({ type: 'error', text: result.error });
       } else {
-        onImportBackup(result.players, result.settings);
-        setBackupStatus({
-          type: 'success',
-          text: `${result.players.length} Spielerprofil(e) importiert.`,
-        });
+        setPendingImport({ players: result.players, settings: result.settings });
       }
     } catch {
       setBackupStatus({ type: 'error', text: 'Datei konnte nicht gelesen werden.' });
     } finally {
       if (fileInputRef.current) fileInputRef.current.value = '';
     }
+  };
+
+  const handleConfirmImport = () => {
+    if (!pendingImport) return;
+    onImportBackup(pendingImport.players, pendingImport.settings);
+    setBackupStatus({
+      type: 'success',
+      text: `${pendingImport.players.length} Spielerprofil(e) importiert.`,
+    });
+    setPendingImport(null);
   };
 
   const seg = (active: boolean) =>
@@ -111,22 +142,7 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
   return (
     <div className="flex flex-col flex-grow max-w-5xl mx-auto w-full gap-4 pb-6">
-      <div className="flex items-center justify-between border-b border-line pb-3">
-        <button
-          type="button"
-          onClick={onBack}
-          className="flex items-center gap-2 text-sm font-semibold text-ink-muted hover:text-ink transition-colors"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-          </svg>
-          <span>Menü</span>
-        </button>
-        <h2 className="text-base sm:text-lg font-black uppercase tracking-wider text-ink">
-          System &amp; Einstellungen
-        </h2>
-        <div className="w-14" />
-      </div>
+      <ScreenHeader backLabel="Menü" onBack={onBack} title="System & Einstellungen" />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Display */}
@@ -243,45 +259,33 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
             label="Checkout-Vorschläge"
             description="Finish-Wege passend zur verbleibenden Dart-Anzahl."
           >
-            <label className="relative inline-flex items-center cursor-pointer">
-              <input
-                type="checkbox"
-                checked={settings.showCheckoutSuggestion}
-                onChange={handleToggleChange('showCheckoutSuggestion')}
-                className="sr-only peer"
-              />
-              <div className="w-10 h-5 bg-line rounded-full peer peer-checked:after:translate-x-5 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-sisal after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-accent" />
-            </label>
+            <ToggleSwitch
+              checked={settings.showCheckoutSuggestion}
+              onChange={handleToggleChange('showCheckoutSuggestion')}
+              ariaLabel="Checkout-Vorschläge"
+            />
           </SettingsRow>
 
           <SettingsRow
             label="Automatischer Zugwechsel"
             description="Nach dem 3. Einzeldart automatisch zum nächsten Spieler."
           >
-            <label className="relative inline-flex items-center cursor-pointer">
-              <input
-                type="checkbox"
-                checked={settings.autoAdvanceTurn}
-                onChange={handleToggleChange('autoAdvanceTurn')}
-                className="sr-only peer"
-              />
-              <div className="w-10 h-5 bg-line rounded-full peer peer-checked:after:translate-x-5 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-sisal after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-accent" />
-            </label>
+            <ToggleSwitch
+              checked={settings.autoAdvanceTurn}
+              onChange={handleToggleChange('autoAdvanceTurn')}
+              ariaLabel="Automatischer Zugwechsel"
+            />
           </SettingsRow>
 
           <SettingsRow
             label="Display aktiv halten (Wake Lock)"
             description="Verhindert während laufender Matches das Abschalten des Android-Displays."
           >
-            <label className="relative inline-flex items-center cursor-pointer">
-              <input
-                type="checkbox"
-                checked={settings.keepScreenAwake}
-                onChange={handleToggleChange('keepScreenAwake')}
-                className="sr-only peer"
-              />
-              <div className="w-10 h-5 bg-line rounded-full peer peer-checked:after:translate-x-5 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-sisal after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-accent" />
-            </label>
+            <ToggleSwitch
+              checked={settings.keepScreenAwake}
+              onChange={handleToggleChange('keepScreenAwake')}
+              ariaLabel="Display aktiv halten"
+            />
           </SettingsRow>
         </div>
 
@@ -332,6 +336,19 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
           )}
         </div>
       </div>
+
+      {pendingImport && (
+        <ConfirmationModal
+          isOpen={true}
+          title="Backup importieren?"
+          message={`Deine aktuellen ${players.length} Profil(e) werden durch ${pendingImport.players.length} importierte Profil(e) ersetzt${pendingImport.settings ? ' (inkl. Einstellungen)' : ''}. Fortfahren?`}
+          onConfirm={handleConfirmImport}
+          onCancel={() => setPendingImport(null)}
+          confirmText="Importieren"
+          cancelText="Abbrechen"
+          confirmVariant="warning"
+        />
+      )}
     </div>
   );
 };

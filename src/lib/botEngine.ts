@@ -8,6 +8,7 @@ export interface BotVisitResult {
   score: number;
   dartsUsed: 1 | 2 | 3;
   hadCheckoutAttempt: boolean;
+  isBust: boolean;
 }
 
 export function createBotProfile(targetAverage: number): SpielerProfil {
@@ -125,36 +126,76 @@ function simulateDartAtTarget(
   return { points: pickNeighbor(), multiplier: 'S' };
 }
 
+function chooseSetupTarget(rem: number, outMode: OutMode): string {
+  if (outMode === 'straight') {
+    if (rem > 60) return 'T20';
+    if (rem > 20) return '20';
+    return String(rem);
+  }
+  if (rem > 100) return 'T20';
+  if (rem > 60) {
+    const leave = rem - 40;
+    return leave <= 20 ? String(leave) : '20';
+  }
+  if (rem > 40) return String(rem - 40);
+  if (rem > 32) return String(rem - 32);
+  if (rem > 16) return String(rem - 16);
+  if (rem > 8) return String(rem - 8);
+  if (rem > 4) return String(rem - 4);
+  return '1';
+}
+
 /**
  * Generates a realistic 3-dart visit for a training bot calibrated to `targetAverage`.
- * In finish range (<= 170), simulates dart-by-dart aiming along optimal checkout routes,
- * dynamically adjusting on odd/unexpected leaves and triggering busts accurately.
+ * In finish range (<= 170) or when Double-In is required, simulates dart-by-dart aiming
+ * along optimal checkout routes, dynamically adjusting on odd/unexpected leaves and
+ * triggering busts accurately.
  */
 export function generateBotVisit(
   remainingScore: number,
   targetAverage: number,
   outMode: OutMode,
-  rng: () => number = Math.random
+  rng: () => number = Math.random,
+  options?: { requiresDoubleIn?: boolean }
 ): BotVisitResult {
   const skill = Math.max(0.08, Math.min(0.95, (targetAverage - 15) / 100));
+  const requiresDoubleIn = options?.requiresDoubleIn === true;
 
-  // Realistic dart-by-dart simulation in finish range (<= 170)
-  if (remainingScore <= 170) {
+  // Realistic dart-by-dart simulation in finish range (<= 170) or while not doubled in
+  if (requiresDoubleIn || remainingScore <= 170) {
     let rem = remainingScore;
     let totalScored = 0;
     let hadCheckoutAttempt = false;
+    let doubledIn = !requiresDoubleIn;
 
     for (let dartIdx = 0; dartIdx < 3; dartIdx++) {
       const dartsLeft = 3 - dartIdx;
-      const suggestion = getCheckoutSuggestion(rem, dartsLeft, outMode);
-      const nextLabel = suggestion ? suggestion.split(',')[0] : rem >= 60 ? 'T20' : 'T19';
+      let nextLabel: string;
+
+      if (!doubledIn) {
+        nextLabel = 'D20';
+      } else if (rem > 170) {
+        nextLabel = 'T20';
+      } else {
+        const suggestion = getCheckoutSuggestion(rem, dartsLeft, outMode);
+        nextLabel = suggestion ? suggestion.split(',')[0] : chooseSetupTarget(rem, outMode);
+      }
+
       const target = parseTargetLabel(nextLabel);
 
-      if (isCheckoutPossible(rem, 1, outMode)) {
+      if (doubledIn && isCheckoutPossible(rem, 1, outMode)) {
         hadCheckoutAttempt = true;
       }
 
       const thrown = simulateDartAtTarget(target, skill, rng);
+
+      if (!doubledIn) {
+        if (thrown.multiplier !== 'D') {
+          continue;
+        }
+        doubledIn = true;
+      }
+
       const nextRem = rem - thrown.points;
 
       if (nextRem === 0) {
@@ -163,6 +204,7 @@ export function generateBotVisit(
             score: remainingScore,
             dartsUsed: (dartIdx + 1) as 1 | 2 | 3,
             hadCheckoutAttempt: true,
+            isBust: false,
           };
         }
         // Finished on invalid multiplier -> Bust
@@ -170,6 +212,7 @@ export function generateBotVisit(
           score: 0,
           dartsUsed: 3,
           hadCheckoutAttempt: true,
+          isBust: true,
         };
       }
 
@@ -177,7 +220,8 @@ export function generateBotVisit(
         return {
           score: 0,
           dartsUsed: 3,
-          hadCheckoutAttempt: hadCheckoutAttempt || isCheckoutPossible(rem, 1, outMode),
+          hadCheckoutAttempt: hadCheckoutAttempt || (doubledIn && isCheckoutPossible(rem, 1, outMode)),
+          isBust: true,
         };
       }
 
@@ -189,6 +233,7 @@ export function generateBotVisit(
       score: totalScored,
       dartsUsed: 3,
       hadCheckoutAttempt,
+      isBust: false,
     };
   }
 
@@ -205,5 +250,6 @@ export function generateBotVisit(
     score,
     dartsUsed: 3,
     hadCheckoutAttempt: false,
+    isBust: false,
   };
 }

@@ -1,20 +1,28 @@
 import React, { useState } from 'react';
 import { useSettings } from '../hooks/useSettings';
+import { MAX_PLAYER_NAME_LENGTH } from '../lib/storage';
 
 interface AddPlayerFormProps {
-  onAddPlayer: (name: string) => void;
+  onAddPlayer: (name: string) => string | null;
 }
 
 const AddPlayerForm: React.FC<AddPlayerFormProps> = ({ onAddPlayer }) => {
   const [name, setName] = useState('');
+  const [error, setError] = useState<string | null>(null);
   const { playSound } = useSettings();
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = name.trim();
     if (!trimmed) return;
+    const err = onAddPlayer(trimmed);
+    if (err) {
+      setError(err);
+      playSound('bust', 'sfx');
+      return;
+    }
+    setError(null);
     playSound('click', 'ui');
-    onAddPlayer(trimmed);
     setName('');
   };
 
@@ -24,7 +32,11 @@ const AddPlayerForm: React.FC<AddPlayerFormProps> = ({ onAddPlayer }) => {
         <input
           type="text"
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          maxLength={MAX_PLAYER_NAME_LENGTH}
+          onChange={(e) => {
+            setError(null);
+            setName(e.target.value);
+          }}
           placeholder="Neuer Spielername"
           className="flex-grow bg-surface text-ink placeholder-ink-muted border border-line rounded-md px-3.5 py-2.5 min-h-[44px] focus:outline-none focus:border-accent"
         />
@@ -39,6 +51,9 @@ const AddPlayerForm: React.FC<AddPlayerFormProps> = ({ onAddPlayer }) => {
           <span>Hinzufügen</span>
         </button>
       </form>
+      {error && (
+        <p className="mt-2 text-xs font-semibold text-board-red">{error}</p>
+      )}
     </div>
   );
 };

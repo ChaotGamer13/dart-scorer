@@ -8,6 +8,7 @@ import { useSettings } from '../hooks/useSettings';
 interface VisitKeypadProps {
   remainingScore: number;
   outMode: OutMode;
+  requiresDoubleIn?: boolean;
   canUndo: boolean;
   disabled?: boolean;
   externalError?: string | null;
@@ -18,6 +19,7 @@ interface VisitKeypadProps {
 const VisitKeypad: React.FC<VisitKeypadProps> = ({
   remainingScore,
   outMode,
+  requiresDoubleIn = false,
   canUndo,
   disabled = false,
   externalError,
@@ -29,18 +31,22 @@ const VisitKeypad: React.FC<VisitKeypadProps> = ({
   const { playSound } = useSettings();
 
   const parsed = input === '' ? null : parseInt(input, 10);
-  const validation = parsed !== null ? isValidVisitScore(parsed) : { valid: true };
+  const validation =
+    parsed !== null ? isValidVisitScore(parsed, requiresDoubleIn) : { valid: true };
 
   const attemptSubmit = useCallback(
     (score: number) => {
       if (disabled) return;
-      const check = isValidVisitScore(score);
+      const check = isValidVisitScore(score, requiresDoubleIn);
       if (!check.valid) {
         playSound('bust', 'sfx');
         return;
       }
 
-      if (score === remainingScore && isCheckoutPossible(remainingScore, 3, outMode)) {
+      if (
+        score === remainingScore &&
+        isCheckoutPossible(remainingScore, 3, outMode, requiresDoubleIn)
+      ) {
         setPendingCheckoutScore(score);
         return;
       }
@@ -50,7 +56,7 @@ const VisitKeypad: React.FC<VisitKeypadProps> = ({
         setPendingCheckoutScore(null);
       }
     },
-    [disabled, onSubmitVisit, outMode, playSound, remainingScore]
+    [disabled, onSubmitVisit, outMode, playSound, remainingScore, requiresDoubleIn]
   );
 
   const handleDigit = useCallback(
@@ -81,11 +87,31 @@ const VisitKeypad: React.FC<VisitKeypadProps> = ({
   }, [disabled, playSound]);
 
   // Desktop keyboard support: 0-9, Backspace, Escape, Enter
+  // When checkout darts prompt is open, 1/2/3 confirm checkout with that dart count and Escape cancels it.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (disabled) return;
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+      if (pendingCheckoutScore !== null) {
+        if (e.key === '1' || e.key === '2' || e.key === '3') {
+          const darts = parseInt(e.key, 10) as 1 | 2 | 3;
+          if (isCheckoutPossible(remainingScore, darts, outMode, requiresDoubleIn)) {
+            e.preventDefault();
+            if (onSubmitVisit(pendingCheckoutScore, darts)) {
+              setInput('');
+              setPendingCheckoutScore(null);
+            }
+          }
+          return;
+        }
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          setPendingCheckoutScore(null);
+          return;
+        }
+      }
 
       if (e.key >= '0' && e.key <= '9') {
         e.preventDefault();
@@ -103,7 +129,19 @@ const VisitKeypad: React.FC<VisitKeypadProps> = ({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [attemptSubmit, disabled, handleBackspace, handleClear, handleDigit, parsed]);
+  }, [
+    attemptSubmit,
+    disabled,
+    handleBackspace,
+    handleClear,
+    handleDigit,
+    onSubmitVisit,
+    outMode,
+    parsed,
+    pendingCheckoutScore,
+    remainingScore,
+    requiresDoubleIn,
+  ]);
 
   const errorMessage = !validation.valid ? validation.reason : externalError;
 
@@ -136,7 +174,7 @@ const VisitKeypad: React.FC<VisitKeypadProps> = ({
           </span>
           <div className="flex gap-1.5">
             {([1, 2, 3] as const).map((darts) => {
-              const possible = isCheckoutPossible(remainingScore, darts, outMode);
+              const possible = isCheckoutPossible(remainingScore, darts, outMode, requiresDoubleIn);
               return (
                 <button
                   key={darts}

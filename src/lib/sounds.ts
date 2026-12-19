@@ -12,7 +12,7 @@ export type SoundCategory = 'ui' | 'sfx' | 'announcer';
 const audioCache: Partial<Record<SoundName, HTMLAudioElement>> = {};
 
 export function playSound(name: SoundName, volume = 1.0): void {
-  if (volume <= 0 || typeof Audio === 'undefined') return;
+  if (!Number.isFinite(volume) || volume <= 0 || typeof Audio === 'undefined') return;
 
   let sound = audioCache[name];
   if (!sound) {

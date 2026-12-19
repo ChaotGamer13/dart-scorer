@@ -4,6 +4,7 @@ import { registerSW } from 'virtual:pwa-register';
 import './index.css';
 import App from './App';
 import { SettingsProvider } from './context/SettingsContext';
+import ErrorBoundary from './components/ui/ErrorBoundary';
 
 // Register offline-first Service Worker for Desktop & Android PWA
 registerSW({ immediate: true });
@@ -15,8 +16,10 @@ if (!rootElement) {
 
 ReactDOM.createRoot(rootElement).render(
   <React.StrictMode>
-    <SettingsProvider>
-      <App />
-    </SettingsProvider>
+    <ErrorBoundary>
+      <SettingsProvider>
+        <App />
+      </SettingsProvider>
+    </ErrorBoundary>
   </React.StrictMode>
 );

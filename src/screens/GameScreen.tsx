@@ -1,35 +1,37 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
 import { InputMode, SpielerProfil, X01Config, X01MatchPlayerSummary } from '../types';
 import { PLAYER_ACCENT_COLORS } from '../lib/constants';
 import { getInModeLabel, getOutModeLabel } from '../lib/x01Engine';
-import { use501Game } from '../hooks/use501Game';
+import { useX01Game } from '../hooks/useX01Game';
 import { useSettings } from '../hooks/useSettings';
 import { useWakeLock } from '../hooks/useWakeLock';
+import { useUndoShortcut } from '../hooks/useUndoShortcut';
 import Keypad from '../components/Keypad';
 import VisitKeypad from '../components/VisitKeypad';
 import WinnerModal from '../components/WinnerModal';
 import LiveStats from '../components/LiveStats';
 import ConfirmationModal from '../components/ConfirmationModal';
+import DartSlotBar from '../components/ui/DartSlotBar';
 
 interface GameScreenProps {
   players: SpielerProfil[];
   config: X01Config;
+  onRecordMatch: (summary: X01MatchPlayerSummary[], winnerId: number) => void;
   onGameEnd: (summary: X01MatchPlayerSummary[], winnerId: number) => void;
   onBack: () => void;
 }
 
-const DartSlot: React.FC<{ display: string; index: number }> = ({ display, index }) => (
-  <div className="flex-1 min-w-[60px] h-11 sm:h-12 terminal-surface rounded-md flex items-center justify-center px-2">
-    <span className="text-base sm:text-lg font-black tabular-nums text-ink">
-      {display || <span className="text-ink-muted/40 font-normal text-xs">D{index + 1}</span>}
-    </span>
-  </div>
-);
-
-const GameScreen: React.FC<GameScreenProps> = ({ players, config, onGameEnd, onBack }) => {
+const GameScreen: React.FC<GameScreenProps> = ({
+  players,
+  config,
+  onRecordMatch,
+  onGameEnd,
+  onBack,
+}) => {
   const { settings } = useSettings();
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [inputMode, setInputMode] = useState<InputMode>(settings.defaultInputMode);
+  const savedMatchRef = useRef(false);
 
   const {
     engine,
@@ -50,23 +52,12 @@ const GameScreen: React.FC<GameScreenProps> = ({ players, config, onGameEnd, onB
     handleVisitSubmit,
     handleUndo,
     handleRematch,
-  } = use501Game(players, config);
+  } = useX01Game(players, config);
 
   const wakeLock = useWakeLock(settings.keepScreenAwake && winner === null);
+  const isModalOpen = showCancelModal || winner !== null;
 
-  // Global Ctrl+Z / Cmd+Z shortcut for multi-step Undo
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
-        if (canUndo && !winner) {
-          e.preventDefault();
-          handleUndo();
-        }
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [canUndo, handleUndo, winner]);
+  useUndoShortcut(!isModalOpen && canUndo, handleUndo);
 
   if (!currentPlayer) {
     return (
@@ -76,10 +67,6 @@ const GameScreen: React.FC<GameScreenProps> = ({ players, config, onGameEnd, onB
     );
   }
 
-  const displays = [
-    ...currentThrows.map((t) => t.display),
-    ...Array(Math.max(0, 3 - currentThrows.length)).fill(''),
-  ];
   const isBotTurn = Boolean(currentPlayer.isBot);
 
   return (
@@ -271,11 +258,7 @@ const GameScreen: React.FC<GameScreenProps> = ({ players, config, onGameEnd, onB
 
                 {/* 3-Dart Slots (in single-dart mode) or Keyboard Hint (in visit mode) */}
                 {inputMode === 'dart' ? (
-                  <div className="flex gap-1.5 w-48 sm:w-64">
-                    {displays.map((display, i) => (
-                      <DartSlot key={i} display={display} index={i} />
-                    ))}
-                  </div>
+                  <DartSlotBar throws={currentThrows} />
                 ) : (
                   <div className="hidden sm:flex items-center gap-2 text-[11px] font-semibold text-ink-muted">
                     <span>0–9 Eingabe</span>
@@ -299,15 +282,16 @@ const GameScreen: React.FC<GameScreenProps> = ({ players, config, onGameEnd, onB
                 onEndTurn={handleEndTurn}
                 throwsMade={currentThrows.length}
                 canUndo={canUndo}
-                disabled={isBotTurn}
+                disabled={isBotTurn || isModalOpen}
                 showEndTurnButton={!settings.autoAdvanceTurn || currentThrows.length > 0}
               />
             ) : (
               <VisitKeypad
                 remainingScore={liveStats.remainingScore}
                 outMode={config.outMode}
+                requiresDoubleIn={config.inMode === 'double' && !currentPlayer.hasDoubledIn}
                 canUndo={canUndo}
-                disabled={isBotTurn}
+                disabled={isBotTurn || isModalOpen}
                 externalError={visitError}
                 onSubmitVisit={handleVisitSubmit}
                 onUndo={handleUndo}
@@ -322,8 +306,22 @@ const GameScreen: React.FC<GameScreenProps> = ({ players, config, onGameEnd, onB
           winnerName={winner.name}
           winnerText={`gewinnt ${config.mode} (${winner.legsWon} ${winner.legsWon === 1 ? 'Leg' : 'Legs'})`}
           summary={matchSummary}
-          onRematch={handleRematch}
-          onClose={() => onGameEnd(matchSummary, winner.id)}
+          onRematch={() => {
+            if (!savedMatchRef.current) {
+              onRecordMatch(matchSummary, winner.id);
+              savedMatchRef.current = true;
+            }
+            savedMatchRef.current = false;
+            handleRematch();
+          }}
+          onClose={() => {
+            if (!savedMatchRef.current) {
+              savedMatchRef.current = true;
+              onGameEnd(matchSummary, winner.id);
+            } else {
+              onBack();
+            }
+          }}
         />
       )}
 

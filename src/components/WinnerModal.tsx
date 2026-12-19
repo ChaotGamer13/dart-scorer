@@ -1,5 +1,6 @@
 import React from 'react';
 import { X01MatchPlayerSummary } from '../types';
+import BaseModal from './ui/BaseModal';
 
 interface WinnerModalProps {
   winnerName: string;
@@ -21,8 +22,13 @@ const WinnerModal: React.FC<WinnerModalProps> = ({
     : null;
 
   return (
-    <div className="fixed inset-0 bg-black/80 flex justify-center items-center z-50 p-4">
-      <div className="terminal-panel border-2 border-board-green rounded-lg p-6 w-full max-w-lg text-center">
+    <BaseModal
+      isOpen={true}
+      ariaLabel={`Gewinner: ${winnerName}`}
+      closeOnEscape={false}
+      backdropClassName="bg-black/80"
+      panelClassName="border-2 border-board-green max-w-lg text-center"
+    >
         <p className="text-xs font-bold text-board-green uppercase tracking-widest mb-1">
           Game Shot &amp; Match
         </p>
@@ -73,8 +79,7 @@ const WinnerModal: React.FC<WinnerModalProps> = ({
             Speichern &amp; Menü
           </button>
         </div>
-      </div>
-    </div>
+    </BaseModal>
   );
 };
 

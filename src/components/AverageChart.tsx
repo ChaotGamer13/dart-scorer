@@ -6,11 +6,15 @@ interface AverageChartProps {
 
 const AverageChart: React.FC<AverageChartProps> = ({ data }) => {
   const [tooltip, setTooltip] = useState<{
+    leftPx: number;
+    topPx: number;
+    placeBelow: boolean;
     x: number;
     y: number;
     value: number;
     index: number;
   } | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
 
   const width = 560;
@@ -57,19 +61,30 @@ const AverageChart: React.FC<AverageChartProps> = ({ data }) => {
 
   const handleMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {
     const svg = svgRef.current;
-    if (!svg || points.length === 0) return;
-    const rect = svg.getBoundingClientRect();
-    if (rect.width === 0) return;
+    const container = containerRef.current;
+    if (!svg || !container || points.length === 0) return;
+    const svgRect = svg.getBoundingClientRect();
+    const containerRect = container.getBoundingClientRect();
+    if (svgRect.width === 0 || svgRect.height === 0) return;
 
-    const svgX = ((e.clientX - rect.left) / rect.width) * width;
+    const svgX = ((e.clientX - svgRect.left) / svgRect.width) * width;
     const closestPoint = points.reduce((prev, curr) =>
       Math.abs(curr.x - svgX) < Math.abs(prev.x - svgX) ? curr : prev
     );
-    setTooltip(closestPoint);
+
+    const leftPx = svgRect.left - containerRect.left + (closestPoint.x / width) * svgRect.width;
+    const topPx = svgRect.top - containerRect.top + (closestPoint.y / height) * svgRect.height;
+
+    setTooltip({
+      ...closestPoint,
+      leftPx,
+      topPx,
+      placeBelow: closestPoint.y < height * 0.35,
+    });
   };
 
   return (
-    <div className="relative w-full h-full flex items-center">
+    <div ref={containerRef} className="relative w-full h-full flex items-center">
       <svg
         ref={svgRef}
         viewBox={`0 0 ${width} ${height}`}
@@ -146,11 +161,13 @@ const AverageChart: React.FC<AverageChartProps> = ({ data }) => {
 
       {tooltip && (
         <div
-          className="absolute text-center px-2.5 py-1 bg-canvas border border-line-strong text-ink text-xs rounded pointer-events-none tabular-nums"
+          className="absolute text-center px-2.5 py-1 bg-canvas border border-line-strong text-ink text-xs rounded pointer-events-none tabular-nums shadow-sm"
           style={{
-            left: `${(tooltip.x / width) * 100}%`,
-            top: `${(tooltip.y / height) * 100}%`,
-            transform: 'translate(-50%, -125%)',
+            left: `${tooltip.leftPx}px`,
+            top: `${tooltip.topPx}px`,
+            transform: tooltip.placeBelow
+              ? 'translate(-50%, 16%)'
+              : 'translate(-50%, -118%)',
           }}
         >
           <span className="text-ink-muted">Match {tooltip.index + 1}</span>

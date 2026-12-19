@@ -1,32 +1,34 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
 import { CricketConfig, SpielerProfil } from '../types';
 import { CRICKET_TARGETS } from '../lib/constants';
 import { useCricketGame } from '../hooks/useCricketGame';
 import { useSettings } from '../hooks/useSettings';
 import { useWakeLock } from '../hooks/useWakeLock';
+import { useUndoShortcut } from '../hooks/useUndoShortcut';
 import Keypad from '../components/Keypad';
 import WinnerModal from '../components/WinnerModal';
 import CricketScoreboard from '../components/CricketScoreboard';
 import ConfirmationModal from '../components/ConfirmationModal';
+import DartSlotBar from '../components/ui/DartSlotBar';
 
 interface CricketScreenProps {
   players: SpielerProfil[];
   config: CricketConfig;
+  onRecordMatch: (winnerId: number) => void;
   onGameEnd: (winnerId: number) => void;
   onBack: () => void;
 }
 
-const DartSlot: React.FC<{ display: string; index: number }> = ({ display, index }) => (
-  <div className="flex-1 min-w-[56px] h-10 sm:h-11 terminal-surface rounded-md flex items-center justify-center px-2">
-    <span className="text-base font-black tabular-nums text-ink">
-      {display || <span className="text-ink-muted/40 font-normal text-xs">D{index + 1}</span>}
-    </span>
-  </div>
-);
-
-const CricketScreen: React.FC<CricketScreenProps> = ({ players, config, onGameEnd, onBack }) => {
+const CricketScreen: React.FC<CricketScreenProps> = ({
+  players,
+  config,
+  onRecordMatch,
+  onGameEnd,
+  onBack,
+}) => {
   const { settings } = useSettings();
   const [showCancelModal, setShowCancelModal] = useState(false);
+  const savedMatchRef = useRef(false);
 
   const {
     playerStates,
@@ -42,20 +44,9 @@ const CricketScreen: React.FC<CricketScreenProps> = ({ players, config, onGameEn
   } = useCricketGame(players, config);
 
   const wakeLock = useWakeLock(settings.keepScreenAwake && winner === null);
+  const isModalOpen = showCancelModal || winner !== null;
 
-  // Global Ctrl+Z / Cmd+Z shortcut for Undo
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
-        if (canUndo && !winner) {
-          e.preventDefault();
-          handleUndo();
-        }
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [canUndo, handleUndo, winner]);
+  useUndoShortcut(!isModalOpen && canUndo, handleUndo);
 
   if (!currentPlayer) {
     return (
@@ -64,11 +55,6 @@ const CricketScreen: React.FC<CricketScreenProps> = ({ players, config, onGameEn
       </div>
     );
   }
-
-  const displays = [
-    ...currentThrows.map((t) => t.display),
-    ...Array(Math.max(0, 3 - currentThrows.length)).fill(''),
-  ];
 
   return (
     <div className="h-[100dvh] max-h-[100dvh] overflow-hidden flex flex-col bg-canvas text-ink p-2 sm:p-3 gap-2 safe-area">
@@ -151,11 +137,7 @@ const CricketScreen: React.FC<CricketScreenProps> = ({ players, config, onGameEn
                 {currentPlayer.name}
               </p>
             </div>
-            <div className="flex gap-1.5 w-48 sm:w-64">
-              {displays.map((display, i) => (
-                <DartSlot key={i} display={display} index={i} />
-              ))}
-            </div>
+            <DartSlotBar throws={currentThrows} compact />
           </div>
 
           <div className="flex-grow min-h-0">
@@ -166,6 +148,7 @@ const CricketScreen: React.FC<CricketScreenProps> = ({ players, config, onGameEn
               onEndTurn={handleEndTurn}
               throwsMade={currentThrows.length}
               canUndo={canUndo}
+              disabled={isModalOpen}
               allowedNumbers={CRICKET_TARGETS}
               showEndTurnButton={!settings.autoAdvanceTurn || currentThrows.length > 0}
             />
@@ -177,8 +160,22 @@ const CricketScreen: React.FC<CricketScreenProps> = ({ players, config, onGameEn
         <WinnerModal
           winnerName={winner.name}
           winnerText={`gewinnt Cricket (${config.variant === 'cutthroat' ? 'Cut-Throat' : 'Standard'}) mit ${winner.score} Punkten`}
-          onRematch={handleRematch}
-          onClose={() => onGameEnd(winner.id)}
+          onRematch={() => {
+            if (!savedMatchRef.current) {
+              onRecordMatch(winner.id);
+              savedMatchRef.current = true;
+            }
+            savedMatchRef.current = false;
+            handleRematch();
+          }}
+          onClose={() => {
+            if (!savedMatchRef.current) {
+              savedMatchRef.current = true;
+              onGameEnd(winner.id);
+            } else {
+              onBack();
+            }
+          }}
         />
       )}
 

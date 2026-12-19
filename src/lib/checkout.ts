@@ -174,45 +174,58 @@ const PRO_DOUBLE_OUT: Record<number, string> = {
   2: 'D1',
 };
 
-const ALL_TARGETS: TargetOption[] = (() => {
+const DOUBLE_TARGETS: TargetOption[] = (() => {
   const list: TargetOption[] = [];
-  // Prefer high singles/triples/doubles cleanly
-  for (let n = 20; n >= 1; n--) {
-    list.push({ label: `T${n}`, points: n * 3, isDouble: false, isTriple: true });
-  }
-  list.push({ label: 'Bull', points: 50, isDouble: true, isTriple: false });
-  list.push({ label: '25', points: 25, isDouble: false, isTriple: false });
   for (let n = 20; n >= 1; n--) {
     list.push({ label: `D${n}`, points: n * 2, isDouble: true, isTriple: false });
   }
+  list.push({ label: 'Bull', points: 50, isDouble: true, isTriple: false });
+  return list;
+})();
+
+const SINGLE_TARGETS: TargetOption[] = (() => {
+  const list: TargetOption[] = [];
   for (let n = 20; n >= 1; n--) {
     list.push({ label: `${n}`, points: n, isDouble: false, isTriple: false });
+  }
+  list.push({ label: '25', points: 25, isDouble: false, isTriple: false });
+  return list;
+})();
+
+const TRIPLE_TARGETS: TargetOption[] = (() => {
+  const list: TargetOption[] = [];
+  for (let n = 20; n >= 1; n--) {
+    list.push({ label: `T${n}`, points: n * 3, isDouble: false, isTriple: true });
   }
   return list;
 })();
 
-const isValidFinishTarget = (t: TargetOption, outMode: OutMode): boolean => {
-  if (outMode === 'double') return t.isDouble;
-  if (outMode === 'master') return t.isDouble || t.isTriple;
-  return true;
-};
+const ALL_TARGETS: TargetOption[] = [
+  ...TRIPLE_TARGETS,
+  ...DOUBLE_TARGETS,
+  ...SINGLE_TARGETS,
+];
 
 const FINISH_TARGETS_BY_MODE: Record<OutMode, TargetOption[]> = {
-  double: ALL_TARGETS.filter((t) => isValidFinishTarget(t, 'double')),
-  master: ALL_TARGETS.filter((t) => isValidFinishTarget(t, 'master')),
-  straight: ALL_TARGETS,
+  double: DOUBLE_TARGETS,
+  master: [...DOUBLE_TARGETS, ...TRIPLE_TARGETS],
+  straight: [...SINGLE_TARGETS, ...DOUBLE_TARGETS, ...TRIPLE_TARGETS],
 };
 
 /**
  * Checks whether a given remaining score can be finished in `dartsLeft` darts
- * under the specified OutMode.
+ * under the specified OutMode (and optional Double-In requirement).
  */
 export const isCheckoutPossible = (
   score: number,
   dartsLeft: number = 3,
-  outMode: OutMode = 'double'
+  outMode: OutMode = 'double',
+  requiresDoubleIn: boolean = false
 ): boolean => {
   if (score <= 0 || dartsLeft <= 0) return false;
+  if (requiresDoubleIn) {
+    return getCheckoutSuggestion(score, dartsLeft, outMode, true) !== '';
+  }
   if (outMode === 'double') {
     if (score < 2 || score > 170) return false;
     if (dartsLeft >= 3) return !BOGEY_DOUBLE_OUT_SCORES.has(score);
@@ -227,38 +240,45 @@ export const isCheckoutPossible = (
  */
 export const getPossibleCheckoutDartCounts = (
   score: number,
-  outMode: OutMode = 'double'
+  outMode: OutMode = 'double',
+  requiresDoubleIn: boolean = false
 ): (1 | 2 | 3)[] => {
   const counts: (1 | 2 | 3)[] = [];
-  if (isCheckoutPossible(score, 1, outMode)) counts.push(1);
-  if (isCheckoutPossible(score, 2, outMode)) counts.push(2);
-  if (isCheckoutPossible(score, 3, outMode)) counts.push(3);
+  if (isCheckoutPossible(score, 1, outMode, requiresDoubleIn)) counts.push(1);
+  if (isCheckoutPossible(score, 2, outMode, requiresDoubleIn)) counts.push(2);
+  if (isCheckoutPossible(score, 3, outMode, requiresDoubleIn)) counts.push(3);
   return counts;
 };
 
 /**
- * Returns a checkout suggestion respecting both `dartsLeft` (1..3) and `outMode`.
+ * Returns a checkout suggestion respecting `dartsLeft` (1..3), `outMode`,
+ * and optional `requiresDoubleIn`.
  * Returns an empty string if no finish is possible with the remaining darts.
  */
 export const getCheckoutSuggestion = (
   score: number,
   dartsLeft: number = 3,
-  outMode: OutMode = 'double'
+  outMode: OutMode = 'double',
+  requiresDoubleIn: boolean = false
 ): string => {
   if (score <= 0 || dartsLeft <= 0) return '';
   if (outMode === 'double' && (score < 2 || score > 170 || BOGEY_DOUBLE_OUT_SCORES.has(score))) {
+    return '';
+  }
+  if (requiresDoubleIn && (score < 2 || score > 170 || BOGEY_DOUBLE_OUT_SCORES.has(score))) {
     return '';
   }
   if (score > 180) return '';
 
   // Fast path: 1-dart finish
   const finishTargets = FINISH_TARGETS_BY_MODE[outMode];
-  const oneDart = finishTargets.find((t) => t.points === score);
+  const oneDartTargets = requiresDoubleIn ? DOUBLE_TARGETS : finishTargets;
+  const oneDart = oneDartTargets.find((t) => t.points === score);
   if (oneDart) return oneDart.label;
   if (dartsLeft === 1) return '';
 
-  // For Double-Out with 2 or 3 darts, prefer our curated pro table when route fits dartsLeft
-  if (outMode === 'double') {
+  // For Double-Out with 2 or 3 darts (when already doubled in), prefer curated pro routes
+  if (outMode === 'double' && !requiresDoubleIn) {
     const proRoute = PRO_DOUBLE_OUT[score];
     if (proRoute) {
       const steps = proRoute.split(',').length;
@@ -268,8 +288,10 @@ export const getCheckoutSuggestion = (
     }
   }
 
+  const firstDartTargets = requiresDoubleIn ? DOUBLE_TARGETS : ALL_TARGETS;
+
   // 2-dart search
-  for (const first of ALL_TARGETS) {
+  for (const first of firstDartTargets) {
     const rem = score - first.points;
     if (rem <= 0) continue;
     const second = finishTargets.find((t) => t.points === rem);
@@ -280,7 +302,7 @@ export const getCheckoutSuggestion = (
   if (dartsLeft === 2) return '';
 
   // 3-dart search
-  for (const first of ALL_TARGETS) {
+  for (const first of firstDartTargets) {
     const rem1 = score - first.points;
     if (rem1 <= 0) continue;
     for (const second of ALL_TARGETS) {

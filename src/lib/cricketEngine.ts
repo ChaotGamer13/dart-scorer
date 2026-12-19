@@ -120,13 +120,14 @@ export function applyCricketDart(
     const overflowHits = hits - addedMarks;
 
     active.marks[value] = prevMarks + addedMarks;
-    active.totalMarks += hits;
+    let effectiveMarks = addedMarks;
 
     if (overflowHits > 0 && nextPlayers.length > 1) {
       const openOpponents = nextPlayers.filter(
         (p, idx) => idx !== state.currentPlayerIndex && (p.marks[value] ?? 0) < 3
       );
       if (openOpponents.length > 0) {
+        effectiveMarks += overflowHits;
         const points = value * overflowHits;
         if (state.config.variant === 'cutthroat') {
           for (const opp of openOpponents) {
@@ -137,6 +138,8 @@ export function applyCricketDart(
         }
       }
     }
+
+    active.totalMarks += effectiveMarks;
   }
 
   const newThrows = [...state.currentThrows, dart];

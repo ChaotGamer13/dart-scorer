@@ -1,10 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { AppSettings, GameConfig, SpielerProfil, X01MatchPlayerSummary } from './types';
-import {
-  createEmptyStats,
-  loadPlayersFromStorage,
-  savePlayersToStorage,
-} from './lib/storage';
 import MainMenu from './screens/MainMenu';
 import ProfileManager from './screens/ProfileManager';
 import GameSetup from './screens/GameSetup';
@@ -15,6 +10,7 @@ import StatisticsScreen from './screens/StatisticsScreen';
 import WelcomeScreen from './screens/WelcomeScreen';
 import ConfirmationModal from './components/ConfirmationModal';
 import { useSettings } from './hooks/useSettings';
+import { useProfiles } from './hooks/useProfiles';
 
 type Screen = 'welcome' | 'main' | 'profiles' | 'settings' | 'setup' | 'bot-setup' | 'game' | 'stats';
 
@@ -24,47 +20,36 @@ interface ActiveGameState {
 }
 
 const App: React.FC = () => {
-  const [players, setPlayers] = useState<SpielerProfil[]>(() => loadPlayersFromStorage());
+  const {
+    players,
+    isHydrated,
+    storageError,
+    clearStorageError,
+    addPlayer,
+    updatePlayer,
+    deletePlayer,
+    importPlayers,
+    recordX01Match,
+    recordCricketMatch,
+  } = useProfiles();
+
   const [currentScreen, setCurrentScreen] = useState<Screen>(() =>
-    loadPlayersFromStorage().length === 0 ? 'welcome' : 'main'
+    players.length === 0 ? 'welcome' : 'main'
   );
   const [gameState, setGameState] = useState<ActiveGameState | null>(null);
   const [viewingPlayerId, setViewingPlayerId] = useState<number | null>(null);
   const [playerToDelete, setPlayerToDelete] = useState<SpielerProfil | null>(null);
   const { replaceSettings } = useSettings();
 
-  // Persist players whenever they change (safe under React StrictMode thanks to lazy initializer)
+  // Keep welcome screen synchronized with player count after hydration
   useEffect(() => {
-    savePlayersToStorage(players);
-  }, [players]);
-
-  // Keep welcome screen synchronized with player count
-  useEffect(() => {
+    if (!isHydrated) return;
     if (players.length === 0 && currentScreen !== 'welcome') {
       setCurrentScreen('welcome');
     } else if (players.length > 0 && currentScreen === 'welcome') {
       setCurrentScreen('main');
     }
-  }, [players.length, currentScreen]);
-
-  const handleAddPlayer = (name: string) => {
-    const trimmed = name.trim();
-    if (!trimmed) return;
-    if (players.some((p) => p.name.toLowerCase() === trimmed.toLowerCase())) {
-      window.alert('Ein Spieler mit diesem Namen existiert bereits.');
-      return;
-    }
-    const newPlayer: SpielerProfil = {
-      id: Date.now(),
-      name: trimmed,
-      statistiken: createEmptyStats(),
-    };
-    setPlayers((prev) => [...prev, newPlayer]);
-  };
-
-  const handleUpdatePlayer = (updatedPlayer: SpielerProfil) => {
-    setPlayers((prev) => prev.map((p) => (p.id === updatedPlayer.id ? updatedPlayer : p)));
-  };
+  }, [isHydrated, players.length, currentScreen]);
 
   const handleDeletePlayer = (id: number) => {
     const player = players.find((p) => p.id === id);
@@ -73,7 +58,7 @@ const App: React.FC = () => {
 
   const handleConfirmDelete = () => {
     if (!playerToDelete) return;
-    setPlayers((prev) => prev.filter((p) => p.id !== playerToDelete.id));
+    deletePlayer(playerToDelete.id);
     setPlayerToDelete(null);
   };
 
@@ -83,65 +68,21 @@ const App: React.FC = () => {
   };
 
   const handleGameEndX01 = (summary: X01MatchPlayerSummary[], winnerId: number) => {
-    setPlayers((prevPlayers) =>
-      prevPlayers.map((profile) => {
-        const matchData = summary.find((s) => s.id === profile.id && !s.isBot);
-        if (!matchData) return profile;
-
-        const prev = profile.statistiken;
-        const totalPointsScored = prev.totalPointsScored + matchData.matchPointsScored;
-        const totalDartsThrown = prev.totalDartsThrown + matchData.matchDartsThrown;
-        const checkoutVersuche = prev.checkoutVersuche + matchData.checkoutAttempts;
-        const checkoutTreffer = prev.checkoutTreffer + matchData.checkoutHits;
-
-        const threeDartAverage =
-          totalDartsThrown > 0 ? (totalPointsScored / totalDartsThrown) * 3 : prev.threeDartAverage;
-
-        const checkoutQuote =
-          checkoutVersuche > 0 ? (checkoutTreffer / checkoutVersuche) * 100 : prev.checkoutQuote;
-
-        return {
-          ...profile,
-          statistiken: {
-            gespielteSpiele: prev.gespielteSpiele + 1,
-            gewonneneSpiele: prev.gewonneneSpiele + (winnerId === profile.id ? 1 : 0),
-            x01Spiele: prev.x01Spiele + 1,
-            threeDartAverage,
-            totalPointsScored,
-            totalDartsThrown,
-            checkoutVersuche,
-            checkoutTreffer,
-            checkoutQuote,
-            anzahl180er: prev.anzahl180er + matchData.count180,
-            anzahl140Plus: prev.anzahl140Plus + matchData.count140Plus,
-            anzahl100Plus: prev.anzahl100Plus + matchData.count100Plus,
-            highestScore: Math.max(prev.highestScore, matchData.highestVisit),
-            highestCheckout: Math.max(prev.highestCheckout, matchData.highestCheckout),
-            averageHistory: [...prev.averageHistory.slice(-19), matchData.matchAverage],
-          },
-        };
-      })
-    );
+    recordX01Match(summary, winnerId);
     setGameState(null);
     setCurrentScreen('main');
   };
 
-  const handleGameEndCricket = (winnerId: number) => {
-    setPlayers((prevPlayers) =>
-      prevPlayers.map((profile) => {
-        const wasInGame = gameState?.players.some((p) => p.id === profile.id);
-        if (!wasInGame) return profile;
-        return {
-          ...profile,
-          statistiken: {
-            ...profile.statistiken,
-            gespielteSpiele: profile.statistiken.gespielteSpiele + 1,
-            gewonneneSpiele:
-              profile.statistiken.gewonneneSpiele + (winnerId === profile.id ? 1 : 0),
-          },
-        };
-      })
+  const handleRecordCricketMatch = (winnerId: number) => {
+    if (!gameState) return;
+    recordCricketMatch(
+      gameState.players.map((p) => p.id),
+      winnerId
     );
+  };
+
+  const handleGameEndCricket = (winnerId: number) => {
+    handleRecordCricketMatch(winnerId);
     setGameState(null);
     setCurrentScreen('main');
   };
@@ -150,7 +91,7 @@ const App: React.FC = () => {
     importedPlayers: SpielerProfil[],
     importedSettings?: Partial<AppSettings>
   ) => {
-    setPlayers(importedPlayers);
+    importPlayers(importedPlayers);
     if (importedSettings) {
       replaceSettings(importedSettings);
     }
@@ -166,6 +107,14 @@ const App: React.FC = () => {
     setCurrentScreen('main');
   };
 
+  if (!isHydrated) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-canvas text-ink-muted text-sm font-semibold">
+        Lade Dart Scorer Pro...
+      </div>
+    );
+  }
+
   const viewingPlayer =
     viewingPlayerId !== null ? players.find((p) => p.id === viewingPlayerId) ?? null : null;
 
@@ -173,7 +122,7 @@ const App: React.FC = () => {
 
   const renderScreen = () => {
     if (players.length === 0) {
-      return <WelcomeScreen onProfileCreate={handleAddPlayer} />;
+      return <WelcomeScreen onProfileCreate={addPlayer} />;
     }
 
     switch (currentScreen) {
@@ -181,8 +130,8 @@ const App: React.FC = () => {
         return (
           <ProfileManager
             players={players}
-            onAddPlayer={handleAddPlayer}
-            onUpdatePlayer={handleUpdatePlayer}
+            onAddPlayer={addPlayer}
+            onUpdatePlayer={updatePlayer}
             onDeletePlayer={handleDeletePlayer}
             onViewStats={handleViewStats}
             onBack={handleBackToMain}
@@ -213,6 +162,7 @@ const App: React.FC = () => {
               <GameScreen
                 players={gameState.players}
                 config={gameState.config}
+                onRecordMatch={recordX01Match}
                 onGameEnd={handleGameEndX01}
                 onBack={handleBackToMain}
               />
@@ -222,6 +172,7 @@ const App: React.FC = () => {
             <CricketScreen
               players={gameState.players}
               config={gameState.config}
+              onRecordMatch={handleRecordCricketMatch}
               onGameEnd={handleGameEndCricket}
               onBack={handleBackToMain}
             />
@@ -240,8 +191,8 @@ const App: React.FC = () => {
         return (
           <ProfileManager
             players={players}
-            onAddPlayer={handleAddPlayer}
-            onUpdatePlayer={handleUpdatePlayer}
+            onAddPlayer={addPlayer}
+            onUpdatePlayer={updatePlayer}
             onDeletePlayer={handleDeletePlayer}
             onViewStats={handleViewStats}
             onBack={handleBackToMain}
@@ -259,6 +210,22 @@ const App: React.FC = () => {
         isGameScreen ? '' : 'p-4 sm:p-6 safe-area'
       }`}
     >
+      {storageError && (
+        <div
+          role="alert"
+          className="flex-none max-w-5xl w-full mx-auto mb-3 px-3 py-2 rounded-md border border-board-red bg-board-red/15 text-board-red text-xs font-semibold flex items-center justify-between gap-2"
+        >
+          <span>{storageError}</span>
+          <button
+            type="button"
+            onClick={clearStorageError}
+            className="text-board-red hover:underline font-bold shrink-0"
+          >
+            Schließen
+          </button>
+        </div>
+      )}
+
       {!isGameScreen && players.length > 0 && (
         <header className="flex-none max-w-5xl w-full mx-auto flex items-center justify-between border-b border-line pb-3 mb-5">
           <div className="flex items-center gap-2.5">

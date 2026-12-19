@@ -8,6 +8,8 @@ import {
   X01_MODES,
 } from '../lib/constants';
 import { createBotProfile } from '../lib/botEngine';
+import ScreenHeader from '../components/ui/ScreenHeader';
+import ToggleSwitch from '../components/ui/ToggleSwitch';
 
 interface GameSetupProps {
   allPlayers: SpielerProfil[];
@@ -35,6 +37,20 @@ const GameSetup: React.FC<GameSetupProps> = ({
 
   const isX01 = typeof gameMode === 'number';
   const maxHumanPlayers = isX01 && botEnabled ? 3 : 4;
+
+  const handleModeChange = (mode: GameMode) => {
+    setGameMode(mode);
+    if (typeof mode === 'number' && botEnabled) {
+      setSelectedPlayers((prev) => prev.slice(0, 3));
+    }
+  };
+
+  const handleBotToggle = (enabled: boolean) => {
+    setBotEnabled(enabled);
+    if (enabled && isX01) {
+      setSelectedPlayers((prev) => prev.slice(0, 3));
+    }
+  };
 
   const handleSelectPlayer = (player: SpielerProfil) => {
     if (
@@ -83,22 +99,7 @@ const GameSetup: React.FC<GameSetupProps> = ({
 
   return (
     <div className="terminal-panel rounded-lg p-4 sm:p-6 max-w-5xl mx-auto flex flex-col w-full gap-5">
-      <div className="flex items-center justify-between border-b border-line pb-3">
-        <button
-          type="button"
-          onClick={onBack}
-          className="flex items-center gap-2 text-sm font-semibold text-ink-muted hover:text-ink transition-colors"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-          </svg>
-          <span>Menü</span>
-        </button>
-        <h2 className="text-base sm:text-lg font-black uppercase tracking-wider text-ink">
-          Match-Konfiguration
-        </h2>
-        <div className="w-14" />
-      </div>
+      <ScreenHeader backLabel="Menü" onBack={onBack} title="Match-Konfiguration" />
 
       {/* Mode Selector */}
       <div>
@@ -110,7 +111,7 @@ const GameSetup: React.FC<GameSetupProps> = ({
             <button
               key={mode}
               type="button"
-              onClick={() => setGameMode(mode)}
+              onClick={() => handleModeChange(mode)}
               className={`${segBtn(gameMode === mode)} tabular-nums`}
             >
               {mode}
@@ -118,7 +119,7 @@ const GameSetup: React.FC<GameSetupProps> = ({
           ))}
           <button
             type="button"
-            onClick={() => setGameMode(CRICKET_MODE)}
+            onClick={() => handleModeChange(CRICKET_MODE)}
             className={`col-span-2 sm:col-span-1 ${segBtn(gameMode === CRICKET_MODE)}`}
           >
             Cricket
@@ -193,15 +194,11 @@ const GameSetup: React.FC<GameSetupProps> = ({
               <span className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
                 Trainings-Bot
               </span>
-              <label className="relative inline-flex items-center cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={botEnabled}
-                  onChange={(e) => setBotEnabled(e.target.checked)}
-                  className="sr-only peer"
-                />
-                <div className="w-10 h-5 bg-line rounded-full peer peer-checked:after:translate-x-5 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-sisal after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-accent" />
-              </label>
+              <ToggleSwitch
+                checked={botEnabled}
+                onChange={handleBotToggle}
+                ariaLabel="Trainings-Bot aktivieren"
+              />
             </div>
             {botEnabled ? (
               <div>

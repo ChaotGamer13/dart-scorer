@@ -44,7 +44,7 @@ export interface X01Snapshot {
   currentThrows: DartThrow[];
   turnStartScore: number;
   turnStartDoubledIn: boolean;
-  turnHadCheckoutAttempt: boolean;
+  turnCheckoutAttempts: number;
   lastEvent: X01Event | null;
   matchWinnerId: number | null;
 }
@@ -87,7 +87,10 @@ export function formatDartDisplay(value: number, multiplier: Multiplier): string
   return `${value}`;
 }
 
-export function isValidVisitScore(score: number): VisitValidationResult {
+export function isValidVisitScore(
+  score: number,
+  requiresDoubleIn: boolean = false
+): VisitValidationResult {
   if (!Number.isInteger(score) || score < 0 || score > 180) {
     return { valid: false, reason: 'Score muss eine ganze Zahl zwischen 0 und 180 sein.' };
   }
@@ -95,6 +98,12 @@ export function isValidVisitScore(score: number): VisitValidationResult {
     return {
       valid: false,
       reason: `${score} ist mit 3 Darts mathematisch nicht möglich.`,
+    };
+  }
+  if (requiresDoubleIn && score > 0 && !isCheckoutPossible(score, 3, 'double')) {
+    return {
+      valid: false,
+      reason: `${score} ist bei Double-In mit 3 Darts nicht möglich.`,
     };
   }
   return { valid: true };
@@ -127,7 +136,7 @@ function cloneSnapshot(state: X01Snapshot): X01Snapshot {
     currentThrows: state.currentThrows.map((t) => ({ ...t })),
     turnStartScore: state.turnStartScore,
     turnStartDoubledIn: state.turnStartDoubledIn,
-    turnHadCheckoutAttempt: state.turnHadCheckoutAttempt,
+    turnCheckoutAttempts: state.turnCheckoutAttempts,
     lastEvent: state.lastEvent ? { ...state.lastEvent } : null,
     matchWinnerId: state.matchWinnerId,
   };
@@ -169,7 +178,7 @@ export function createInitialX01State(
     currentThrows: [],
     turnStartScore: config.mode,
     turnStartDoubledIn: config.inMode === 'straight',
-    turnHadCheckoutAttempt: false,
+    turnCheckoutAttempts: 0,
     lastEvent: null,
     matchWinnerId: null,
     history: [],
@@ -201,7 +210,7 @@ function advanceToNextPlayer(
     currentThrows: [],
     turnStartScore: nextPlayer.score,
     turnStartDoubledIn: nextPlayer.hasDoubledIn,
-    turnHadCheckoutAttempt: false,
+    turnCheckoutAttempts: 0,
     lastEvent,
     history: [...state.history, snapshot],
   };
@@ -267,7 +276,7 @@ function handleLegWon(
     currentThrows: [],
     turnStartScore: state.config.mode,
     turnStartDoubledIn: state.config.inMode === 'straight',
-    turnHadCheckoutAttempt: false,
+    turnCheckoutAttempts: 0,
     lastEvent: {
       type: 'leg_won',
       playerName: winner.name,
@@ -276,6 +285,36 @@ function handleLegWon(
     },
     history: [...state.history, snapshot],
   };
+}
+
+function applyDartBust(
+  state: X01EngineState,
+  currentPlayer: X01PlayerState,
+  newThrows: DartThrow[],
+  turnCheckoutAttempts: number,
+  snapshot: X01Snapshot
+): X01EngineState {
+  const dartsInTurn = newThrows.length;
+  const updatedPlayers = state.players.map((p, idx) =>
+    idx === state.currentPlayerIndex
+      ? {
+          ...p,
+          score: state.turnStartScore,
+          hasDoubledIn: state.turnStartDoubledIn,
+          legDartsThrown: p.legDartsThrown + dartsInTurn,
+          matchDartsThrown: p.matchDartsThrown + dartsInTurn,
+          checkoutAttempts: p.checkoutAttempts + turnCheckoutAttempts,
+          lastVisitDisplay: [...newThrows.map((t) => t.display), 'BUST'],
+          lastVisitTotal: 0,
+        }
+      : p
+  );
+  return advanceToNextPlayer(
+    state,
+    updatedPlayers,
+    { type: 'bust', playerName: currentPlayer.name },
+    snapshot
+  );
 }
 
 /**
@@ -309,12 +348,15 @@ export function applyDartThrow(
 
   const pointsBeforeDart = state.currentThrows.reduce((sum, t) => sum + t.points, 0);
   const scoreBeforeDart = state.turnStartScore - pointsBeforeDart;
-  const dartsLeftBeforeDart = MAX_THROWS_PER_TURN - state.currentThrows.length;
 
   // Was the player on a 1-dart finish before throwing this dart?
-  const wasOnFinishDart =
-    doubledInNow &&
-    isCheckoutPossible(scoreBeforeDart, 1, state.config.outMode);
+  const requiresDoubleInForDart = state.config.inMode === 'double' && !isDoubledInBeforeDart;
+  const wasOnFinishDart = isCheckoutPossible(
+    scoreBeforeDart,
+    1,
+    state.config.outMode,
+    requiresDoubleInForDart
+  );
 
   const dart: DartThrow = {
     value,
@@ -326,12 +368,7 @@ export function applyDartThrow(
   const newThrows = [...state.currentThrows, dart];
   const visitTotal = pointsBeforeDart + effectivePoints;
   const remaining = state.turnStartScore - visitTotal;
-  const hadCheckoutAttempt =
-    state.turnHadCheckoutAttempt ||
-    wasOnFinishDart ||
-    (doubledInNow &&
-      dartsLeftBeforeDart >= 1 &&
-      remaining === 0);
+  const turnCheckoutAttempts = state.turnCheckoutAttempts + (wasOnFinishDart ? 1 : 0);
 
   // Case 1: Exact 0 reached
   if (remaining === 0) {
@@ -348,7 +385,7 @@ export function applyDartThrow(
           legPointsScored: p.legPointsScored + visitTotal,
           matchDartsThrown: p.matchDartsThrown + dartsInTurn,
           matchPointsScored: p.matchPointsScored + visitTotal,
-          checkoutAttempts: p.checkoutAttempts + (hadCheckoutAttempt ? 1 : 0),
+          checkoutAttempts: p.checkoutAttempts + turnCheckoutAttempts,
           lastVisitDisplay: newThrows.map((t) => t.display),
           lastVisitTotal: visitTotal,
         };
@@ -362,55 +399,14 @@ export function applyDartThrow(
         newLegDarts,
         snapshot
       );
-    } else {
-      // Reached 0 without valid finishing multiplier (e.g. Single on Double-Out) -> BUST!
-      const dartsInTurn = newThrows.length;
-      const updatedPlayers = state.players.map((p, idx) =>
-        idx === state.currentPlayerIndex
-          ? {
-              ...p,
-              score: state.turnStartScore,
-              hasDoubledIn: state.turnStartDoubledIn,
-              legDartsThrown: p.legDartsThrown + dartsInTurn,
-              matchDartsThrown: p.matchDartsThrown + dartsInTurn,
-              checkoutAttempts: p.checkoutAttempts + (hadCheckoutAttempt ? 1 : 0),
-              lastVisitDisplay: [...newThrows.map((t) => t.display), 'BUST'],
-              lastVisitTotal: 0,
-            }
-          : p
-      );
-      return advanceToNextPlayer(
-        state,
-        updatedPlayers,
-        { type: 'bust', playerName: currentPlayer.name },
-        snapshot
-      );
     }
+    // Reached 0 without valid finishing multiplier (e.g. Single on Double-Out) -> BUST!
+    return applyDartBust(state, currentPlayer, newThrows, turnCheckoutAttempts, snapshot);
   }
 
   // Case 2: Bust (remaining < 0 or remaining === 1 on Double/Master-Out)
   if (isRemainingScoreBust(remaining, state.config.outMode)) {
-    const dartsInTurn = newThrows.length;
-    const updatedPlayers = state.players.map((p, idx) =>
-      idx === state.currentPlayerIndex
-        ? {
-            ...p,
-            score: state.turnStartScore,
-            hasDoubledIn: state.turnStartDoubledIn,
-            legDartsThrown: p.legDartsThrown + dartsInTurn,
-            matchDartsThrown: p.matchDartsThrown + dartsInTurn,
-            checkoutAttempts: p.checkoutAttempts + (hadCheckoutAttempt ? 1 : 0),
-            lastVisitDisplay: [...newThrows.map((t) => t.display), 'BUST'],
-            lastVisitTotal: 0,
-          }
-        : p
-    );
-    return advanceToNextPlayer(
-      state,
-      updatedPlayers,
-      { type: 'bust', playerName: currentPlayer.name },
-      snapshot
-    );
+    return applyDartBust(state, currentPlayer, newThrows, turnCheckoutAttempts, snapshot);
   }
 
   // Case 3: Normal dart (not bust, not checkout)
@@ -425,7 +421,7 @@ export function applyDartThrow(
         legPointsScored: p.legPointsScored + visitTotal,
         matchDartsThrown: p.matchDartsThrown + MAX_THROWS_PER_TURN,
         matchPointsScored: p.matchPointsScored + visitTotal,
-        checkoutAttempts: p.checkoutAttempts + (hadCheckoutAttempt ? 1 : 0),
+        checkoutAttempts: p.checkoutAttempts + turnCheckoutAttempts,
         lastVisitDisplay: newThrows.map((t) => t.display),
         lastVisitTotal: visitTotal,
       };
@@ -440,7 +436,7 @@ export function applyDartThrow(
   return {
     ...state,
     currentThrows: newThrows,
-    turnHadCheckoutAttempt: hadCheckoutAttempt,
+    turnCheckoutAttempts,
     lastEvent: null,
     history: [...state.history, snapshot],
   };
@@ -474,7 +470,7 @@ export function commitCurrentTurn(state: X01EngineState): X01EngineState {
       legPointsScored: p.legPointsScored + visitTotal,
       matchDartsThrown: p.matchDartsThrown + dartsInTurn,
       matchPointsScored: p.matchPointsScored + visitTotal,
-      checkoutAttempts: p.checkoutAttempts + (state.turnHadCheckoutAttempt ? 1 : 0),
+      checkoutAttempts: p.checkoutAttempts + state.turnCheckoutAttempts,
       lastVisitDisplay: state.currentThrows.map((t) => t.display),
       lastVisitTotal: visitTotal,
     };
@@ -488,12 +484,12 @@ export function commitCurrentTurn(state: X01EngineState): X01EngineState {
 
 /**
  * Applies a fast 3-dart visit total (0..180) with full validation of impossible scores,
- * checkout rules, and exact darts used on checkout (1..3).
+ * Double-In constraints, checkout rules, and exact darts used on checkout (1..3).
  */
 export function applyVisitScore(
   state: X01EngineState,
   visitScore: number,
-  options?: { dartsUsed?: 1 | 2 | 3; hadCheckoutAttempt?: boolean }
+  options?: { dartsUsed?: 1 | 2 | 3; hadCheckoutAttempt?: boolean; isBust?: boolean }
 ): { state: X01EngineState; error?: string } {
   if (state.matchWinnerId !== null) {
     return { state, error: 'Das Match ist bereits beendet.' };
@@ -505,24 +501,49 @@ export function applyVisitScore(
     };
   }
 
-  const validation = isValidVisitScore(visitScore);
+  const currentPlayer = state.players[state.currentPlayerIndex];
+  if (!currentPlayer) return { state };
+
+  if (options?.isBust === true) {
+    const snapshot = cloneSnapshot(state);
+    const updatedPlayers = state.players.map((p, idx) =>
+      idx === state.currentPlayerIndex
+        ? {
+            ...p,
+            legDartsThrown: p.legDartsThrown + MAX_THROWS_PER_TURN,
+            matchDartsThrown: p.matchDartsThrown + MAX_THROWS_PER_TURN,
+            checkoutAttempts: p.checkoutAttempts + (options.hadCheckoutAttempt ? 1 : 0),
+            lastVisitDisplay: ['BUST'],
+            lastVisitTotal: 0,
+          }
+        : p
+    );
+    return {
+      state: advanceToNextPlayer(
+        state,
+        updatedPlayers,
+        { type: 'bust', playerName: currentPlayer.name },
+        snapshot
+      ),
+    };
+  }
+
+  const requiresDoubleIn = state.config.inMode === 'double' && !currentPlayer.hasDoubledIn;
+
+  const validation = isValidVisitScore(visitScore, requiresDoubleIn);
   if (!validation.valid) {
     return { state, error: validation.reason };
   }
 
-  const currentPlayer = state.players[state.currentPlayerIndex];
-  if (!currentPlayer) return { state };
-
-  // Check if Double-In prevents scoring 180/odd etc.? In visit mode, if score > 0 and Double-In, we allow it (player doubled in).
   const remaining = currentPlayer.score - visitScore;
 
   // Check checkout validity if remaining === 0
   if (remaining === 0) {
     const dartsUsed = options?.dartsUsed ?? 3;
-    if (!isCheckoutPossible(currentPlayer.score, dartsUsed, state.config.outMode)) {
+    if (!isCheckoutPossible(currentPlayer.score, dartsUsed, state.config.outMode, requiresDoubleIn)) {
       return {
         state,
-        error: `${currentPlayer.score} kann im Modus "${state.config.outMode}" nicht mit ${dartsUsed} Dart(s) gecheckt werden.`,
+        error: `${currentPlayer.score} kann im Modus "${state.config.outMode}"${requiresDoubleIn ? ' mit Double-In' : ''} nicht mit ${dartsUsed} Dart(s) gecheckt werden.`,
       };
     }
 
@@ -558,8 +579,9 @@ export function applyVisitScore(
   }
 
   const snapshot = cloneSnapshot(state);
-  const wasInCheckoutRange = isCheckoutPossible(currentPlayer.score, 3, state.config.outMode);
-  const checkoutAttempt = options?.hadCheckoutAttempt ?? wasInCheckoutRange;
+  const wasOnOneDartFinish =
+    !requiresDoubleIn && isCheckoutPossible(currentPlayer.score, 1, state.config.outMode);
+  const checkoutAttempt = options?.hadCheckoutAttempt ?? wasOnOneDartFinish;
 
   // Bust check
   if (isRemainingScoreBust(remaining, state.config.outMode)) {
