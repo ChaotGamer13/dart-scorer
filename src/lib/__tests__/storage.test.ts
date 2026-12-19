@@ -391,5 +391,17 @@ describe('storage & webBridge', () => {
         },
       })
     ).toBeNull();
+
+    // JDC Challenge history sanitization (caps at 20 entries, clamps 0..5000)
+    const jdcClean = sanitizeSettings(
+      {
+        jdcBestScore: 720,
+        jdcHistory: [-10, Number.NaN, ...Array.from({ length: 25 }, (_, i) => i * 20), 9999],
+      },
+      defaultSettings
+    );
+    expect(jdcClean.jdcBestScore).toBe(720);
+    expect(jdcClean.jdcHistory).toHaveLength(20);
+    expect(jdcClean.jdcHistory?.[19]).toBe(5000);
   });
 });

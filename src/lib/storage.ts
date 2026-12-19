@@ -131,6 +131,16 @@ export function sanitizeSettings(
     atcBestDarts: hasOwn('atcBestDarts')
       ? clampNumber(obj.atcBestDarts, 0, 10000, fallback.atcBestDarts ?? 0, true)
       : (fallback.atcBestDarts ?? 0),
+    jdcBestScore: hasOwn('jdcBestScore')
+      ? clampNumber(obj.jdcBestScore, 0, 5000, fallback.jdcBestScore ?? 0, true)
+      : (fallback.jdcBestScore ?? 0),
+    jdcHistory:
+      hasOwn('jdcHistory') && Array.isArray(obj.jdcHistory)
+        ? obj.jdcHistory
+            .filter((n): n is number => typeof n === 'number' && Number.isFinite(n))
+            .map((n) => Math.max(0, Math.min(5000, Math.round(n))))
+            .slice(-20)
+        : (fallback.jdcHistory ?? []),
   };
 }
 
@@ -153,6 +163,8 @@ export const defaultSettings: AppSettings = {
   bobs27BestRound: 0,
   bobs27BestCompletionRate: 0,
   atcBestDarts: 0,
+  jdcBestScore: 0,
+  jdcHistory: [],
 };
 
 export function createEmptyStats(): Statistiken {

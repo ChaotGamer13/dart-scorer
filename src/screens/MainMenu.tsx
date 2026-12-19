@@ -6,7 +6,7 @@ import { BotIcon, GameIcon, ProfileIcon, SettingsIcon, TargetIcon } from '../com
 
 interface MainMenuProps {
   onNavigate: (
-    screen: 'setup' | 'bot-setup' | 'checkout-trainer' | 'bobs27' | 'profiles' | 'settings'
+    screen: 'setup' | 'bot-setup' | 'checkout-trainer' | 'bobs27' | 'jdc' | 'profiles' | 'settings'
   ) => void;
   resumableMatchLabel?: string | null;
   onResumeMatch?: () => void;
@@ -68,7 +68,7 @@ const MainMenu: React.FC<MainMenuProps> = ({
   const { t } = useI18n();
 
   const handleNavigation = (
-    screen: 'setup' | 'bot-setup' | 'checkout-trainer' | 'bobs27' | 'profiles' | 'settings'
+    screen: 'setup' | 'bot-setup' | 'checkout-trainer' | 'bobs27' | 'jdc' | 'profiles' | 'settings'
   ) => {
     playSound('click', 'ui');
     onNavigate(screen);
@@ -100,8 +100,12 @@ const MainMenu: React.FC<MainMenuProps> = ({
       } else if (e.key === '5') {
         e.preventDefault();
         playSound('click', 'ui');
-        onNavigate('profiles');
+        onNavigate('jdc');
       } else if (e.key === '6') {
+        e.preventDefault();
+        playSound('click', 'ui');
+        onNavigate('profiles');
+      } else if (e.key === '7') {
         e.preventDefault();
         playSound('click', 'ui');
         onNavigate('settings');
@@ -195,8 +199,8 @@ const MainMenu: React.FC<MainMenuProps> = ({
         />
       </div>
 
-      {/* Secondary data, Bob's 27 & system row */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      {/* Secondary training, data & system row */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <MenuTile
           onClick={() => handleNavigation('bobs27')}
           icon={<TargetIcon />}
@@ -206,10 +210,18 @@ const MainMenu: React.FC<MainMenuProps> = ({
           subtitle={t('menu.bobs27.subtitle')}
         />
         <MenuTile
+          onClick={() => handleNavigation('jdc')}
+          icon={<TargetIcon />}
+          tag={t('menu.jdc.tag')}
+          shortcut={isDesktop ? '5' : undefined}
+          title={t('menu.jdc.title')}
+          subtitle={t('menu.jdc.subtitle')}
+        />
+        <MenuTile
           onClick={() => handleNavigation('profiles')}
           icon={<ProfileIcon />}
           tag={t('menu.profiles.tag')}
-          shortcut={isDesktop ? '5' : undefined}
+          shortcut={isDesktop ? '6' : undefined}
           title={t('menu.profiles.title')}
           subtitle={t('menu.profiles.subtitle')}
         />
@@ -217,7 +229,7 @@ const MainMenu: React.FC<MainMenuProps> = ({
           onClick={() => handleNavigation('settings')}
           icon={<SettingsIcon />}
           tag={t('menu.settings.tag')}
-          shortcut={isDesktop ? '6' : undefined}
+          shortcut={isDesktop ? '7' : undefined}
           title={t('menu.settings.title')}
           subtitle={isDesktop ? t('menu.settings.subtitleDesktop') : t('menu.settings.subtitleWeb')}
         />

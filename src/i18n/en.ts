@@ -69,7 +69,7 @@ export const en = {
   // Main menu
   'menu.dashboardTag': 'Tournament Control Center',
   'menu.dashboardTitle': 'Ready to throw.',
-  'menu.dashboardSubtitle': 'Select a mode with your mouse or keys 1–6.',
+  'menu.dashboardSubtitle': 'Select a mode with your mouse or keys 1–7.',
   'menu.resumeLabel': 'Active Match Found',
   'menu.play.tag': 'Match',
   'menu.play.title': 'Start Match',
@@ -83,6 +83,9 @@ export const en = {
   'menu.bobs27.tag': 'Training',
   'menu.bobs27.title': "Bob's 27",
   'menu.bobs27.subtitle': 'Doubles practice (D1–Bull) starting at 27 points',
+  'menu.jdc.tag': 'Training',
+  'menu.jdc.title': 'JDC Challenge',
+  'menu.jdc.subtitle': '57-dart course: Shanghai 10–15, Doubles & Shanghai 15–20',
   'menu.profiles.tag': 'Data',
   'menu.profiles.title': 'Profiles & Stats',
   'menu.profiles.subtitle': 'Players, 3-Dart Avg, Cricket MPR & match history',
@@ -346,6 +349,27 @@ export const en = {
   'atc.abortTitle': 'Abort Around the Clock?',
   'atc.abortMessage': 'Do you want to end the current match? Progress will be lost.',
   'atc.loading': 'Loading Around the Clock...',
+
+  // JDC Challenge
+  'jdc.title': 'JDC Challenge',
+  'jdc.phase1': 'Phase 1 · Shanghai 10–15',
+  'jdc.phase2': 'Phase 2 · Doubles (D1–Bull)',
+  'jdc.phase3': 'Phase 3 · Shanghai 15–20',
+  'jdc.shanghaiBonus': 'SHANGHAI! +100',
+  'jdc.completed': 'Challenge Complete!',
+  'jdc.grade': 'Grade',
+  'jdc.totalScore': 'Total Score',
+  'jdc.historyTitle': 'History (last {count} attempts)',
+  'jdc.historyEmpty': 'Complete at least 1 attempt to track your progress.',
+  'jdc.playAgain': 'Play Again',
+  'jdc.grade.green': 'Green',
+  'jdc.grade.purple': 'Purple',
+  'jdc.grade.yellow': 'Yellow',
+  'jdc.grade.white': 'White',
+  'jdc.grade.red': 'Red',
+  'jdc.grade.blue': 'Blue',
+  'jdc.grade.brown': 'Brown',
+  'jdc.grade.black': 'Black',
 } as const;
 
 export type TranslationKey = keyof typeof en;

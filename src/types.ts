@@ -28,6 +28,8 @@ export interface AppSettings {
   bobs27BestRound?: number;
   bobs27BestCompletionRate?: number;
   atcBestDarts?: number;
+  jdcBestScore?: number;
+  jdcHistory?: number[];
 }
 
 export interface Statistiken {

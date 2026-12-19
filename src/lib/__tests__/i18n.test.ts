@@ -128,4 +128,39 @@ describe('i18n helpers & persistence', () => {
     expect(translate('en', 'atc.fastTrack')).toBe('Fast-Track');
     expect(translate('de', 'atc.fastTrack')).toBe('Fast-Track');
   });
+
+  it('provides EN and DE translations for JDC Challenge keys', () => {
+    const keys = [
+      'menu.jdc.tag',
+      'menu.jdc.title',
+      'menu.jdc.subtitle',
+      'jdc.title',
+      'jdc.phase1',
+      'jdc.phase2',
+      'jdc.phase3',
+      'jdc.shanghaiBonus',
+      'jdc.completed',
+      'jdc.grade',
+      'jdc.totalScore',
+      'jdc.historyTitle',
+      'jdc.historyEmpty',
+      'jdc.playAgain',
+      'jdc.grade.green',
+      'jdc.grade.purple',
+      'jdc.grade.yellow',
+      'jdc.grade.white',
+      'jdc.grade.red',
+      'jdc.grade.blue',
+      'jdc.grade.brown',
+      'jdc.grade.black',
+    ] as const;
+
+    for (const key of keys) {
+      expect(translate('en', key)).not.toBe(key);
+      expect(translate('de', key)).not.toBe(key);
+    }
+
+    expect(translate('en', 'jdc.title')).toBe('JDC Challenge');
+    expect(translate('de', 'jdc.title')).toBe('JDC Challenge');
+  });
 });
