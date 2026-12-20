@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { CricketConfig, CricketMatchPlayerSummary, SpielerProfil } from '../types';
 import { CRICKET_TARGETS } from '../lib/constants';
 import { CricketEngineState } from '../lib/cricketEngine';
+import { buildMatchCardFromCricket } from '../lib/matchCard';
 import { buildCricketScoreboardState } from '../lib/scoreboard';
 import { getPlatformBridge } from '../platform';
 import { useCricketGame } from '../hooks/useCricketGame';
@@ -36,7 +37,7 @@ const CricketScreen: React.FC<CricketScreenProps> = ({
   onBack,
 }) => {
   const { settings } = useSettings();
-  const { t } = useI18n();
+  const { language, t } = useI18n();
   const [showCancelModal, setShowCancelModal] = useState(false);
   const savedMatchRef = useRef(false);
 
@@ -185,6 +186,15 @@ const CricketScreen: React.FC<CricketScreenProps> = ({
           winnerText={t('game.winsCricket', {
             variant: config.variant === 'cutthroat' ? t('common.cutthroat') : t('common.standard'),
             score: winner.score,
+          })}
+          matchCardData={buildMatchCardFromCricket({
+            summary: matchSummary,
+            winnerId: winner.id,
+            variantLabel:
+              config.variant === 'cutthroat' ? t('common.cutthroat') : t('common.standard'),
+            playedAtIso: new Date().toISOString(),
+            accentColor: settings.accentColor,
+            language,
           })}
           showRotateStarterToggle={players.length > 1}
           onRematch={(rotateStarter) => {

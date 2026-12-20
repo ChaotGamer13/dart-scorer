@@ -8,6 +8,7 @@ import {
   undoKillerAction,
 } from '../lib/killerEngine';
 import { buildKillerScoreboardState } from '../lib/scoreboard';
+import { buildMatchCardFromParty } from '../lib/matchCard';
 import { getPlatformBridge } from '../platform';
 import { useSettings } from '../hooks/useSettings';
 import { useUndoShortcut } from '../hooks/useUndoShortcut';
@@ -35,7 +36,7 @@ const KillerScreen: React.FC<KillerScreenProps> = ({
   onBack,
 }) => {
   const { settings, playSound } = useSettings();
-  const { t } = useI18n();
+  const { language, t } = useI18n();
   const [engine, setEngine] = useState<KillerEngineState>(() =>
     initialEngineState ? initialEngineState : createInitialKillerState(players, config)
   );
@@ -219,6 +220,28 @@ const KillerScreen: React.FC<KillerScreenProps> = ({
         <WinnerModal
           winnerName={winner.name}
           winnerText={t('killer.winsKiller')}
+          matchCardData={buildMatchCardFromParty({
+            modeLabel: 'Killer',
+            winnerName: winner.name,
+            scoreline: `${winner.lives} / ${config.maxLives}`,
+            playedAtIso: new Date().toISOString(),
+            accentColor: settings.accentColor,
+            language,
+            participants: [...engine.players]
+              .sort((a, b) =>
+                a.id === winner.id ? -1 : b.id === winner.id ? 1 : b.lives - a.lives
+              )
+              .map((p) => ({
+                id: p.id,
+                name: p.name,
+                isWinner: p.id === winner.id,
+                primaryScore: String(p.lives),
+                stats: [
+                  { key: 'target', value: String(p.number) },
+                  { key: 'lives', value: `${p.lives}/${config.maxLives}` },
+                ],
+              })),
+          })}
           showRotateStarterToggle={false}
           onRematch={handleRematch}
           onClose={onBack}

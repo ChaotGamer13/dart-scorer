@@ -10,6 +10,7 @@ import {
   undoShanghaiAction,
 } from '../lib/shanghaiEngine';
 import { buildShanghaiScoreboardState } from '../lib/scoreboard';
+import { buildMatchCardFromParty } from '../lib/matchCard';
 import { getPlatformBridge } from '../platform';
 import { useSettings } from '../hooks/useSettings';
 import { useUndoShortcut } from '../hooks/useUndoShortcut';
@@ -37,7 +38,7 @@ const ShanghaiScreen: React.FC<ShanghaiScreenProps> = ({
   onBack,
 }) => {
   const { settings, playSound } = useSettings();
-  const { t } = useI18n();
+  const { language, t } = useI18n();
   const [engine, setEngine] = useState<ShanghaiEngineState>(() =>
     initialEngineState ? initialEngineState : createInitialShanghaiState(players, config)
   );
@@ -233,6 +234,24 @@ const ShanghaiScreen: React.FC<ShanghaiScreenProps> = ({
                 ? t('shanghai.winsShanghai', { score: winner?.score ?? 0 })
                 : t('shanghai.winsPoints', { score: winner?.score ?? 0 })
           }
+          matchCardData={buildMatchCardFromParty({
+            modeLabel: `Shanghai · ${config.range === 'high' ? 'High' : 'Classic'}`,
+            winnerName:
+              engine.winReason === 'draw' ? t('shanghai.draw') : winner?.name ?? '—',
+            scoreline: String(winner?.score ?? 0),
+            playedAtIso: new Date().toISOString(),
+            accentColor: settings.accentColor,
+            language,
+            participants: [...engine.players]
+              .sort((a, b) => b.score - a.score)
+              .map((p) => ({
+                id: p.id,
+                name: p.name,
+                isWinner: engine.winReason !== 'draw' && p.id === winner?.id,
+                primaryScore: String(p.score),
+                stats: [{ key: 'score', value: String(p.score) }],
+              })),
+          })}
           showRotateStarterToggle={false}
           onRematch={handleRematch}
           onClose={onBack}

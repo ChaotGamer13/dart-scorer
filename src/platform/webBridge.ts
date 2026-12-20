@@ -94,6 +94,22 @@ export const webBridge: PlatformBridge = {
   async exportBackup(jsonContent, suggestedFileName) {
     return exportJsonFile(jsonContent, suggestedFileName);
   },
+  async exportImage(blob, suggestedFileName): Promise<SaveResult> {
+    try {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = suggestedFileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      return { ok: true };
+    } catch (error) {
+      console.error('Failed to export PNG image', error);
+      return { ok: false, error: 'Bilddatei konnte nicht gespeichert werden.' };
+    }
+  },
   supportsScoreboard: false,
   async openScoreboardWindow() {
     return { ok: false, error: 'Zweitmonitor-Scoreboard ist nur in der Desktop-App verfügbar.' };

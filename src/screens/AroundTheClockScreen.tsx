@@ -12,6 +12,7 @@ import {
   undoAtcAction,
 } from '../lib/aroundTheClockEngine';
 import { buildAtcScoreboardState } from '../lib/scoreboard';
+import { buildMatchCardFromParty } from '../lib/matchCard';
 import { getPlatformBridge } from '../platform';
 import { useSettings } from '../hooks/useSettings';
 import { useUndoShortcut } from '../hooks/useUndoShortcut';
@@ -39,7 +40,7 @@ const AroundTheClockScreen: React.FC<AroundTheClockScreenProps> = ({
   onBack,
 }) => {
   const { settings, updateSetting, playSound } = useSettings();
-  const { t } = useI18n();
+  const { language, t } = useI18n();
   const [engine, setEngine] = useState<AtcEngineState>(() =>
     initialEngineState ? initialEngineState : createInitialAtcState(players, config)
   );
@@ -265,6 +266,28 @@ const AroundTheClockScreen: React.FC<AroundTheClockScreenProps> = ({
           winnerText={t('atc.winsAtc', {
             darts: winner.dartsThrown,
             rate: getAtcHitRate(winner).toFixed(1),
+          })}
+          matchCardData={buildMatchCardFromParty({
+            modeLabel: `Around The Clock · ${config.variant.toUpperCase()}`,
+            winnerName: winner.name,
+            scoreline: `${winner.dartsThrown} D`,
+            playedAtIso: new Date().toISOString(),
+            accentColor: settings.accentColor,
+            language,
+            participants: [...engine.players]
+              .sort((a, b) =>
+                a.id === winner.id ? -1 : b.id === winner.id ? 1 : a.dartsThrown - b.dartsThrown
+              )
+              .map((p) => ({
+                id: p.id,
+                name: p.name,
+                isWinner: p.id === winner.id,
+                primaryScore: `${p.dartsThrown} D`,
+                stats: [
+                  { key: 'darts', value: String(p.dartsThrown) },
+                  { key: 'hitRate', value: `${getAtcHitRate(p).toFixed(1)}%` },
+                ],
+              })),
           })}
           showRotateStarterToggle={false}
           onRematch={handleRematch}

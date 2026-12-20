@@ -340,4 +340,39 @@ describe('i18n helpers & persistence', () => {
     expect(translate('de', 'stats.doublesFavorite')).toBe('Lieblingsdoppel');
     expect(translate('de', 'stats.doublesPractice')).toBe('Trainings-Doppel');
   });
+
+  it('provides EN and DE translations for Match Card export keys', () => {
+    const keys = [
+      'matchCard.savePng',
+      'matchCard.copyImage',
+      'matchCard.saving',
+      'matchCard.copiedToast',
+      'matchCard.savedToast',
+      'matchCard.copyUnsupported',
+      'matchCard.exportError',
+      'matchCard.winnerBadge',
+      'matchCard.brandSubtitle',
+      'matchCard.avg',
+      'matchCard.first9',
+      'matchCard.coPct',
+      'matchCard.count180',
+      'matchCard.bestCo',
+      'matchCard.mpr',
+      'matchCard.marks',
+      'matchCard.score',
+      'matchCard.darts',
+      'matchCard.legs',
+      'matchCard.sets',
+    ] as const;
+
+    for (const key of keys) {
+      expect(translate('en', key)).not.toBe(key);
+      expect(translate('de', key)).not.toBe(key);
+    }
+
+    expect(translate('de', 'matchCard.savePng')).toBe('Als PNG speichern');
+    expect(translate('en', 'matchCard.savePng')).toBe('Save as PNG');
+    expect(translate('de', 'matchCard.copyImage')).toBe('In Zwischenablage kopieren');
+    expect(translate('en', 'matchCard.copyImage')).toBe('Copy to Clipboard');
+  });
 });

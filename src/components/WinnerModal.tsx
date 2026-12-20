@@ -1,12 +1,15 @@
 import React, { useState } from 'react';
 import { X01MatchPlayerSummary } from '../types';
+import { MatchCardData } from '../lib/matchCard';
 import { useI18n } from '../hooks/useI18n';
 import BaseModal from './ui/BaseModal';
+import MatchCardExportButtons from './MatchCardExportButtons';
 
 interface WinnerModalProps {
   winnerName: string;
   winnerText?: string;
   summary?: X01MatchPlayerSummary[];
+  matchCardData?: MatchCardData;
   showRotateStarterToggle?: boolean;
   onRematch?: (rotateStarter: boolean) => void;
   onClose: () => void;
@@ -16,6 +19,7 @@ const WinnerModal: React.FC<WinnerModalProps> = ({
   winnerName,
   winnerText,
   summary,
+  matchCardData,
   showRotateStarterToggle = true,
   onRematch,
   onClose,
@@ -74,6 +78,12 @@ const WinnerModal: React.FC<WinnerModalProps> = ({
                 </div>
               </div>
             ))}
+          </div>
+        )}
+
+        {matchCardData && (
+          <div className="mb-4">
+            <MatchCardExportButtons data={matchCardData} />
           </div>
         )}
 
