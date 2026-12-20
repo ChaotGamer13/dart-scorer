@@ -1,10 +1,14 @@
 import { CricketConfig, DartThrow, Multiplier, SpielerProfil } from '../types';
 import { CRICKET_TARGETS, MAX_THROWS_PER_TURN, MAX_UNDO_HISTORY } from './constants';
 import { formatDartDisplay, getDartPoints, isValidSingleDart } from './x01Engine';
+import { PlayerAvatarIcon } from './playerProfileMeta';
 
 export interface CricketPlayerState {
   id: number;
   name: string;
+  nickname?: string;
+  avatarIcon?: PlayerAvatarIcon;
+  accentColor?: string;
   isBot?: boolean;
   botTargetMpr?: number;
   score: number;
@@ -64,6 +68,9 @@ export function createInitialCricketState(
     players: profiles.map((p) => ({
       id: p.id,
       name: p.name,
+      nickname: p.nickname,
+      avatarIcon: p.avatarIcon,
+      accentColor: p.accentColor,
       isBot: p.isBot,
       botTargetMpr: p.botTargetMpr,
       score: 0,

@@ -3,6 +3,12 @@ import { Multiplier } from '../types';
 import { useSettings } from '../hooks/useSettings';
 import { useIsDesktop } from '../hooks/usePlatform';
 import { useI18n } from '../hooks/useI18n';
+import {
+  DEFAULT_KEYBINDINGS,
+  formatKeyComboLabel,
+  isEditableEventTarget,
+  matchesKeybinding,
+} from '../lib/keybindings';
 
 interface KeypadProps {
   onThrow: (value: number, multiplier: Multiplier) => void;
@@ -35,9 +41,10 @@ const Keypad: React.FC<KeypadProps> = ({
 }) => {
   const [multiplier, setMultiplier] = useState<Multiplier>('S');
   const [keyBuffer, setKeyBuffer] = useState<string>('');
-  const { playSound } = useSettings();
+  const { settings, playSound } = useSettings();
   const isDesktop = useIsDesktop();
   const { t } = useI18n();
+  const bindings = settings.keybindings ?? DEFAULT_KEYBINDINGS;
 
   const handleNumberClick = useCallback(
     (value: number) => {
@@ -76,27 +83,35 @@ const Keypad: React.FC<KeypadProps> = ({
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (disabled) return;
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (isEditableEventTarget(e.target)) return;
 
       const key = e.key.toLowerCase();
-      if (key === 's') {
+      if (matchesKeybinding(e, bindings.single)) {
         e.preventDefault();
         playSound('click', 'ui');
         setMultiplier('S');
-      } else if (key === 'd') {
+        return;
+      } else if (matchesKeybinding(e, bindings.double)) {
         e.preventDefault();
         handleMultiplierClick('D');
-      } else if (key === 't') {
+        return;
+      } else if (matchesKeybinding(e, bindings.triple)) {
         e.preventDefault();
         handleMultiplierClick('T');
-      } else if (key === 'm') {
+        return;
+      } else if (matchesKeybinding(e, bindings.miss)) {
         e.preventDefault();
         if (throwsMade < 3) handleAction(onMiss);
-      } else if (key === 'b') {
+        return;
+      } else if (matchesKeybinding(e, bindings.bull)) {
         e.preventDefault();
         handleNumberClick(25);
-      } else if (e.key >= '0' && e.key <= '9' && throwsMade < 3) {
+        return;
+      }
+
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+      if (e.key >= '0' && e.key <= '9' && throwsMade < 3) {
         e.preventDefault();
         playSound('click', 'ui');
         setKeyBuffer((prev) => {
@@ -132,6 +147,11 @@ const Keypad: React.FC<KeypadProps> = ({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
+    bindings.bull,
+    bindings.double,
+    bindings.miss,
+    bindings.single,
+    bindings.triple,
     disabled,
     handleAction,
     handleMultiplierClick,
@@ -185,7 +205,7 @@ const Keypad: React.FC<KeypadProps> = ({
           }`}
         >
           <span>{t('common.double')}</span>
-          {isDesktop && <span className="kbd-badge">D</span>}
+          {isDesktop && <span className="kbd-badge">{formatKeyComboLabel(bindings.double)}</span>}
         </button>
         <button
           type="button"
@@ -198,7 +218,7 @@ const Keypad: React.FC<KeypadProps> = ({
           }`}
         >
           <span>{t('common.triple')}</span>
-          {isDesktop && <span className="kbd-badge">T</span>}
+          {isDesktop && <span className="kbd-badge">{formatKeyComboLabel(bindings.triple)}</span>}
         </button>
         <button
           type="button"
@@ -212,7 +232,7 @@ const Keypad: React.FC<KeypadProps> = ({
           }`}
         >
           <span>{multiplier === 'D' ? t('common.bull50') : t('common.bull25')}</span>
-          {isDesktop && <span className="kbd-badge">B</span>}
+          {isDesktop && <span className="kbd-badge">{formatKeyComboLabel(bindings.bull)}</span>}
         </button>
       </div>
 
@@ -262,28 +282,28 @@ const Keypad: React.FC<KeypadProps> = ({
           className={`${baseKey} min-h-[42px] sm:min-h-[46px] text-sm uppercase tracking-wider text-ink-muted gap-1.5`}
         >
           <span>{t('common.miss')}</span>
-          {isDesktop && <span className="kbd-badge">M</span>}
+          {isDesktop && <span className="kbd-badge">{formatKeyComboLabel(bindings.miss)}</span>}
         </button>
         <button
           type="button"
           onClick={() => handleAction(onUndo)}
           disabled={!canUndo}
-          title={`${t('common.undo')} (Ctrl+Z)`}
+          title={`${t('common.undo')} (${formatKeyComboLabel(bindings.undo)})`}
           className="min-h-[42px] sm:min-h-[46px] rounded-md border border-board-amber bg-board-amber/15 hover:bg-board-amber/25 active:scale-[0.98] text-board-amber font-black uppercase tracking-wider text-xs sm:text-sm flex items-center justify-center gap-1 transition-all duration-100 disabled:opacity-30 disabled:cursor-not-allowed"
         >
           <span>{t('common.undo')}</span>
-          {isDesktop && <span className="kbd-badge">^Z</span>}
+          {isDesktop && <span className="kbd-badge">{formatKeyComboLabel(bindings.undo)}</span>}
         </button>
         {onRedo && (
           <button
             type="button"
             onClick={() => handleAction(onRedo)}
             disabled={!canRedo}
-            title={`${t('common.redo')} (Ctrl+Y / Ctrl+Shift+Z)`}
+            title={`${t('common.redo')} (${formatKeyComboLabel(bindings.redo)})`}
             className="min-h-[42px] sm:min-h-[46px] rounded-md border border-accent bg-accent/15 hover:bg-accent/25 active:scale-[0.98] text-accent font-black uppercase tracking-wider text-xs sm:text-sm flex items-center justify-center gap-1 transition-all duration-100 disabled:opacity-30 disabled:cursor-not-allowed"
           >
             <span className="truncate">{t('common.redo')}</span>
-            {isDesktop && <span className="kbd-badge">^Y</span>}
+            {isDesktop && <span className="kbd-badge">{formatKeyComboLabel(bindings.redo)}</span>}
           </button>
         )}
         {showEndTurnButton && (

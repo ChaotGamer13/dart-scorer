@@ -2,6 +2,8 @@ import React from 'react';
 import { SpielerProfil } from '../types';
 import { useSettings } from '../hooks/useSettings';
 import { useI18n } from '../hooks/useI18n';
+import { getPlayerDisplayColor } from '../lib/playerProfileMeta';
+import PlayerAvatar from './ui/PlayerAvatar';
 
 interface PlayerCardProps {
   player: SpielerProfil;
@@ -70,7 +72,21 @@ const PlayerCard: React.FC<PlayerCardProps> = ({ player, onEdit, onDelete, onVie
       onClick={() => onViewStats(player)}
     >
       <div className="flex items-center justify-between gap-2 min-w-0">
-        <h3 className="text-lg font-black text-ink truncate">{player.name}</h3>
+        <div className="flex items-center gap-2.5 min-w-0">
+          <PlayerAvatar
+            icon={player.avatarIcon}
+            color={getPlayerDisplayColor(player, player.id)}
+            size="md"
+          />
+          <div className="min-w-0">
+            <h3 className="text-lg font-black text-ink truncate leading-tight">{player.name}</h3>
+            {player.nickname && (
+              <p className="text-xs font-semibold text-ink-muted truncate italic">
+                &ldquo;{player.nickname}&rdquo;
+              </p>
+            )}
+          </div>
+        </div>
         <span className="text-[10px] font-bold uppercase tracking-wider text-ink-muted shrink-0 tabular-nums">
           {player.statistiken.gespielteSpiele} {t('profiles.games')}
         </span>

@@ -12,6 +12,8 @@ import { sanitizeDoubleStats, sanitizeSegmentHits } from './dartboardStats';
 import { sanitizeCustomSegmentBests } from './customSegmentEngine';
 import { sanitizeTournamentState } from './tournamentEngine';
 import { sanitizeLeagueState } from './leagueEngine';
+import { DEFAULT_KEYBINDINGS, sanitizeKeybindings } from './keybindings';
+import { sanitizeAvatarIcon, sanitizeNickname, sanitizePlayerColor } from './playerProfileMeta';
 
 export const PLAYERS_STORAGE_KEY = 'dart-scorer-players';
 export const SETTINGS_STORAGE_KEY = 'dart-scorer-settings';
@@ -158,6 +160,9 @@ export function sanitizeSettings(
         ? sanitizeLeagueState(obj.activeLeague)
         : null
       : (fallback.activeLeague ?? null),
+    keybindings: hasOwn('keybindings')
+      ? sanitizeKeybindings(obj.keybindings, DEFAULT_KEYBINDINGS)
+      : sanitizeKeybindings(fallback.keybindings, DEFAULT_KEYBINDINGS),
   };
 }
 
@@ -185,6 +190,7 @@ export const defaultSettings: AppSettings = {
   customSegmentBests: {},
   activeTournament: null,
   activeLeague: null,
+  keybindings: { ...DEFAULT_KEYBINDINGS },
 };
 
 export function createEmptyStats(): Statistiken {
@@ -285,9 +291,16 @@ export function normalizePlayer(raw: unknown): SpielerProfil | null {
       ? Math.round(rawBestLeg)
       : null;
 
+  const nickname = sanitizeNickname(obj.nickname);
+  const avatarIcon = sanitizeAvatarIcon(obj.avatarIcon);
+  const accentColor = sanitizePlayerColor(obj.accentColor);
+
   return {
     id: Math.round(obj.id),
     name: trimmedName,
+    ...(nickname ? { nickname } : {}),
+    ...(avatarIcon ? { avatarIcon } : {}),
+    ...(accentColor ? { accentColor } : {}),
     statistiken: {
       gespielteSpiele,
       gewonneneSpiele,

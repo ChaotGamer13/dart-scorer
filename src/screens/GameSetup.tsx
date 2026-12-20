@@ -23,6 +23,8 @@ import {
 } from '../lib/constants';
 import { assignRandomKillerNumbers, hasUniqueKillerNumbers } from '../lib/killerEngine';
 import { createBotProfile } from '../lib/botEngine';
+import { getPlayerDisplayColor } from '../lib/playerProfileMeta';
+import PlayerAvatar from '../components/ui/PlayerAvatar';
 import {
   CRICKET_BOT_MAX_MPR,
   CRICKET_BOT_MIN_MPR,
@@ -642,7 +644,21 @@ const GameSetup: React.FC<GameSetupProps> = ({
                       disabled={selectedPlayers.length >= maxHumanPlayers}
                       className="w-full min-h-[42px] text-left bg-panel hover:border-accent border border-line px-3 py-2 rounded-md transition-colors flex justify-between items-center disabled:opacity-35"
                     >
-                      <span className="font-bold text-sm text-ink">{player.name}</span>
+                      <span className="flex items-center gap-2 min-w-0">
+                        <PlayerAvatar
+                          icon={player.avatarIcon}
+                          color={getPlayerDisplayColor(player, player.id)}
+                          size="xs"
+                        />
+                        <span className="flex flex-col min-w-0">
+                          <span className="font-bold text-sm text-ink truncate">{player.name}</span>
+                          {player.nickname && (
+                            <span className="text-[11px] text-ink-muted italic truncate">
+                              &ldquo;{player.nickname}&rdquo;
+                            </span>
+                          )}
+                        </span>
+                      </span>
                       <span className="text-xs text-ink-muted tabular-nums">
                         Ø {player.statistiken.threeDartAverage.toFixed(1)}
                       </span>
@@ -678,8 +694,23 @@ const GameSetup: React.FC<GameSetupProps> = ({
                     key={player.id}
                     className="w-full min-h-[42px] flex justify-between items-center gap-2 bg-panel border border-line px-3 py-2 rounded-md"
                   >
-                    <span className="font-bold text-sm text-ink tabular-nums truncate">
-                      {idx + 1}. {player.name}
+                    <span className="flex items-center gap-2 min-w-0">
+                      <span className="text-xs font-bold text-ink-muted tabular-nums shrink-0">
+                        {idx + 1}.
+                      </span>
+                      <PlayerAvatar
+                        icon={player.avatarIcon}
+                        color={getPlayerDisplayColor(player, idx)}
+                        size="xs"
+                      />
+                      <span className="flex flex-col min-w-0">
+                        <span className="font-bold text-sm text-ink truncate">{player.name}</span>
+                        {player.nickname && (
+                          <span className="text-[11px] text-ink-muted italic truncate">
+                            &ldquo;{player.nickname}&rdquo;
+                          </span>
+                        )}
+                      </span>
                     </span>
                     <div className="flex items-center gap-1 shrink-0">
                       {selectedPlayers.length >= 2 && (

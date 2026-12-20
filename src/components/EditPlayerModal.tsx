@@ -1,8 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import { SpielerProfil, Statistiken } from '../types';
 import { MAX_PLAYER_NAME_LENGTH } from '../lib/storage';
+import {
+  MAX_PLAYER_NICKNAME_LENGTH,
+  PLAYER_AVATAR_ICONS,
+  PLAYER_PROFILE_COLORS,
+  getPlayerDisplayColor,
+  sanitizeNickname,
+} from '../lib/playerProfileMeta';
 import { useI18n } from '../hooks/useI18n';
 import BaseModal from './ui/BaseModal';
+import PlayerAvatar from './ui/PlayerAvatar';
 
 interface EditPlayerModalProps {
   player: SpielerProfil;
@@ -101,6 +109,9 @@ const EditPlayerModal: React.FC<EditPlayerModalProps> = ({ player, onUpdate, onC
     const err = onUpdate({
       ...formData,
       name: trimmedName,
+      nickname: sanitizeNickname(formData.nickname),
+      avatarIcon: formData.avatarIcon,
+      accentColor: formData.accentColor,
       statistiken: {
         ...s,
         gespielteSpiele,
@@ -154,6 +165,74 @@ const EditPlayerModal: React.FC<EditPlayerModalProps> = ({ player, onUpdate, onC
               }}
               className="w-full bg-surface text-ink border border-line rounded-md px-3 py-2 focus:outline-none focus:border-accent"
             />
+          </div>
+
+          <div className="mb-4">
+            <label htmlFor="edit-player-nickname" className="block text-xs font-bold uppercase tracking-wider text-ink-muted mb-1">
+              {t('edit.nickname')}
+            </label>
+            <input
+              type="text"
+              id="edit-player-nickname"
+              maxLength={MAX_PLAYER_NICKNAME_LENGTH}
+              placeholder={t('edit.nicknamePlaceholder')}
+              value={formData.nickname ?? ''}
+              onChange={(e) => {
+                setError(null);
+                setFormData((prev) => ({ ...prev, nickname: e.target.value }));
+              }}
+              className="w-full bg-surface text-ink border border-line rounded-md px-3 py-2 focus:outline-none focus:border-accent"
+            />
+          </div>
+
+          <div className="mb-4">
+            <span className="block text-xs font-bold uppercase tracking-wider text-ink-muted mb-1.5">
+              {t('edit.avatarIcon')}
+            </span>
+            <div className="grid grid-cols-6 gap-1.5">
+              {PLAYER_AVATAR_ICONS.map((icon) => {
+                const selected = (formData.avatarIcon ?? 'target') === icon;
+                const displayColor = getPlayerDisplayColor(formData, player.id);
+                return (
+                  <button
+                    key={icon}
+                    type="button"
+                    onClick={() => setFormData((prev) => ({ ...prev, avatarIcon: icon }))}
+                    aria-label={icon}
+                    className={`flex items-center justify-center p-1.5 rounded-md border transition-colors ${
+                      selected
+                        ? 'border-accent bg-accent/15 ring-1 ring-accent'
+                        : 'border-line bg-surface hover:bg-surface-hover'
+                    }`}
+                  >
+                    <PlayerAvatar icon={icon} color={displayColor} size="sm" />
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="mb-4">
+            <span className="block text-xs font-bold uppercase tracking-wider text-ink-muted mb-1.5">
+              {t('edit.playerColor')}
+            </span>
+            <div className="flex flex-wrap gap-2">
+              {PLAYER_PROFILE_COLORS.map((hex) => {
+                const selected = getPlayerDisplayColor(formData, player.id).toLowerCase() === hex;
+                return (
+                  <button
+                    key={hex}
+                    type="button"
+                    aria-label={hex}
+                    onClick={() => setFormData((prev) => ({ ...prev, accentColor: hex }))}
+                    className={`h-8 w-8 rounded-full border-2 transition-transform ${
+                      selected ? 'scale-110 border-ink ring-2 ring-accent' : 'border-line hover:scale-105'
+                    }`}
+                    style={{ backgroundColor: hex }}
+                  />
+                );
+              })}
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

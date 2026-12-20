@@ -5,6 +5,8 @@ import { getPlatformBridge } from '../platform';
 import { useFullscreenToggle } from '../hooks/usePlatform';
 import { useI18n } from '../hooks/useI18n';
 import CricketMark from '../components/CricketMark';
+import PlayerAvatar from '../components/ui/PlayerAvatar';
+import { getPlayerDisplayColor } from '../lib/playerProfileMeta';
 
 const ScoreboardScreen: React.FC = () => {
   const [state, setState] = useState<ScoreboardStatePayload>({ mode: 'idle' });
@@ -210,13 +212,27 @@ const ScoreboardScreen: React.FC = () => {
                 >
                   <div className="flex items-start justify-between gap-4">
                     <div className="min-w-0">
-                      <p
-                        className={`text-3xl lg:text-4xl font-black truncate ${
-                          isActive ? 'text-ink' : 'text-ink-muted'
-                        }`}
-                      >
-                        {p.name}
-                      </p>
+                      <div className="flex items-center gap-3 min-w-0">
+                        <PlayerAvatar
+                          icon={p.avatarIcon}
+                          color={getPlayerDisplayColor(p, idx)}
+                          size="lg"
+                        />
+                        <div className="min-w-0">
+                          <p
+                            className={`text-3xl lg:text-4xl font-black truncate ${
+                              isActive ? 'text-ink' : 'text-ink-muted'
+                            }`}
+                          >
+                            {p.name}
+                          </p>
+                          {p.nickname && (
+                            <p className="text-base font-semibold text-ink-muted italic truncate">
+                              &ldquo;{p.nickname}&rdquo;
+                            </p>
+                          )}
+                        </div>
+                      </div>
                       <p className="text-lg font-bold text-ink-muted tabular-nums mt-1">
                         Ø {p.matchAverage.toFixed(1)} · {p.legDartsThrown}D
                         {p.lastVisitDisplay.length > 0 && (
@@ -320,6 +336,11 @@ const ScoreboardScreen: React.FC = () => {
                       }`}
                     >
                       <p className="text-2xl lg:text-3xl font-black truncate flex items-center justify-center gap-2">
+                        <PlayerAvatar
+                          icon={p.avatarIcon}
+                          color={getPlayerDisplayColor(p, p.id)}
+                          size="sm"
+                        />
                         <span>{p.name}</span>
                         {p.isBot && (
                           <span className="text-[11px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-accent/20 border border-accent text-accent shrink-0">

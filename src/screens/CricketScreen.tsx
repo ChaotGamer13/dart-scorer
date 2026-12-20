@@ -16,6 +16,8 @@ import CricketScoreboard from '../components/CricketScoreboard';
 import ConfirmationModal from '../components/ConfirmationModal';
 import DartSlotBar from '../components/ui/DartSlotBar';
 import WakeLockIcon from '../components/ui/WakeLockIcon';
+import PlayerAvatar from '../components/ui/PlayerAvatar';
+import { getPlayerDisplayColor } from '../lib/playerProfileMeta';
 
 interface CricketScreenProps {
   players: SpielerProfil[];
@@ -130,6 +132,11 @@ const CricketScreen: React.FC<CricketScreenProps> = ({
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
+                      <PlayerAvatar
+                        icon={p.avatarIcon}
+                        color={getPlayerDisplayColor(p, p.id)}
+                        size="xs"
+                      />
                       <p className="font-bold text-sm text-ink truncate">{p.name}</p>
                       {p.isBot && (
                         <span className="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-accent/20 border border-accent text-accent shrink-0">
@@ -137,6 +144,11 @@ const CricketScreen: React.FC<CricketScreenProps> = ({
                         </span>
                       )}
                     </div>
+                    {p.nickname && (
+                      <p className="text-[11px] text-ink-muted italic truncate">
+                        &ldquo;{p.nickname}&rdquo;
+                      </p>
+                    )}
                     <p className="text-[11px] text-ink-muted tabular-nums">MPR {mpr}</p>
                   </div>
                   <span

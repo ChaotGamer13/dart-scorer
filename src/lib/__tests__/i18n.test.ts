@@ -380,4 +380,35 @@ describe('i18n helpers & persistence', () => {
     expect(translate('en', 'common.redo')).toBe('Redo');
     expect(translate('de', 'common.redo')).toBe('Wiederholen');
   });
+
+  it('provides EN and DE translations for keybindings and player profile metadata keys', () => {
+    const keys = [
+      'settings.keybindings',
+      'settings.keybindingsDesc',
+      'settings.keybindingsPresetNumpad',
+      'settings.keybindingsReset',
+      'settings.keybindingsListening',
+      'settings.keybindingsConflict',
+      'settings.keyAction.single',
+      'settings.keyAction.double',
+      'settings.keyAction.triple',
+      'settings.keyAction.bull',
+      'settings.keyAction.miss',
+      'settings.keyAction.undo',
+      'settings.keyAction.redo',
+      'edit.nickname',
+      'edit.nicknamePlaceholder',
+      'edit.avatarIcon',
+      'edit.playerColor',
+    ] as const;
+
+    for (const key of keys) {
+      expect(translate('en', key)).not.toBe(key);
+      expect(translate('de', key)).not.toBe(key);
+    }
+
+    expect(translate('de', 'settings.keybindings')).toBe('Tastatur- & Numpad-Belegung');
+    expect(translate('en', 'settings.keybindings')).toBe('Keyboard & Numpad Bindings');
+    expect(translate('de', 'settings.keybindingsConflict', { key: 'T', action: 'Triple' })).toContain('T');
+  });
 });

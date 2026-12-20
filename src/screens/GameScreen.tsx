@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { InputMode, SpielerProfil, X01Config, X01MatchPlayerSummary } from '../types';
 import { PLAYER_ACCENT_COLORS } from '../lib/constants';
+import { getPlayerDisplayColor } from '../lib/playerProfileMeta';
+import PlayerAvatar from '../components/ui/PlayerAvatar';
 import { getInModeLabel, getOutModeLabel, X01EngineState } from '../lib/x01Engine';
 import { buildMatchCardFromX01 } from '../lib/matchCard';
 import { ScoreboardX01TournamentContext, buildX01ScoreboardState } from '../lib/scoreboard';
@@ -100,8 +102,9 @@ const GameScreen: React.FC<GameScreenProps> = ({
   const isSetPlay = setsToWin > 1;
   const isBotTurn = Boolean(currentPlayer.isBot);
   const currentPlayerIdx = gamePlayers.findIndex((p) => p.id === currentPlayer.id);
-  const currentAccentHex =
-    PLAYER_ACCENT_COLORS[(currentPlayerIdx >= 0 ? currentPlayerIdx : 0) % PLAYER_ACCENT_COLORS.length];
+  const currentAccentHex = currentPlayer.accentColor
+    ? getPlayerDisplayColor(currentPlayer, currentPlayerIdx >= 0 ? currentPlayerIdx : 0)
+    : PLAYER_ACCENT_COLORS[(currentPlayerIdx >= 0 ? currentPlayerIdx : 0) % PLAYER_ACCENT_COLORS.length];
   const currentAvg =
     currentPlayer.matchDartsThrown > 0
       ? ((currentPlayer.matchPointsScored / currentPlayer.matchDartsThrown) * 3).toFixed(1)
@@ -238,6 +241,11 @@ const GameScreen: React.FC<GameScreenProps> = ({
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
+                      <PlayerAvatar
+                        icon={p.avatarIcon}
+                        color={getPlayerDisplayColor(p, currentPlayerIdx >= 0 ? currentPlayerIdx : 0)}
+                        size="xs"
+                      />
                       <span
                         className={`font-bold text-sm truncate ${
                           isActive ? 'text-ink' : 'text-ink-muted'
@@ -282,9 +290,23 @@ const GameScreen: React.FC<GameScreenProps> = ({
                   <p className="text-[10px] font-bold uppercase tracking-widest text-accent">
                     {t('game.atOche')}
                   </p>
-                  <h2 className="text-2xl xl:text-3xl font-black text-ink truncate leading-tight mt-0.5">
-                    {currentPlayer.name}
-                  </h2>
+                  <div className="flex items-center gap-2.5 mt-0.5 min-w-0">
+                    <PlayerAvatar
+                      icon={currentPlayer.avatarIcon}
+                      color={currentAccentHex}
+                      size="md"
+                    />
+                    <div className="min-w-0">
+                      <h2 className="text-2xl xl:text-3xl font-black text-ink truncate leading-tight">
+                        {currentPlayer.name}
+                      </h2>
+                      {currentPlayer.nickname && (
+                        <p className="text-xs font-semibold text-ink-muted italic truncate">
+                          &ldquo;{currentPlayer.nickname}&rdquo;
+                        </p>
+                      )}
+                    </div>
+                  </div>
                   <p className="text-xs text-ink-muted tabular-nums mt-1">
                     Ø {currentAvg} · {currentPlayer.legDartsThrown}D
                   </p>
@@ -370,6 +392,11 @@ const GameScreen: React.FC<GameScreenProps> = ({
                     >
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
+                          <PlayerAvatar
+                            icon={p.avatarIcon}
+                            color={getPlayerDisplayColor(p, p.id)}
+                            size="xs"
+                          />
                           <span className="font-bold text-sm text-ink-muted truncate">
                             {p.name}
                           </span>

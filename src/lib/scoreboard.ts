@@ -57,10 +57,14 @@ import {
 import { TournamentState, getRoundLabelKey } from './tournamentEngine';
 import { LeagueState, getLeagueStandings, isLeagueCompleted } from './leagueEngine';
 import { CRICKET_TARGETS } from './constants';
+import { PlayerAvatarIcon } from './playerProfileMeta';
 
 export interface ScoreboardX01Player {
   id: number;
   name: string;
+  nickname?: string;
+  avatarIcon?: PlayerAvatarIcon;
+  accentColor?: string;
   isBot?: boolean;
   score: number;
   legsWon: number;
@@ -98,6 +102,9 @@ export interface ScoreboardX01State {
 export interface ScoreboardCricketPlayer {
   id: number;
   name: string;
+  nickname?: string;
+  avatarIcon?: PlayerAvatarIcon;
+  accentColor?: string;
   isBot?: boolean;
   score: number;
   mpr: number;
@@ -354,6 +361,9 @@ export function buildX01ScoreboardState(
       return {
         id: p.id,
         name: p.name,
+        ...(p.nickname ? { nickname: p.nickname } : {}),
+        ...(p.avatarIcon ? { avatarIcon: p.avatarIcon } : {}),
+        ...(p.accentColor ? { accentColor: p.accentColor } : {}),
         isBot: p.isBot,
         score: active && p.id === active.id ? remainingScore : p.score,
         legsWon: p.legsWon,
@@ -388,6 +398,9 @@ export function buildCricketScoreboardState(
       return {
         id: p.id,
         name: p.name,
+        ...(p.nickname ? { nickname: p.nickname } : {}),
+        ...(p.avatarIcon ? { avatarIcon: p.avatarIcon } : {}),
+        ...(p.accentColor ? { accentColor: p.accentColor } : {}),
         isBot: p.isBot,
         score: p.score,
         mpr: p.dartsThrown > 0 ? Number(((p.totalMarks / p.dartsThrown) * 3).toFixed(2)) : 0,

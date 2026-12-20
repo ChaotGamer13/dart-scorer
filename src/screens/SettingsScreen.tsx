@@ -7,6 +7,7 @@ import { StorageInfo, UpdateInfo, getPlatformBridge } from '../platform';
 import ConfirmationModal from '../components/ConfirmationModal';
 import ScreenHeader from '../components/ui/ScreenHeader';
 import ToggleSwitch from '../components/ui/ToggleSwitch';
+import KeybindingsSection from '../components/KeybindingsSection';
 
 interface SettingsScreenProps {
   players: SpielerProfil[];
@@ -492,6 +493,8 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
             />
           </SettingsRow>
         </div>
+
+        <KeybindingsSection />
 
         {/* Data & Storage */}
         <div className="terminal-panel rounded-xl p-5 flex flex-col">

@@ -9,6 +9,8 @@ import {
 import { CustomSegmentBestMap } from './lib/customSegmentEngine';
 import { TournamentState } from './lib/tournamentEngine';
 import { LeagueState } from './lib/leagueEngine';
+import { Keybindings } from './lib/keybindings';
+import { PlayerAvatarIcon } from './lib/playerProfileMeta';
 
 export type Multiplier = 'S' | 'D' | 'T';
 
@@ -44,6 +46,7 @@ export interface AppSettings {
   customSegmentBests?: CustomSegmentBestMap;
   activeTournament?: TournamentState | null;
   activeLeague?: LeagueState | null;
+  keybindings?: Keybindings;
 }
 
 export interface Statistiken {
@@ -78,6 +81,9 @@ export interface Statistiken {
 export interface SpielerProfil {
   id: number;
   name: string;
+  nickname?: string;
+  avatarIcon?: PlayerAvatarIcon;
+  accentColor?: string;
   isBot?: boolean;
   botTargetAverage?: number;
   botTargetMpr?: number;

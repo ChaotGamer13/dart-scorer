@@ -16,10 +16,14 @@ import {
 } from './constants';
 import { isCheckoutPossible } from './checkout';
 import { getDoubleKey, getSegmentKey } from './dartboardStats';
+import { PlayerAvatarIcon } from './playerProfileMeta';
 
 export interface X01PlayerState {
   id: number;
   name: string;
+  nickname?: string;
+  avatarIcon?: PlayerAvatarIcon;
+  accentColor?: string;
   isBot?: boolean;
   botTargetAverage?: number;
   score: number;
@@ -207,6 +211,9 @@ export function createInitialX01State(
   const players: X01PlayerState[] = profiles.map((p) => ({
     id: p.id,
     name: p.name,
+    nickname: p.nickname,
+    avatarIcon: p.avatarIcon,
+    accentColor: p.accentColor,
     isBot: p.isBot,
     botTargetAverage: p.botTargetAverage,
     score: config.mode,
