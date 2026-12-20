@@ -7,6 +7,7 @@ import {
   X01GameMode,
 } from './lib/constants';
 import { CustomSegmentBestMap } from './lib/customSegmentEngine';
+import { TournamentState } from './lib/tournamentEngine';
 
 export type Multiplier = 'S' | 'D' | 'T';
 
@@ -40,6 +41,7 @@ export interface AppSettings {
   jdcBestScore?: number;
   jdcHistory?: number[];
   customSegmentBests?: CustomSegmentBestMap;
+  activeTournament?: TournamentState | null;
 }
 
 export interface Statistiken {

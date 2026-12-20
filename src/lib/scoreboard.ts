@@ -54,6 +54,7 @@ import {
   formatCustomSegmentLabel,
   getCustomSegmentSummary,
 } from './customSegmentEngine';
+import { TournamentState, getRoundLabelKey } from './tournamentEngine';
 import { CRICKET_TARGETS } from './constants';
 
 export interface ScoreboardX01Player {
@@ -66,6 +67,11 @@ export interface ScoreboardX01Player {
   matchAverage: number;
   legDartsThrown: number;
   lastVisitDisplay: string[];
+}
+
+export interface ScoreboardX01TournamentContext {
+  tournamentName: string;
+  roundLabel: string;
 }
 
 export interface ScoreboardX01State {
@@ -85,6 +91,7 @@ export interface ScoreboardX01State {
   checkoutSuggestion: string;
   lastEvent: X01Event | null;
   players: ScoreboardX01Player[];
+  tournamentContext?: ScoreboardX01TournamentContext;
 }
 
 export interface ScoreboardCricketPlayer {
@@ -251,6 +258,28 @@ export interface ScoreboardCustomSegmentState {
   currentThrows: string[];
 }
 
+export interface ScoreboardTournamentMatchSummary {
+  id: string;
+  player1Name: string | null;
+  player2Name: string | null;
+  winnerName: string | null;
+  isBye: boolean;
+  scoreLabel?: string;
+}
+
+export interface ScoreboardTournamentRoundSummary {
+  roundLabelKey: string;
+  matches: ScoreboardTournamentMatchSummary[];
+}
+
+export interface ScoreboardTournamentState {
+  mode: 'tournament';
+  name: string;
+  bracketSize: 4 | 8 | 16;
+  championName: string | null;
+  rounds: ScoreboardTournamentRoundSummary[];
+}
+
 export interface ScoreboardIdleState {
   mode: 'idle';
 }
@@ -264,6 +293,7 @@ export type ScoreboardStatePayload =
   | ScoreboardAtcState
   | ScoreboardJdcState
   | ScoreboardCustomSegmentState
+  | ScoreboardTournamentState
   | ScoreboardShanghaiState
   | ScoreboardKillerState
   | ScoreboardHalveItState;
@@ -272,7 +302,8 @@ export function buildX01ScoreboardState(
   engine: X01EngineState,
   config: X01Config,
   remainingScore: number,
-  checkoutSuggestion: string
+  checkoutSuggestion: string,
+  tournamentContext?: ScoreboardX01TournamentContext
 ): ScoreboardX01State {
   const active = engine.players[engine.currentPlayerIndex];
   const turnScore = engine.currentThrows.reduce((sum, t) => sum + t.points, 0);
@@ -311,6 +342,7 @@ export function buildX01ScoreboardState(
         lastVisitDisplay: p.lastVisitDisplay.slice(0, 4),
       };
     }),
+    ...(tournamentContext ? { tournamentContext } : {}),
   };
 }
 
@@ -380,6 +412,43 @@ export function buildJdcScoreboardState(engine: JdcEngineState): ScoreboardJdcSt
     grade: getJdcGrade(engine.totalScore),
     currentThrows: engine.currentThrows.map((t: DartThrow) => t.display),
     lastShanghai: engine.lastShanghai,
+  };
+}
+
+export function buildTournamentScoreboardState(
+  state: TournamentState
+): ScoreboardTournamentState {
+  const champion =
+    state.championId !== null
+      ? state.participants.find((p) => p.id === state.championId)?.name ?? null
+      : null;
+
+  return {
+    mode: 'tournament',
+    name: state.name.slice(0, 40),
+    bracketSize: state.bracketSize,
+    championName: champion,
+    rounds: state.rounds.map((r) => ({
+      roundLabelKey: getRoundLabelKey(r.index, state.rounds.length),
+      matches: r.matches.map((m) => {
+        const winnerName =
+          m.winnerId !== null
+            ? m.player1?.id === m.winnerId
+              ? m.player1.name
+              : m.player2?.id === m.winnerId
+                ? m.player2.name
+                : null
+            : null;
+        return {
+          id: m.id,
+          player1Name: m.player1 ? m.player1.name.slice(0, 30) : null,
+          player2Name: m.player2 ? m.player2.name.slice(0, 30) : null,
+          winnerName: winnerName ? winnerName.slice(0, 30) : null,
+          isBye: m.isBye,
+          ...(m.scoreLabel ? { scoreLabel: m.scoreLabel.slice(0, 16) } : {}),
+        };
+      }),
+    })),
   };
 }
 
@@ -613,6 +682,22 @@ export function validateScoreboardState(raw: unknown): ScoreboardStatePayload | 
       lastEvent:
         obj.lastEvent && typeof obj.lastEvent === 'object' ? (obj.lastEvent as X01Event) : null,
       players,
+      ...(obj.tournamentContext &&
+      typeof obj.tournamentContext === 'object' &&
+      !Array.isArray(obj.tournamentContext)
+        ? {
+            tournamentContext: {
+              tournamentName:
+                typeof (obj.tournamentContext as Record<string, unknown>).tournamentName === 'string'
+                  ? ((obj.tournamentContext as Record<string, unknown>).tournamentName as string).slice(0, 40)
+                  : '',
+              roundLabel:
+                typeof (obj.tournamentContext as Record<string, unknown>).roundLabel === 'string'
+                  ? ((obj.tournamentContext as Record<string, unknown>).roundLabel as string).slice(0, 30)
+                  : '',
+            },
+          }
+        : {}),
     };
   }
 
@@ -747,6 +832,48 @@ export function validateScoreboardState(raw: unknown): ScoreboardStatePayload | 
         ? obj.currentThrows.filter((t): t is string => typeof t === 'string').slice(0, 3)
         : [],
       lastShanghai: typeof obj.lastShanghai === 'boolean' ? obj.lastShanghai : false,
+    };
+  }
+
+  if (obj.mode === 'tournament') {
+    if (
+      typeof obj.name !== 'string' ||
+      (obj.bracketSize !== 4 && obj.bracketSize !== 8 && obj.bracketSize !== 16) ||
+      !Array.isArray(obj.rounds) ||
+      obj.rounds.length === 0
+    ) {
+      return null;
+    }
+    const rounds: ScoreboardTournamentRoundSummary[] = [];
+    for (const r of obj.rounds.slice(0, 4)) {
+      if (!r || typeof r !== 'object' || Array.isArray(r)) return null;
+      const rr = r as Record<string, unknown>;
+      if (typeof rr.roundLabelKey !== 'string' || !Array.isArray(rr.matches)) return null;
+      const matches: ScoreboardTournamentMatchSummary[] = [];
+      for (const m of rr.matches.slice(0, 8)) {
+        if (!m || typeof m !== 'object' || Array.isArray(m)) return null;
+        const mm = m as Record<string, unknown>;
+        if (typeof mm.id !== 'string') return null;
+        matches.push({
+          id: mm.id.slice(0, 20),
+          player1Name: typeof mm.player1Name === 'string' ? mm.player1Name.slice(0, 30) : null,
+          player2Name: typeof mm.player2Name === 'string' ? mm.player2Name.slice(0, 30) : null,
+          winnerName: typeof mm.winnerName === 'string' ? mm.winnerName.slice(0, 30) : null,
+          isBye: mm.isBye === true,
+          ...(typeof mm.scoreLabel === 'string' ? { scoreLabel: mm.scoreLabel.slice(0, 16) } : {}),
+        });
+      }
+      rounds.push({
+        roundLabelKey: rr.roundLabelKey.slice(0, 30),
+        matches,
+      });
+    }
+    return {
+      mode: 'tournament',
+      name: obj.name.slice(0, 40),
+      bracketSize: obj.bracketSize,
+      championName: typeof obj.championName === 'string' ? obj.championName.slice(0, 30) : null,
+      rounds,
     };
   }
 

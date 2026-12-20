@@ -9,11 +9,13 @@ import {
   buildJdcScoreboardState,
   buildKillerScoreboardState,
   buildShanghaiScoreboardState,
+  buildTournamentScoreboardState,
   buildX01ScoreboardState,
   validateScoreboardState,
 } from '../scoreboard';
 import { createInitialTrainerState, applyTrainerDart } from '../checkoutTrainerEngine';
 import { createInitialCustomSegmentState, applyCustomSegmentDart } from '../customSegmentEngine';
+import { createTournamentState, recordTournamentMatchWinner } from '../tournamentEngine';
 import { createInitialJdcState, applyJdcDart } from '../jdcChallengeEngine';
 import { createInitialHalveItState, applyHalveItDart } from '../halveItEngine';
 import { createInitialKillerState, applyKillerDart } from '../killerEngine';
@@ -338,5 +340,34 @@ describe('scoreboard payloads & webBridge fallback', () => {
     expect(
       validateScoreboardState({ mode: 'custom_segment', targetLabel: 123, dartLimit: 'bad' })
     ).toBeNull();
+  });
+
+  it('builds and validates Tournament bracket scoreboard payloads', () => {
+    const participants = [
+      { id: 1, name: 'Alice' },
+      { id: 2, name: 'Bob' },
+      { id: 3, name: 'Charlie' },
+      { id: 4, name: 'Dana' },
+    ];
+    let state = createTournamentState(
+      'Friday Open',
+      participants,
+      { mode: 501, legsToWin: 2, outMode: 'double', inMode: 'straight' },
+      () => 0.25
+    )!;
+    const sf1 = state.rounds[0].matches[0];
+    state = recordTournamentMatchWinner(state, sf1.id, sf1.player1!.id, '2–1');
+
+    const payload = buildTournamentScoreboardState(state);
+    const validated = validateScoreboardState(JSON.parse(JSON.stringify(payload)));
+    expect(validated?.mode).toBe('tournament');
+    if (validated?.mode === 'tournament') {
+      expect(validated.name).toBe('Friday Open');
+      expect(validated.bracketSize).toBe(4);
+      expect(validated.rounds).toHaveLength(2);
+      expect(validated.rounds[0].matches[0].scoreLabel).toBe('2–1');
+    }
+
+    expect(validateScoreboardState({ mode: 'tournament', name: 42 })).toBeNull();
   });
 });
