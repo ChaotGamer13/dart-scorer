@@ -8,6 +8,7 @@ import {
 } from '../lib/cricketEngine';
 import {
   chooseCricketBotTarget,
+  redoLastHumanCricketAction,
   simulateCricketBotDart,
   undoLastHumanCricketAction,
 } from '../lib/cricketBotEngine';
@@ -121,6 +122,13 @@ export const useCricketGame = (
     setEngine(next);
   }, [clearBotTimer]);
 
+  const handleRedo = useCallback(() => {
+    clearBotTimer();
+    const next = redoLastHumanCricketAction(engineRef.current);
+    engineRef.current = next;
+    setEngine(next);
+  }, [clearBotTimer]);
+
   const handleRematch = useCallback(
     (rotateStarter: boolean = true) => {
       clearBotTimer();
@@ -155,11 +163,13 @@ export const useCricketGame = (
     currentThrows: engine.currentThrows,
     winner,
     canUndo: engine.history.length > 0,
+    canRedo: (engine.redoStack?.length ?? 0) > 0,
     matchSummary,
     handleThrow,
     handleMiss,
     handleEndTurn,
     handleUndo,
+    handleRedo,
     handleRematch,
   };
 };

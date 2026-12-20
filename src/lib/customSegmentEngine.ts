@@ -42,6 +42,7 @@ export interface CustomSegmentSnapshot {
 export interface CustomSegmentEngineState extends CustomSegmentSnapshot {
   config: CustomSegmentConfig;
   history: CustomSegmentSnapshot[];
+  redoStack?: CustomSegmentSnapshot[];
 }
 
 export interface CustomSegmentSummary {
@@ -135,6 +136,7 @@ export function createInitialCustomSegmentState(
     lastOutcome: null,
     currentThrows: [],
     history: [],
+    redoStack: [],
   };
 }
 
@@ -201,6 +203,7 @@ export function applyCustomSegmentDart(
     lastOutcome: outcome,
     currentThrows: nextThrows,
     history: pushHistory(state.history, snapshot),
+    redoStack: [],
   };
 }
 
@@ -208,11 +211,28 @@ export function undoCustomSegmentAction(
   state: CustomSegmentEngineState
 ): CustomSegmentEngineState {
   if (state.history.length === 0) return state;
+  const currentSnapshot = cloneSnapshot(state);
   const previous = state.history[state.history.length - 1];
   return {
     ...previous,
     config: state.config,
     history: state.history.slice(0, -1),
+    redoStack: pushHistory(state.redoStack ?? [], currentSnapshot),
+  };
+}
+
+export function redoCustomSegmentAction(
+  state: CustomSegmentEngineState
+): CustomSegmentEngineState {
+  const redoStack = state.redoStack ?? [];
+  if (redoStack.length === 0) return state;
+  const currentSnapshot = cloneSnapshot(state);
+  const next = redoStack[redoStack.length - 1];
+  return {
+    ...next,
+    config: state.config,
+    history: pushHistory(state.history, currentSnapshot),
+    redoStack: redoStack.slice(0, -1),
   };
 }
 

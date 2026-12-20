@@ -55,6 +55,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
     checkoutSuggestion,
     liveStats,
     canUndo,
+    canRedo,
     visitError,
     clearVisitError,
     matchSummary,
@@ -63,13 +64,14 @@ const GameScreen: React.FC<GameScreenProps> = ({
     handleEndTurn,
     handleVisitSubmit,
     handleUndo,
+    handleRedo,
     handleRematch,
   } = useX01Game(players, config, initialEngineState, onEngineChange);
 
   const wakeLock = useWakeLock(settings.keepScreenAwake && winner === null);
   const isModalOpen = showCancelModal || winner !== null;
 
-  useUndoShortcut(!isModalOpen && canUndo, handleUndo);
+  useUndoShortcut(!isModalOpen && canUndo, handleUndo, handleRedo, !isModalOpen && canRedo);
 
   // Sync live X01 state to optional TV scoreboard window via PlatformBridge
   useEffect(() => {
@@ -460,10 +462,12 @@ const GameScreen: React.FC<GameScreenProps> = ({
               <Keypad
                 onThrow={handleThrow}
                 onUndo={handleUndo}
+                onRedo={handleRedo}
                 onMiss={handleMiss}
                 onEndTurn={handleEndTurn}
                 throwsMade={currentThrows.length}
                 canUndo={canUndo}
+                canRedo={canRedo}
                 disabled={isBotTurn || isModalOpen}
                 showEndTurnButton={!settings.autoAdvanceTurn || currentThrows.length > 0}
               />
@@ -473,10 +477,12 @@ const GameScreen: React.FC<GameScreenProps> = ({
                 outMode={config.outMode}
                 requiresDoubleIn={config.inMode === 'double' && !currentPlayer.hasDoubledIn}
                 canUndo={canUndo}
+                canRedo={canRedo}
                 disabled={isBotTurn || isModalOpen}
                 externalError={visitError}
                 onSubmitVisit={handleVisitSubmit}
                 onUndo={handleUndo}
+                onRedo={handleRedo}
               />
             )}
           </div>

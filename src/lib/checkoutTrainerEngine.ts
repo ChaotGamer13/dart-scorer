@@ -38,6 +38,7 @@ export interface CheckoutTrainerSnapshot {
 export interface CheckoutTrainerState extends CheckoutTrainerSnapshot {
   config: CheckoutTrainerConfig;
   history: CheckoutTrainerSnapshot[];
+  redoStack?: CheckoutTrainerSnapshot[];
 }
 
 export function getRangeBounds(range: TrainerRange): [number, number] {
@@ -138,6 +139,7 @@ export function createInitialTrainerState(
     bestStreak: 0,
     sessionBestQuote: 0,
     history: [],
+    redoStack: [],
   };
 }
 
@@ -186,6 +188,7 @@ export function applyTrainerDart(
         bestStreak,
         sessionBestQuote: computeNextBestQuote(state.sessionBestQuote, hits, attempts),
         history: [...state.history, snapshot],
+        redoStack: [],
       };
     }
     // Reached 0 without valid finishing multiplier -> Bust
@@ -199,6 +202,7 @@ export function applyTrainerDart(
       currentStreak: 0,
       sessionBestQuote: computeNextBestQuote(state.sessionBestQuote, state.hits, attempts),
       history: [...state.history, snapshot],
+      redoStack: [],
     };
   }
 
@@ -214,6 +218,7 @@ export function applyTrainerDart(
       currentStreak: 0,
       sessionBestQuote: computeNextBestQuote(state.sessionBestQuote, state.hits, attempts),
       history: [...state.history, snapshot],
+      redoStack: [],
     };
   }
 
@@ -229,6 +234,7 @@ export function applyTrainerDart(
       currentStreak: 0,
       sessionBestQuote: computeNextBestQuote(state.sessionBestQuote, state.hits, attempts),
       history: [...state.history, snapshot],
+      redoStack: [],
     };
   }
 
@@ -238,16 +244,32 @@ export function applyTrainerDart(
     currentThrows: newThrows,
     status: 'active',
     history: [...state.history, snapshot],
+    redoStack: [],
   };
 }
 
 export function undoTrainerDart(state: CheckoutTrainerState): CheckoutTrainerState {
   if (state.history.length === 0) return state;
+  const currentSnapshot = cloneSnapshot(state);
   const previous = state.history[state.history.length - 1];
   return {
     ...previous,
     config: state.config,
     history: state.history.slice(0, -1),
+    redoStack: [...(state.redoStack ?? []), currentSnapshot],
+  };
+}
+
+export function redoTrainerDart(state: CheckoutTrainerState): CheckoutTrainerState {
+  const redoStack = state.redoStack ?? [];
+  if (redoStack.length === 0) return state;
+  const currentSnapshot = cloneSnapshot(state);
+  const next = redoStack[redoStack.length - 1];
+  return {
+    ...next,
+    config: state.config,
+    history: [...state.history, currentSnapshot],
+    redoStack: redoStack.slice(0, -1),
   };
 }
 
@@ -263,6 +285,7 @@ export function nextTrainerTarget(
     currentThrows: [],
     status: 'active',
     history: [],
+    redoStack: [],
   };
 }
 

@@ -11,6 +11,7 @@ import {
   commitCurrentTurn,
   createInitialX01State,
   getLivePlayerStats,
+  redoLastHumanX01Action,
   undoLastHumanX01Action,
 } from '../lib/x01Engine';
 import { generateBotVisit } from '../lib/botEngine';
@@ -196,6 +197,12 @@ export const useX01Game = (
     commitEngine(undoLastHumanX01Action(engineRef.current));
   }, [clearBotTimer, commitEngine]);
 
+  const handleRedo = useCallback(() => {
+    clearBotTimer();
+    setVisitError(null);
+    commitEngine(redoLastHumanX01Action(engineRef.current));
+  }, [clearBotTimer, commitEngine]);
+
   const handleRematch = useCallback(
     (rotateStarter: boolean = true) => {
       clearBotTimer();
@@ -224,6 +231,7 @@ export const useX01Game = (
     checkoutSuggestion,
     liveStats,
     canUndo: engine.history.length > 0,
+    canRedo: (engine.redoStack?.length ?? 0) > 0,
     visitError,
     clearVisitError: () => setVisitError(null),
     matchSummary,
@@ -232,6 +240,7 @@ export const useX01Game = (
     handleEndTurn,
     handleVisitSubmit,
     handleUndo,
+    handleRedo,
     handleRematch,
   };
 };

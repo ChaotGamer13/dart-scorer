@@ -29,6 +29,7 @@ export const en = {
   'common.standard': 'Standard',
   'common.cutthroat': 'Cut-Throat',
   'common.undo': 'Undo',
+  'common.redo': 'Redo',
   'common.endTurn': 'End Turn',
   'common.miss': 'Miss (0)',
   'common.double': 'Double',

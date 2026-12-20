@@ -41,6 +41,7 @@ export interface Bobs27Snapshot {
 export interface Bobs27EngineState extends Bobs27Snapshot {
   config: Bobs27Config;
   history: Bobs27Snapshot[];
+  redoStack?: Bobs27Snapshot[];
 }
 
 export interface Bobs27Summary {
@@ -94,6 +95,7 @@ export function createInitialBobs27State(config: Bobs27Config): Bobs27EngineStat
     totalDarts: 0,
     roundsHit: 0,
     history: [],
+    redoStack: [],
   };
 }
 
@@ -140,6 +142,7 @@ function finalizeRound(
     totalDarts: state.totalDarts + MAX_THROWS_PER_TURN,
     roundsHit: state.roundsHit + (hits > 0 ? 1 : 0),
     history: pushHistory(state.history, snapshot),
+    redoStack: [],
   };
 }
 
@@ -187,6 +190,7 @@ export function applyBobs27Dart(
       ...state,
       currentThrows: newThrows,
       history: pushHistory(state.history, snapshot),
+      redoStack: [],
     };
   }
 
@@ -199,11 +203,26 @@ export function applyBobs27Dart(
 
 export function undoBobs27Action(state: Bobs27EngineState): Bobs27EngineState {
   if (state.history.length === 0) return state;
+  const currentSnapshot = cloneSnapshot(state);
   const previous = state.history[state.history.length - 1];
   return {
     ...previous,
     config: state.config,
     history: state.history.slice(0, -1),
+    redoStack: pushHistory(state.redoStack ?? [], currentSnapshot),
+  };
+}
+
+export function redoBobs27Action(state: Bobs27EngineState): Bobs27EngineState {
+  const redoStack = state.redoStack ?? [];
+  if (redoStack.length === 0) return state;
+  const currentSnapshot = cloneSnapshot(state);
+  const next = redoStack[redoStack.length - 1];
+  return {
+    ...next,
+    config: state.config,
+    history: pushHistory(state.history, currentSnapshot),
+    redoStack: redoStack.slice(0, -1),
   };
 }
 

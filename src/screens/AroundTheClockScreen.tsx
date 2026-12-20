@@ -9,6 +9,7 @@ import {
   createInitialAtcState,
   getAtcHitRate,
   getAtcTargetLabel,
+  redoAtcAction,
   undoAtcAction,
 } from '../lib/aroundTheClockEngine';
 import { buildAtcScoreboardState } from '../lib/scoreboard';
@@ -106,12 +107,21 @@ const AroundTheClockScreen: React.FC<AroundTheClockScreenProps> = ({
     setEngine((prev) => undoAtcAction(prev));
   }, []);
 
+  const handleRedo = useCallback(() => {
+    setEngine((prev) => redoAtcAction(prev));
+  }, []);
+
   const handleRematch = useCallback(() => {
     savedBestRef.current = false;
     setEngine(createInitialAtcState(players, config));
   }, [config, players]);
 
-  useUndoShortcut(!isModalOpen && engine.history.length > 0, handleUndo);
+  useUndoShortcut(
+    !isModalOpen && engine.history.length > 0,
+    handleUndo,
+    handleRedo,
+    !isModalOpen && (engine.redoStack?.length ?? 0) > 0
+  );
 
   if (!currentPlayer) {
     return (
@@ -249,10 +259,12 @@ const AroundTheClockScreen: React.FC<AroundTheClockScreenProps> = ({
             <Keypad
               onThrow={handleThrow}
               onUndo={handleUndo}
+              onRedo={handleRedo}
               onMiss={handleMiss}
               onEndTurn={handleEndTurn}
               throwsMade={engine.currentThrows.length}
               canUndo={engine.history.length > 0}
+              canRedo={(engine.redoStack?.length ?? 0) > 0}
               disabled={isModalOpen}
               showEndTurnButton={!settings.autoAdvanceTurn || engine.currentThrows.length > 0}
             />

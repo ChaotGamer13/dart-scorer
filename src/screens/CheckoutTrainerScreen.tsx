@@ -12,6 +12,7 @@ import {
   createInitialTrainerState,
   isValidTrainerTarget,
   nextTrainerTarget,
+  redoTrainerDart,
   shouldShowTrainerHint,
   undoTrainerDart,
 } from '../lib/checkoutTrainerEngine';
@@ -148,7 +149,17 @@ const CheckoutTrainerScreen: React.FC<CheckoutTrainerScreenProps> = ({ onBack })
     setSession((prev) => (prev ? undoTrainerDart(prev) : prev));
   }, [clearAutoNext]);
 
-  useUndoShortcut(session !== null && session.history.length > 0, handleUndo);
+  const handleRedo = useCallback(() => {
+    clearAutoNext();
+    setSession((prev) => (prev ? redoTrainerDart(prev) : prev));
+  }, [clearAutoNext]);
+
+  useUndoShortcut(
+    session !== null && session.history.length > 0,
+    handleUndo,
+    handleRedo,
+    session !== null && (session.redoStack?.length ?? 0) > 0
+  );
 
   // Enter / Space jumps immediately to the next target when an attempt just ended
   useEffect(() => {
@@ -461,10 +472,12 @@ const CheckoutTrainerScreen: React.FC<CheckoutTrainerScreenProps> = ({ onBack })
           <Keypad
             onThrow={handleThrow}
             onUndo={handleUndo}
+            onRedo={handleRedo}
             onMiss={handleMiss}
             onEndTurn={handleNextTarget}
             throwsMade={attemptDone ? 3 : session.currentThrows.length % 3}
             canUndo={session.history.length > 0}
+            canRedo={(session.redoStack?.length ?? 0) > 0}
             disabled={attemptDone}
             showEndTurnButton={false}
           />

@@ -23,6 +23,7 @@ export interface CricketSnapshot {
 export interface CricketEngineState extends CricketSnapshot {
   config: CricketConfig;
   history: CricketSnapshot[];
+  redoStack?: CricketSnapshot[];
 }
 
 const CRICKET_TARGET_SET: ReadonlySet<number> = new Set(CRICKET_TARGETS);
@@ -74,6 +75,7 @@ export function createInitialCricketState(
     currentThrows: [],
     winnerId: null,
     history: [],
+    redoStack: [],
   };
 }
 
@@ -165,6 +167,7 @@ export function applyCricketDart(
       currentThrows: newThrows,
       winnerId,
       history: pushHistory(state.history, snapshot),
+      redoStack: [],
     };
   }
 
@@ -175,6 +178,7 @@ export function applyCricketDart(
       currentPlayerIndex: (state.currentPlayerIndex + 1) % nextPlayers.length,
       currentThrows: [],
       history: pushHistory(state.history, snapshot),
+      redoStack: [],
     };
   }
 
@@ -183,6 +187,7 @@ export function applyCricketDart(
     players: nextPlayers,
     currentThrows: newThrows,
     history: pushHistory(state.history, snapshot),
+    redoStack: [],
   };
 }
 
@@ -196,15 +201,31 @@ export function commitCricketTurn(state: CricketEngineState): CricketEngineState
     currentPlayerIndex: (state.currentPlayerIndex + 1) % state.players.length,
     currentThrows: [],
     history: pushHistory(state.history, snapshot),
+    redoStack: [],
   };
 }
 
 export function undoLastCricketAction(state: CricketEngineState): CricketEngineState {
   if (state.history.length === 0) return state;
+  const currentSnapshot = cloneSnapshot(state);
   const previous = state.history[state.history.length - 1];
   return {
     ...previous,
     config: state.config,
     history: state.history.slice(0, -1),
+    redoStack: pushHistory(state.redoStack ?? [], currentSnapshot),
+  };
+}
+
+export function redoLastCricketAction(state: CricketEngineState): CricketEngineState {
+  const redoStack = state.redoStack ?? [];
+  if (redoStack.length === 0) return state;
+  const currentSnapshot = cloneSnapshot(state);
+  const next = redoStack[redoStack.length - 1];
+  return {
+    ...next,
+    config: state.config,
+    history: pushHistory(state.history, currentSnapshot),
+    redoStack: redoStack.slice(0, -1),
   };
 }

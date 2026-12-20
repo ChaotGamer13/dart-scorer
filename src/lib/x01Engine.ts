@@ -72,6 +72,7 @@ export type X01Event =
 export interface X01EngineState extends X01Snapshot {
   config: X01Config;
   history: X01Snapshot[];
+  redoStack?: X01Snapshot[];
 }
 
 export interface VisitValidationResult {
@@ -248,6 +249,7 @@ export function createInitialX01State(
     lastEvent: null,
     matchWinnerId: null,
     history: [],
+    redoStack: [],
   };
 }
 
@@ -314,6 +316,7 @@ function advanceToNextPlayer(
     turnCheckoutAttempts: 0,
     lastEvent,
     history: pushHistory(state.history, snapshot),
+    redoStack: [],
   };
 }
 
@@ -365,6 +368,7 @@ function handleLegWon(
           checkout: checkoutScore,
         },
         history: pushHistory(state.history, snapshot),
+        redoStack: [],
       };
     }
 
@@ -403,6 +407,7 @@ function handleLegWon(
         setNumber: completedSetNumber,
       },
       history: pushHistory(state.history, snapshot),
+      redoStack: [],
     };
   }
 
@@ -420,6 +425,7 @@ function handleLegWon(
         checkout: checkoutScore,
       },
       history: pushHistory(state.history, snapshot),
+      redoStack: [],
     };
   }
 
@@ -452,6 +458,7 @@ function handleLegWon(
       checkout: checkoutScore,
     },
     history: pushHistory(state.history, snapshot),
+    redoStack: [],
   };
 }
 
@@ -644,6 +651,7 @@ export function applyDartThrow(
     turnCheckoutAttempts,
     lastEvent: null,
     history: pushHistory(state.history, snapshot),
+    redoStack: [],
   };
 }
 
@@ -849,11 +857,30 @@ export function applyVisitScore(
  */
 export function undoLastX01Action(state: X01EngineState): X01EngineState {
   if (state.history.length === 0) return state;
+  const currentSnapshot = cloneSnapshot(state);
   const previous = state.history[state.history.length - 1];
   return {
     ...previous,
     config: state.config,
     history: state.history.slice(0, -1),
+    redoStack: pushHistory(state.redoStack ?? [], currentSnapshot),
+  };
+}
+
+/**
+ * Multi-step Redo: restores the last undone snapshot from redoStack,
+ * including all live & match statistics.
+ */
+export function redoLastX01Action(state: X01EngineState): X01EngineState {
+  const redoStack = state.redoStack ?? [];
+  if (redoStack.length === 0) return state;
+  const currentSnapshot = cloneSnapshot(state);
+  const next = redoStack[redoStack.length - 1];
+  return {
+    ...next,
+    config: state.config,
+    history: pushHistory(state.history, currentSnapshot),
+    redoStack: redoStack.slice(0, -1),
   };
 }
 
@@ -871,6 +898,28 @@ export function undoLastHumanX01Action(state: X01EngineState): X01EngineState {
       (candidate.currentSetNumber ?? 1) !== (next.currentSetNumber ?? 1)
     ) {
       return state;
+    }
+    next = candidate;
+  }
+  return next;
+}
+
+/**
+ * Redo helper for interactive play against a Bot:
+ * replays past any intermediate Bot turns within the same leg so control
+ * returns cleanly to the human player.
+ */
+export function redoLastHumanX01Action(state: X01EngineState): X01EngineState {
+  const redoStack = state.redoStack ?? [];
+  if (redoStack.length === 0) return state;
+  let next = redoLastX01Action(state);
+  while ((next.redoStack ?? []).length > 0 && next.players[next.currentPlayerIndex]?.isBot) {
+    const candidate = redoLastX01Action(next);
+    if (
+      candidate.currentLegNumber !== next.currentLegNumber ||
+      (candidate.currentSetNumber ?? 1) !== (next.currentSetNumber ?? 1)
+    ) {
+      return next;
     }
     next = candidate;
   }

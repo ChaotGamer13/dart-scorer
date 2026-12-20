@@ -375,4 +375,9 @@ describe('i18n helpers & persistence', () => {
     expect(translate('de', 'matchCard.copyImage')).toBe('In Zwischenablage kopieren');
     expect(translate('en', 'matchCard.copyImage')).toBe('Copy to Clipboard');
   });
+
+  it('provides EN and DE translations for common.redo', () => {
+    expect(translate('en', 'common.redo')).toBe('Redo');
+    expect(translate('de', 'common.redo')).toBe('Wiederholen');
+  });
 });

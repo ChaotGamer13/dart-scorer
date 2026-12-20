@@ -54,6 +54,7 @@ export interface JdcSnapshot {
 
 export interface JdcEngineState extends JdcSnapshot {
   history: JdcSnapshot[];
+  redoStack?: JdcSnapshot[];
 }
 
 export function getJdcCurrentTarget(state: Pick<JdcSnapshot, 'phase' | 'targetIndex'>): JdcCurrentTarget | null {
@@ -129,6 +130,7 @@ export function createInitialJdcState(): JdcEngineState {
     doublesHit: 0,
     lastShanghai: false,
     history: [],
+    redoStack: [],
   };
 }
 
@@ -182,6 +184,7 @@ export function applyJdcDart(
       doublesHit: state.doublesHit + (isHit ? 1 : 0),
       lastShanghai: false,
       history: pushHistory(state.history, snapshot),
+      redoStack: [],
     };
   }
 
@@ -209,6 +212,7 @@ export function applyJdcDart(
       totalDartsThrown: state.totalDartsThrown + 1,
       lastShanghai: false,
       history: pushHistory(state.history, snapshot),
+      redoStack: [],
     };
   }
 
@@ -234,6 +238,7 @@ export function applyJdcDart(
       shanghaiCount: state.shanghaiCount + (shanghai ? 1 : 0),
       lastShanghai: shanghai,
       history: pushHistory(state.history, snapshot),
+      redoStack: [],
     };
   }
 
@@ -248,6 +253,7 @@ export function applyJdcDart(
       shanghaiCount: state.shanghaiCount + (shanghai ? 1 : 0),
       lastShanghai: shanghai,
       history: pushHistory(state.history, snapshot),
+      redoStack: [],
     };
   }
 
@@ -262,14 +268,29 @@ export function applyJdcDart(
     shanghaiCount: state.shanghaiCount + (shanghai ? 1 : 0),
     lastShanghai: shanghai,
     history: pushHistory(state.history, snapshot),
+    redoStack: [],
   };
 }
 
 export function undoJdcAction(state: JdcEngineState): JdcEngineState {
   if (state.history.length === 0) return state;
+  const currentSnapshot = cloneSnapshot(state);
   const previous = state.history[state.history.length - 1];
   return {
     ...previous,
     history: state.history.slice(0, -1),
+    redoStack: pushHistory(state.redoStack ?? [], currentSnapshot),
+  };
+}
+
+export function redoJdcAction(state: JdcEngineState): JdcEngineState {
+  const redoStack = state.redoStack ?? [];
+  if (redoStack.length === 0) return state;
+  const currentSnapshot = cloneSnapshot(state);
+  const next = redoStack[redoStack.length - 1];
+  return {
+    ...next,
+    history: pushHistory(state.history, currentSnapshot),
+    redoStack: redoStack.slice(0, -1),
   };
 }

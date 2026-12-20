@@ -25,6 +25,7 @@ export interface KillerSnapshot {
 export interface KillerEngineState extends KillerSnapshot {
   config: KillerConfig;
   history: KillerSnapshot[];
+  redoStack?: KillerSnapshot[];
 }
 
 export function assignRandomKillerNumbers(
@@ -105,6 +106,7 @@ export function createInitialKillerState(
     currentThrows: [],
     winnerId: null,
     history: [],
+    redoStack: [],
   };
 }
 
@@ -185,6 +187,7 @@ export function applyKillerDart(
       currentThrows: newThrows,
       winnerId: alivePlayers[0]?.id ?? null,
       history: pushHistory(state.history, snapshot),
+      redoStack: [],
     };
   }
 
@@ -196,6 +199,7 @@ export function applyKillerDart(
       currentPlayerIndex: findNextAlivePlayerIndex(updatedPlayers, state.currentPlayerIndex),
       currentThrows: [],
       history: pushHistory(state.history, snapshot),
+      redoStack: [],
     };
   }
 
@@ -204,15 +208,31 @@ export function applyKillerDart(
     players: updatedPlayers,
     currentThrows: newThrows,
     history: pushHistory(state.history, snapshot),
+    redoStack: [],
   };
 }
 
 export function undoKillerAction(state: KillerEngineState): KillerEngineState {
   if (state.history.length === 0) return state;
+  const currentSnapshot = cloneSnapshot(state);
   const previous = state.history[state.history.length - 1];
   return {
     ...previous,
     config: state.config,
     history: state.history.slice(0, -1),
+    redoStack: pushHistory(state.redoStack ?? [], currentSnapshot),
+  };
+}
+
+export function redoKillerAction(state: KillerEngineState): KillerEngineState {
+  const redoStack = state.redoStack ?? [];
+  if (redoStack.length === 0) return state;
+  const currentSnapshot = cloneSnapshot(state);
+  const next = redoStack[redoStack.length - 1];
+  return {
+    ...next,
+    config: state.config,
+    history: pushHistory(state.history, currentSnapshot),
+    redoStack: redoStack.slice(0, -1),
   };
 }

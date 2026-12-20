@@ -8,6 +8,7 @@ import {
   applyHalveItDart,
   createInitialHalveItState,
   getHalveItCurrentTarget,
+  redoHalveItAction,
   undoHalveItAction,
 } from '../lib/halveItEngine';
 import { buildHalveItScoreboardState } from '../lib/scoreboard';
@@ -113,12 +114,21 @@ const HalveItScreen: React.FC<HalveItScreenProps> = ({
     setEngine((prev) => undoHalveItAction(prev));
   }, []);
 
+  const handleRedo = useCallback(() => {
+    setEngine((prev) => redoHalveItAction(prev));
+  }, []);
+
   const handleRematch = useCallback(() => {
     winPlayedRef.current = false;
     setEngine(createInitialHalveItState(players, config));
   }, [config, players]);
 
-  useUndoShortcut(!showCancelModal && engine.history.length > 0, handleUndo);
+  useUndoShortcut(
+    !showCancelModal && engine.history.length > 0,
+    handleUndo,
+    handleRedo,
+    !showCancelModal && (engine.redoStack?.length ?? 0) > 0
+  );
 
   if (!currentPlayer) {
     return (
@@ -217,10 +227,12 @@ const HalveItScreen: React.FC<HalveItScreenProps> = ({
             <Keypad
               onThrow={handleThrow}
               onUndo={handleUndo}
+              onRedo={handleRedo}
               onMiss={handleMiss}
               onEndTurn={() => {}}
               throwsMade={engine.currentThrows.length}
               canUndo={engine.history.length > 0}
+              canRedo={(engine.redoStack?.length ?? 0) > 0}
               disabled={isModalOpen}
               showEndTurnButton={false}
             />

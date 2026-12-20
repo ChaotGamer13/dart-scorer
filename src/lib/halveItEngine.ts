@@ -48,6 +48,7 @@ export interface HalveItSnapshot {
 export interface HalveItEngineState extends HalveItSnapshot {
   config: HalveItConfig;
   history: HalveItSnapshot[];
+  redoStack?: HalveItSnapshot[];
 }
 
 export function getHalveItCurrentTarget(
@@ -120,6 +121,7 @@ export function createInitialHalveItState(
     tiedWinnerIds: [],
     winReason: null,
     history: [],
+    redoStack: [],
   };
 }
 
@@ -166,6 +168,7 @@ export function applyHalveItDart(
       currentThrows: newThrows,
       roundHits: nextRoundHits,
       history: pushHistory(state.history, snapshot),
+      redoStack: [],
     };
   }
 
@@ -201,6 +204,7 @@ export function applyHalveItDart(
         tiedWinnerIds: [],
         winReason: 'points',
         history: pushHistory(state.history, snapshot),
+        redoStack: [],
       };
     }
     return {
@@ -213,6 +217,7 @@ export function applyHalveItDart(
       tiedWinnerIds: leaders.map((p) => p.id),
       winReason: 'draw',
       history: pushHistory(state.history, snapshot),
+      redoStack: [],
     };
   }
 
@@ -224,15 +229,31 @@ export function applyHalveItDart(
     currentThrows: [],
     roundHits: 0,
     history: pushHistory(state.history, snapshot),
+    redoStack: [],
   };
 }
 
 export function undoHalveItAction(state: HalveItEngineState): HalveItEngineState {
   if (state.history.length === 0) return state;
+  const currentSnapshot = cloneSnapshot(state);
   const previous = state.history[state.history.length - 1];
   return {
     ...previous,
     config: state.config,
     history: state.history.slice(0, -1),
+    redoStack: pushHistory(state.redoStack ?? [], currentSnapshot),
+  };
+}
+
+export function redoHalveItAction(state: HalveItEngineState): HalveItEngineState {
+  const redoStack = state.redoStack ?? [];
+  if (redoStack.length === 0) return state;
+  const currentSnapshot = cloneSnapshot(state);
+  const next = redoStack[redoStack.length - 1];
+  return {
+    ...next,
+    config: state.config,
+    history: pushHistory(state.history, currentSnapshot),
+    redoStack: redoStack.slice(0, -1),
   };
 }

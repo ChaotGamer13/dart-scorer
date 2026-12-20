@@ -7,10 +7,12 @@ import { useI18n } from '../hooks/useI18n';
 interface KeypadProps {
   onThrow: (value: number, multiplier: Multiplier) => void;
   onUndo: () => void;
+  onRedo?: () => void;
   onMiss: () => void;
   onEndTurn: () => void;
   throwsMade: number;
   canUndo: boolean;
+  canRedo?: boolean;
   disabled?: boolean;
   allowedNumbers?: readonly number[];
   showEndTurnButton?: boolean;
@@ -21,10 +23,12 @@ const NUMBER_KEYS = Array.from({ length: 20 }, (_, i) => 20 - i);
 const Keypad: React.FC<KeypadProps> = ({
   onThrow,
   onUndo,
+  onRedo,
   onMiss,
   onEndTurn,
   throwsMade,
   canUndo,
+  canRedo = false,
   disabled = false,
   allowedNumbers,
   showEndTurnButton = true,
@@ -242,7 +246,13 @@ const Keypad: React.FC<KeypadProps> = ({
       {/* Action Footer (visually separated from number grid, always visible in 100vh) */}
       <div
         className={`grid gap-1.5 flex-none pt-1.5 border-t border-line ${
-          showEndTurnButton ? 'grid-cols-4' : 'grid-cols-2'
+          onRedo
+            ? showEndTurnButton
+              ? 'grid-cols-5'
+              : 'grid-cols-3'
+            : showEndTurnButton
+              ? 'grid-cols-4'
+              : 'grid-cols-2'
         }`}
       >
         <button
@@ -259,11 +269,23 @@ const Keypad: React.FC<KeypadProps> = ({
           onClick={() => handleAction(onUndo)}
           disabled={!canUndo}
           title={`${t('common.undo')} (Ctrl+Z)`}
-          className="min-h-[42px] sm:min-h-[46px] rounded-md border border-board-amber bg-board-amber/15 hover:bg-board-amber/25 active:scale-[0.98] text-board-amber font-black uppercase tracking-wider text-sm flex items-center justify-center gap-1.5 transition-all duration-100 disabled:opacity-30 disabled:cursor-not-allowed"
+          className="min-h-[42px] sm:min-h-[46px] rounded-md border border-board-amber bg-board-amber/15 hover:bg-board-amber/25 active:scale-[0.98] text-board-amber font-black uppercase tracking-wider text-xs sm:text-sm flex items-center justify-center gap-1 transition-all duration-100 disabled:opacity-30 disabled:cursor-not-allowed"
         >
           <span>{t('common.undo')}</span>
           {isDesktop && <span className="kbd-badge">^Z</span>}
         </button>
+        {onRedo && (
+          <button
+            type="button"
+            onClick={() => handleAction(onRedo)}
+            disabled={!canRedo}
+            title={`${t('common.redo')} (Ctrl+Y / Ctrl+Shift+Z)`}
+            className="min-h-[42px] sm:min-h-[46px] rounded-md border border-accent bg-accent/15 hover:bg-accent/25 active:scale-[0.98] text-accent font-black uppercase tracking-wider text-xs sm:text-sm flex items-center justify-center gap-1 transition-all duration-100 disabled:opacity-30 disabled:cursor-not-allowed"
+          >
+            <span className="truncate">{t('common.redo')}</span>
+            {isDesktop && <span className="kbd-badge">^Y</span>}
+          </button>
+        )}
         {showEndTurnButton && (
           <button
             type="button"

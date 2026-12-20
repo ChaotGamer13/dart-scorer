@@ -9,6 +9,7 @@ import {
   getBobs27DoubleValue,
   getBobs27Summary,
   getBobs27TargetLabel,
+  redoBobs27Action,
   undoBobs27Action,
 } from '../lib/bobs27Engine';
 import { buildBobs27ScoreboardState } from '../lib/scoreboard';
@@ -124,7 +125,16 @@ const Bobs27Screen: React.FC<Bobs27ScreenProps> = ({ onBack }) => {
     setSession((prev) => (prev ? undoBobs27Action(prev) : prev));
   }, []);
 
-  useUndoShortcut(session !== null && session.history.length > 0, handleUndo);
+  const handleRedo = useCallback(() => {
+    setSession((prev) => (prev ? redoBobs27Action(prev) : prev));
+  }, []);
+
+  useUndoShortcut(
+    session !== null && session.history.length > 0,
+    handleUndo,
+    handleRedo,
+    session !== null && (session.redoStack?.length ?? 0) > 0
+  );
 
   // Number keys 0..3 trigger quick-select hits when in quick mode
   useEffect(() => {
@@ -422,16 +432,26 @@ const Bobs27Screen: React.FC<Bobs27ScreenProps> = ({ onBack }) => {
 
               <div className="flex items-center justify-between gap-3 pt-2 border-t border-line">
                 <span className="text-[11px] font-semibold text-ink-muted">
-                  Keys: 0–3 · Ctrl+Z {t('common.undo')}
+                  Keys: 0–3 · Ctrl+Z {t('common.undo')} · Ctrl+Y {t('common.redo')}
                 </span>
-                <button
-                  type="button"
-                  disabled={session.history.length === 0}
-                  onClick={handleUndo}
-                  className="min-h-[42px] px-4 rounded-md border border-line bg-panel hover:bg-surface-hover text-xs font-bold uppercase tracking-wider text-ink disabled:opacity-35 transition-colors"
-                >
-                  {t('common.undo')}
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={session.history.length === 0}
+                    onClick={handleUndo}
+                    className="min-h-[42px] px-4 rounded-md border border-line bg-panel hover:bg-surface-hover text-xs font-bold uppercase tracking-wider text-ink disabled:opacity-35 transition-colors"
+                  >
+                    {t('common.undo')}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={(session.redoStack?.length ?? 0) === 0}
+                    onClick={handleRedo}
+                    className="min-h-[42px] px-4 rounded-md border border-accent bg-accent/15 hover:bg-accent/25 text-xs font-bold uppercase tracking-wider text-accent disabled:opacity-35 transition-colors"
+                  >
+                    {t('common.redo')}
+                  </button>
+                </div>
               </div>
             </div>
           ) : (
@@ -446,10 +466,12 @@ const Bobs27Screen: React.FC<Bobs27ScreenProps> = ({ onBack }) => {
                 <Keypad
                   onThrow={handleThrow}
                   onUndo={handleUndo}
+                  onRedo={handleRedo}
                   onMiss={handleMiss}
                   onEndTurn={() => {}}
                   throwsMade={session.currentThrows.length}
                   canUndo={session.history.length > 0}
+                  canRedo={(session.redoStack?.length ?? 0) > 0}
                   disabled={isFinished}
                   showEndTurnButton={false}
                 />

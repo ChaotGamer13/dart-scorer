@@ -31,6 +31,7 @@ export const de: Record<TranslationKey, string> = {
   'common.standard': 'Standard',
   'common.cutthroat': 'Cut-Throat',
   'common.undo': 'Undo',
+  'common.redo': 'Wiederholen',
   'common.endTurn': 'Zug beenden',
   'common.miss': 'Miss (0)',
   'common.double': 'Double',

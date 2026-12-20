@@ -1,6 +1,11 @@
 import { CricketVariant, Multiplier, SpielerProfil } from '../types';
 import { CRICKET_TARGETS } from './constants';
-import { CricketEngineState, CricketPlayerState, undoLastCricketAction } from './cricketEngine';
+import {
+  CricketEngineState,
+  CricketPlayerState,
+  redoLastCricketAction,
+  undoLastCricketAction,
+} from './cricketEngine';
 import { createEmptyStats } from './storage';
 
 export const CRICKET_BOT_MIN_MPR = 1.0;
@@ -142,6 +147,20 @@ export function undoLastHumanCricketAction(state: CricketEngineState): CricketEn
   let next = undoLastCricketAction(state);
   while (next.history.length > 0 && next.players[next.currentPlayerIndex]?.isBot) {
     next = undoLastCricketAction(next);
+  }
+  return next;
+}
+
+/**
+ * Multi-step Redo helper for Cricket vs. Bot:
+ * replays through intermediate bot darts so control returns cleanly to the human player.
+ */
+export function redoLastHumanCricketAction(state: CricketEngineState): CricketEngineState {
+  const redoStack = state.redoStack ?? [];
+  if (redoStack.length === 0) return state;
+  let next = redoLastCricketAction(state);
+  while ((next.redoStack ?? []).length > 0 && next.players[next.currentPlayerIndex]?.isBot) {
+    next = redoLastCricketAction(next);
   }
   return next;
 }

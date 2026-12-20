@@ -7,6 +7,7 @@ import {
   createInitialShanghaiState,
   getShanghaiCurrentTarget,
   getShanghaiTargets,
+  redoShanghaiAction,
   undoShanghaiAction,
 } from '../lib/shanghaiEngine';
 import { buildShanghaiScoreboardState } from '../lib/scoreboard';
@@ -107,12 +108,21 @@ const ShanghaiScreen: React.FC<ShanghaiScreenProps> = ({
     setEngine((prev) => undoShanghaiAction(prev));
   }, []);
 
+  const handleRedo = useCallback(() => {
+    setEngine((prev) => redoShanghaiAction(prev));
+  }, []);
+
   const handleRematch = useCallback(() => {
     lastWinPlayedRef.current = null;
     setEngine(createInitialShanghaiState(players, config));
   }, [config, players]);
 
-  useUndoShortcut(!showCancelModal && engine.history.length > 0, handleUndo);
+  useUndoShortcut(
+    !showCancelModal && engine.history.length > 0,
+    handleUndo,
+    handleRedo,
+    !showCancelModal && (engine.redoStack?.length ?? 0) > 0
+  );
 
   if (!currentPlayer) {
     return (
@@ -206,10 +216,12 @@ const ShanghaiScreen: React.FC<ShanghaiScreenProps> = ({
             <Keypad
               onThrow={handleThrow}
               onUndo={handleUndo}
+              onRedo={handleRedo}
               onMiss={handleMiss}
               onEndTurn={() => {}}
               throwsMade={engine.currentThrows.length}
               canUndo={engine.history.length > 0}
+              canRedo={(engine.redoStack?.length ?? 0) > 0}
               disabled={isModalOpen}
               showEndTurnButton={false}
             />

@@ -48,11 +48,13 @@ const CricketScreen: React.FC<CricketScreenProps> = ({
     currentThrows,
     winner,
     canUndo,
+    canRedo,
     matchSummary,
     handleThrow,
     handleMiss,
     handleEndTurn,
     handleUndo,
+    handleRedo,
     handleRematch,
   } = useCricketGame(players, config, initialEngineState, onEngineChange);
 
@@ -60,7 +62,7 @@ const CricketScreen: React.FC<CricketScreenProps> = ({
   const isModalOpen = showCancelModal || winner !== null;
   const isBotTurn = Boolean(currentPlayer?.isBot);
 
-  useUndoShortcut(!isModalOpen && canUndo, handleUndo);
+  useUndoShortcut(!isModalOpen && canUndo, handleUndo, handleRedo, !isModalOpen && canRedo);
 
   // Sync live Cricket state to optional TV scoreboard window via PlatformBridge
   useEffect(() => {
@@ -168,10 +170,12 @@ const CricketScreen: React.FC<CricketScreenProps> = ({
             <Keypad
               onThrow={handleThrow}
               onUndo={handleUndo}
+              onRedo={handleRedo}
               onMiss={handleMiss}
               onEndTurn={handleEndTurn}
               throwsMade={currentThrows.length}
               canUndo={canUndo}
+              canRedo={canRedo}
               disabled={isModalOpen || isBotTurn}
               allowedNumbers={CRICKET_TARGETS}
               showEndTurnButton={!settings.autoAdvanceTurn || currentThrows.length > 0}

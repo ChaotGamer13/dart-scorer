@@ -29,6 +29,7 @@ export interface ShanghaiSnapshot {
 export interface ShanghaiEngineState extends ShanghaiSnapshot {
   config: ShanghaiConfig;
   history: ShanghaiSnapshot[];
+  redoStack?: ShanghaiSnapshot[];
 }
 
 export function getShanghaiTargets(range: ShanghaiRange): readonly number[] {
@@ -96,6 +97,7 @@ export function createInitialShanghaiState(
     tiedWinnerIds: [],
     winReason: null,
     history: [],
+    redoStack: [],
   };
 }
 
@@ -153,6 +155,7 @@ export function applyShanghaiDart(
       tiedWinnerIds: [],
       winReason: 'shanghai',
       history: pushHistory(state.history, snapshot),
+      redoStack: [],
     };
   }
 
@@ -163,6 +166,7 @@ export function applyShanghaiDart(
       players: updatedPlayers,
       currentThrows: newThrows,
       history: pushHistory(state.history, snapshot),
+      redoStack: [],
     };
   }
 
@@ -183,6 +187,7 @@ export function applyShanghaiDart(
         tiedWinnerIds: [],
         winReason: 'points',
         history: pushHistory(state.history, snapshot),
+        redoStack: [],
       };
     }
     return {
@@ -194,6 +199,7 @@ export function applyShanghaiDart(
       tiedWinnerIds: leaders.map((p) => p.id),
       winReason: 'draw',
       history: pushHistory(state.history, snapshot),
+      redoStack: [],
     };
   }
 
@@ -204,15 +210,31 @@ export function applyShanghaiDart(
     roundIndex: isLastPlayer ? state.roundIndex + 1 : state.roundIndex,
     currentThrows: [],
     history: pushHistory(state.history, snapshot),
+    redoStack: [],
   };
 }
 
 export function undoShanghaiAction(state: ShanghaiEngineState): ShanghaiEngineState {
   if (state.history.length === 0) return state;
+  const currentSnapshot = cloneSnapshot(state);
   const previous = state.history[state.history.length - 1];
   return {
     ...previous,
     config: state.config,
     history: state.history.slice(0, -1),
+    redoStack: pushHistory(state.redoStack ?? [], currentSnapshot),
+  };
+}
+
+export function redoShanghaiAction(state: ShanghaiEngineState): ShanghaiEngineState {
+  const redoStack = state.redoStack ?? [];
+  if (redoStack.length === 0) return state;
+  const currentSnapshot = cloneSnapshot(state);
+  const next = redoStack[redoStack.length - 1];
+  return {
+    ...next,
+    config: state.config,
+    history: pushHistory(state.history, currentSnapshot),
+    redoStack: redoStack.slice(0, -1),
   };
 }

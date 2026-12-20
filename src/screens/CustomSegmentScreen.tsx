@@ -13,6 +13,7 @@ import {
   getCustomSegmentBestKey,
   getCustomSegmentSummary,
   isValidCustomSegmentDartLimit,
+  redoCustomSegmentAction,
   undoCustomSegmentAction,
 } from '../lib/customSegmentEngine';
 import { buildCustomSegmentScoreboardState } from '../lib/scoreboard';
@@ -144,7 +145,16 @@ const CustomSegmentScreen: React.FC<CustomSegmentScreenProps> = ({ onBack }) => 
     setSession((prev) => (prev ? undoCustomSegmentAction(prev) : prev));
   }, []);
 
-  useUndoShortcut(session !== null && session.history.length > 0, handleUndo);
+  const handleRedo = useCallback(() => {
+    setSession((prev) => (prev ? redoCustomSegmentAction(prev) : prev));
+  }, []);
+
+  useUndoShortcut(
+    session !== null && session.history.length > 0,
+    handleUndo,
+    handleRedo,
+    session !== null && (session.redoStack?.length ?? 0) > 0
+  );
 
   const handleExitToMenu = useCallback(() => {
     const bridge = getPlatformBridge();
@@ -594,10 +604,12 @@ const CustomSegmentScreen: React.FC<CustomSegmentScreenProps> = ({ onBack }) => 
                   <Keypad
                     onThrow={handleThrow}
                     onUndo={handleUndo}
+                    onRedo={handleRedo}
                     onMiss={handleMiss}
                     onEndTurn={() => {}}
                     throwsMade={session.currentThrows.length}
                     canUndo={session.history.length > 0}
+                    canRedo={(session.redoStack?.length ?? 0) > 0}
                     disabled={false}
                     showEndTurnButton={false}
                   />

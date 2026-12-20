@@ -11,10 +11,12 @@ interface VisitKeypadProps {
   outMode: OutMode;
   requiresDoubleIn?: boolean;
   canUndo: boolean;
+  canRedo?: boolean;
   disabled?: boolean;
   externalError?: string | null;
   onSubmitVisit: (score: number, dartsUsed?: 1 | 2 | 3) => boolean;
   onUndo: () => void;
+  onRedo?: () => void;
 }
 
 const VisitKeypad: React.FC<VisitKeypadProps> = ({
@@ -22,10 +24,12 @@ const VisitKeypad: React.FC<VisitKeypadProps> = ({
   outMode,
   requiresDoubleIn = false,
   canUndo,
+  canRedo = false,
   disabled = false,
   externalError,
   onSubmitVisit,
   onUndo,
+  onRedo,
 }) => {
   const [input, setInput] = useState('');
   const [pendingCheckoutScore, setPendingCheckoutScore] = useState<number | null>(null);
@@ -277,7 +281,7 @@ const VisitKeypad: React.FC<VisitKeypadProps> = ({
       </div>
 
       {/* Bottom Action Row */}
-      <div className="grid grid-cols-3 gap-1.5 flex-none">
+      <div className={`grid gap-1.5 flex-none ${onRedo ? 'grid-cols-4' : 'grid-cols-3'}`}>
         <button
           type="button"
           disabled={!canUndo}
@@ -288,10 +292,26 @@ const VisitKeypad: React.FC<VisitKeypadProps> = ({
             setInput('');
             onUndo();
           }}
-          className="min-h-[44px] sm:min-h-[46px] rounded-md border border-board-amber bg-board-amber/15 hover:bg-board-amber/25 text-board-amber font-bold uppercase tracking-wider text-sm transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+          className="min-h-[44px] sm:min-h-[46px] rounded-md border border-board-amber bg-board-amber/15 hover:bg-board-amber/25 text-board-amber font-bold uppercase tracking-wider text-xs sm:text-sm transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
         >
           {t('common.undo')}
         </button>
+        {onRedo && (
+          <button
+            type="button"
+            disabled={!canRedo}
+            title={`${t('common.redo')} (Ctrl+Y / Ctrl+Shift+Z)`}
+            onClick={() => {
+              playSound('click', 'ui');
+              setPendingCheckoutScore(null);
+              setInput('');
+              onRedo();
+            }}
+            className="min-h-[44px] sm:min-h-[46px] rounded-md border border-accent bg-accent/15 hover:bg-accent/25 text-accent font-bold uppercase tracking-wider text-xs sm:text-sm truncate px-1 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+          >
+            {t('common.redo')}
+          </button>
+        )}
         <button
           type="button"
           disabled={disabled || parsed === null || !validation.valid}

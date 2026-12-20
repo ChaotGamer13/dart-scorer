@@ -9,6 +9,7 @@ import {
   createInitialJdcState,
   getJdcCurrentTarget,
   getJdcGrade,
+  redoJdcAction,
   undoJdcAction,
 } from '../lib/jdcChallengeEngine';
 import { useSettings } from '../hooks/useSettings';
@@ -152,12 +153,21 @@ const JdcChallengeScreen: React.FC<JdcChallengeScreenProps> = ({ onBack }) => {
     setSession((prev) => undoJdcAction(prev));
   }, []);
 
+  const handleRedo = useCallback(() => {
+    setSession((prev) => redoJdcAction(prev));
+  }, []);
+
   const handleRestart = useCallback(() => {
     savedCompletionRef.current = false;
     setSession(createInitialJdcState());
   }, []);
 
-  useUndoShortcut(session.history.length > 0, handleUndo);
+  useUndoShortcut(
+    session.history.length > 0,
+    handleUndo,
+    handleRedo,
+    (session.redoStack?.length ?? 0) > 0
+  );
 
   const current = getJdcCurrentTarget(session);
   const grade = getJdcGrade(session.totalScore);
@@ -294,10 +304,12 @@ const JdcChallengeScreen: React.FC<JdcChallengeScreenProps> = ({ onBack }) => {
               <Keypad
                 onThrow={handleThrow}
                 onUndo={handleUndo}
+                onRedo={handleRedo}
                 onMiss={handleMiss}
                 onEndTurn={() => {}}
                 throwsMade={session.currentThrows.length}
                 canUndo={session.history.length > 0}
+                canRedo={(session.redoStack?.length ?? 0) > 0}
                 disabled={false}
                 showEndTurnButton={false}
               />

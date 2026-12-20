@@ -314,6 +314,11 @@ fn main() {
         .setup(|app| {
             #[cfg(desktop)]
             {
+                app.handle().plugin(
+                    tauri_plugin_window_state::Builder::new()
+                        .with_denylist(&["scoreboard"])
+                        .build(),
+                )?;
                 app.handle()
                     .plugin(tauri_plugin_updater::Builder::new().build())?;
                 app.handle().plugin(tauri_plugin_process::init())?;

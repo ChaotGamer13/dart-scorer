@@ -31,6 +31,7 @@ export interface AtcSnapshot {
 export interface AtcEngineState extends AtcSnapshot {
   config: AroundTheClockConfig;
   history: AtcSnapshot[];
+  redoStack?: AtcSnapshot[];
 }
 
 export function getAtcTargetLabel(target: number): string {
@@ -113,6 +114,7 @@ export function createInitialAtcState(
     currentThrows: [],
     winnerId: null,
     history: [],
+    redoStack: [],
   };
 }
 
@@ -174,6 +176,7 @@ export function applyAtcDart(
       currentThrows: newThrows,
       winnerId: currentPlayer.id,
       history: pushHistory(state.history, snapshot),
+      redoStack: [],
     };
   }
 
@@ -184,6 +187,7 @@ export function applyAtcDart(
       currentPlayerIndex: (state.currentPlayerIndex + 1) % updatedPlayers.length,
       currentThrows: [],
       history: pushHistory(state.history, snapshot),
+      redoStack: [],
     };
   }
 
@@ -193,6 +197,7 @@ export function applyAtcDart(
       players: updatedPlayers,
       currentThrows: [],
       history: pushHistory(state.history, snapshot),
+      redoStack: [],
     };
   }
 
@@ -201,6 +206,7 @@ export function applyAtcDart(
     players: updatedPlayers,
     currentThrows: newThrows,
     history: pushHistory(state.history, snapshot),
+    redoStack: [],
   };
 }
 
@@ -213,6 +219,7 @@ export function commitAtcTurn(state: AtcEngineState): AtcEngineState {
       ...state,
       currentThrows: [],
       history: pushHistory(state.history, snapshot),
+      redoStack: [],
     };
   }
   const snapshot = cloneSnapshot(state);
@@ -221,15 +228,31 @@ export function commitAtcTurn(state: AtcEngineState): AtcEngineState {
     currentPlayerIndex: (state.currentPlayerIndex + 1) % state.players.length,
     currentThrows: [],
     history: pushHistory(state.history, snapshot),
+    redoStack: [],
   };
 }
 
 export function undoAtcAction(state: AtcEngineState): AtcEngineState {
   if (state.history.length === 0) return state;
+  const currentSnapshot = cloneSnapshot(state);
   const previous = state.history[state.history.length - 1];
   return {
     ...previous,
     config: state.config,
     history: state.history.slice(0, -1),
+    redoStack: pushHistory(state.redoStack ?? [], currentSnapshot),
+  };
+}
+
+export function redoAtcAction(state: AtcEngineState): AtcEngineState {
+  const redoStack = state.redoStack ?? [];
+  if (redoStack.length === 0) return state;
+  const currentSnapshot = cloneSnapshot(state);
+  const next = redoStack[redoStack.length - 1];
+  return {
+    ...next,
+    config: state.config,
+    history: pushHistory(state.history, currentSnapshot),
+    redoStack: redoStack.slice(0, -1),
   };
 }
