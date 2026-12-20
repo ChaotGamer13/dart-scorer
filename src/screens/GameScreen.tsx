@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { InputMode, SpielerProfil, X01Config, X01MatchPlayerSummary } from '../types';
 import { PLAYER_ACCENT_COLORS } from '../lib/constants';
 import { getInModeLabel, getOutModeLabel, X01EngineState } from '../lib/x01Engine';
+import { buildMatchCardFromX01 } from '../lib/matchCard';
 import { ScoreboardX01TournamentContext, buildX01ScoreboardState } from '../lib/scoreboard';
 import { getPlatformBridge } from '../platform';
 import { useX01Game } from '../hooks/useX01Game';
@@ -39,7 +40,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
   onBack,
 }) => {
   const { settings } = useSettings();
-  const { t } = useI18n();
+  const { language, t } = useI18n();
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [inputMode, setInputMode] = useState<InputMode>(settings.defaultInputMode);
   const savedMatchRef = useRef(false);
@@ -499,6 +500,16 @@ const GameScreen: React.FC<GameScreenProps> = ({
                 })
           }
           summary={matchSummary}
+          matchCardData={buildMatchCardFromX01({
+            summary: matchSummary,
+            winnerId: winner.id,
+            modeLabel: `${config.mode} ${getOutModeLabel(config.outMode)}${
+              isSetPlay ? ` · Bo${setsToWin * 2 - 1}S` : ''
+            }`,
+            playedAtIso: new Date().toISOString(),
+            accentColor: settings.accentColor,
+            language,
+          })}
           showRotateStarterToggle={players.length > 1}
           onRematch={(rotateStarter) => {
             if (!savedMatchRef.current) {

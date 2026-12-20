@@ -563,6 +563,31 @@ export const en = {
   'league.resetConfirmTitle': 'End League?',
   'league.resetConfirmMessage': 'This will clear the current league table and schedule.',
   'league.resetConfirmBtn': 'End League',
+
+  // Match Card Export
+  'matchCard.savePng': 'Save as PNG',
+  'matchCard.copyImage': 'Copy to Clipboard',
+  'matchCard.saving': 'Generating…',
+  'matchCard.copiedToast': 'Match card copied to clipboard.',
+  'matchCard.savedToast': 'Match card saved as PNG.',
+  'matchCard.copyUnsupported': 'Clipboard image copy is not supported here. Use Save as PNG instead.',
+  'matchCard.exportError': 'Could not export match card.',
+  'matchCard.winnerBadge': 'Match Winner',
+  'matchCard.brandSubtitle': 'Official Match Card',
+  'matchCard.avg': '3-Dart Avg',
+  'matchCard.first9': 'First 9',
+  'matchCard.coPct': 'CO %',
+  'matchCard.count180': '180s',
+  'matchCard.bestCo': 'Best CO',
+  'matchCard.mpr': 'MPR',
+  'matchCard.marks': 'Marks',
+  'matchCard.score': 'Score',
+  'matchCard.darts': 'Darts',
+  'matchCard.hitRate': 'Hit %',
+  'matchCard.lives': 'Lives',
+  'matchCard.target': 'Target',
+  'matchCard.legs': 'Legs',
+  'matchCard.sets': 'Sets',
 } as const;
 
 export type TranslationKey = keyof typeof en;

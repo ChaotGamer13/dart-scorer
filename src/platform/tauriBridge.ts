@@ -172,6 +172,24 @@ export const tauriBridge: PlatformBridge = {
     }
   },
 
+  async exportImage(blob: Blob, suggestedFileName: string): Promise<SaveResult> {
+    try {
+      // Uses WebView native download/save flow without adding Rust commands or fs/dialog capabilities.
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = suggestedFileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      return { ok: true };
+    } catch (error) {
+      console.error('Failed to export PNG image in desktop webview', error);
+      return { ok: false, error: 'Bilddatei konnte nicht gespeichert werden.' };
+    }
+  },
+
   async getStorageInfo(): Promise<StorageInfo> {
     return invoke<StorageInfo>('get_storage_info');
   },

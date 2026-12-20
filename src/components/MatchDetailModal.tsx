@@ -1,9 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { MatchRecord } from '../types';
+import { buildMatchCardFromRecord } from '../lib/matchCard';
 import { useI18n } from '../hooks/useI18n';
+import { useSettings } from '../hooks/useSettings';
 import BaseModal from './ui/BaseModal';
 import DartboardHeatmap from './DartboardHeatmap';
 import DoubleBreakdown from './DoubleBreakdown';
+import MatchCardExportButtons from './MatchCardExportButtons';
 
 interface MatchDetailModalProps {
   match: MatchRecord;
@@ -26,7 +29,12 @@ const formatDateTime = (iso: string, locale: string): string => {
 
 const MatchDetailModal: React.FC<MatchDetailModalProps> = ({ match, onClose }) => {
   const { language, t } = useI18n();
+  const { settings } = useSettings();
   const dateLocale = language === 'de' ? 'de-DE' : 'en-US';
+  const matchCardData = useMemo(
+    () => buildMatchCardFromRecord(match, settings.accentColor, language),
+    [match, settings.accentColor, language]
+  );
   const isX01 = match.mode === 'x01';
   const participants = [...(match.summary.participants ?? [])].sort((a, b) => {
     if (a.id === match.winnerId) return -1;
@@ -249,11 +257,12 @@ const MatchDetailModal: React.FC<MatchDetailModalProps> = ({ match, onClose }) =
       </div>
       )}
 
-      <div className="mt-4 flex justify-end">
+      <div className="mt-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <MatchCardExportButtons data={matchCardData} compact={true} />
         <button
           type="button"
           onClick={onClose}
-          className="min-h-[42px] px-5 rounded-md border border-line bg-surface hover:bg-surface-hover text-sm font-bold text-ink transition-colors"
+          className="min-h-[42px] px-5 rounded-md border border-line bg-surface hover:bg-surface-hover text-sm font-bold text-ink transition-colors shrink-0"
         >
           {t('common.close')}
         </button>

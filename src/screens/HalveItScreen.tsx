@@ -11,6 +11,7 @@ import {
   undoHalveItAction,
 } from '../lib/halveItEngine';
 import { buildHalveItScoreboardState } from '../lib/scoreboard';
+import { buildMatchCardFromParty } from '../lib/matchCard';
 import { getPlatformBridge } from '../platform';
 import { useSettings } from '../hooks/useSettings';
 import { useUndoShortcut } from '../hooks/useUndoShortcut';
@@ -38,7 +39,7 @@ const HalveItScreen: React.FC<HalveItScreenProps> = ({
   onBack,
 }) => {
   const { settings, playSound } = useSettings();
-  const { t } = useI18n();
+  const { language, t } = useI18n();
   const [engine, setEngine] = useState<HalveItEngineState>(() =>
     initialEngineState ? initialEngineState : createInitialHalveItState(players, config)
   );
@@ -235,6 +236,23 @@ const HalveItScreen: React.FC<HalveItScreenProps> = ({
               ? t('halveit.drawDesc', { names: tiedNames })
               : t('halveit.winsPoints', { score: winner?.score ?? 0 })
           }
+          matchCardData={buildMatchCardFromParty({
+            modeLabel: 'Halve-It',
+            winnerName: engine.winReason === 'draw' ? t('halveit.draw') : winner?.name ?? '—',
+            scoreline: String(winner?.score ?? 0),
+            playedAtIso: new Date().toISOString(),
+            accentColor: settings.accentColor,
+            language,
+            participants: [...engine.players]
+              .sort((a, b) => b.score - a.score)
+              .map((p) => ({
+                id: p.id,
+                name: p.name,
+                isWinner: engine.winReason !== 'draw' && p.id === winner?.id,
+                primaryScore: String(p.score),
+                stats: [{ key: 'score', value: String(p.score) }],
+              })),
+          })}
           showRotateStarterToggle={false}
           onRematch={handleRematch}
           onClose={onBack}

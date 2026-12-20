@@ -54,6 +54,7 @@ export interface PlatformBridge {
   loadActiveMatch(): Promise<ActiveMatchSnapshot | null>;
   clearActiveMatch(): Promise<SaveResult>;
   exportBackup(jsonContent: string, suggestedFileName: string): Promise<SaveResult>;
+  exportImage(blob: Blob, suggestedFileName: string): Promise<SaveResult>;
   getStorageInfo?: () => Promise<StorageInfo>;
   chooseStorageDirectory?: () => Promise<StorageChangeResult>;
   resetStorageDirectory?: () => Promise<StorageChangeResult>;
