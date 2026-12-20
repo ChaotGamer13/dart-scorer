@@ -41,3 +41,4 @@ Verbindliche Leitplanken für alle zukünftigen Änderungen (insbesondere durch 
   - `npm run build` & `npm run build:desktop`
   - `cargo test --manifest-path src-tauri/Cargo.toml` & `cargo check --manifest-path src-tauri/Cargo.toml`
 - **Versionierung:** Bei Versions-Updates immer `package.json`, `src-tauri/tauri.conf.json` und `src-tauri/Cargo.toml` synchron anpassen.
+- **Wiederkehrende Doku-Pflege:** Bei jedem Milestone-/Release-Abschluss müssen `ARCHITECTURE.md`, `ARCHITECTURE_AND_RULES.md`, `CODE_OF_CONDUCT.md` und `ROADMAP.md` aktiv gegengeprüft und bei strukturellen, sicherheitsrelevanten oder organisatorischen Änderungen aktualisiert werden (inkl. Revisionshistorie).
