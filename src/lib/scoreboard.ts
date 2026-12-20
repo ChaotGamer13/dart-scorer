@@ -55,6 +55,7 @@ import {
   getCustomSegmentSummary,
 } from './customSegmentEngine';
 import { TournamentState, getRoundLabelKey } from './tournamentEngine';
+import { LeagueState, getLeagueStandings, isLeagueCompleted } from './leagueEngine';
 import { CRICKET_TARGETS } from './constants';
 
 export interface ScoreboardX01Player {
@@ -280,6 +281,25 @@ export interface ScoreboardTournamentState {
   rounds: ScoreboardTournamentRoundSummary[];
 }
 
+export interface ScoreboardLeagueStandingRow {
+  rank: number;
+  name: string;
+  played: number;
+  wins: number;
+  losses: number;
+  legsWon: number;
+  legsLost: number;
+  legDiff: number;
+  points: number;
+}
+
+export interface ScoreboardLeagueState {
+  mode: 'league';
+  name: string;
+  completed: boolean;
+  standings: ScoreboardLeagueStandingRow[];
+}
+
 export interface ScoreboardIdleState {
   mode: 'idle';
 }
@@ -294,6 +314,7 @@ export type ScoreboardStatePayload =
   | ScoreboardJdcState
   | ScoreboardCustomSegmentState
   | ScoreboardTournamentState
+  | ScoreboardLeagueState
   | ScoreboardShanghaiState
   | ScoreboardKillerState
   | ScoreboardHalveItState;
@@ -412,6 +433,26 @@ export function buildJdcScoreboardState(engine: JdcEngineState): ScoreboardJdcSt
     grade: getJdcGrade(engine.totalScore),
     currentThrows: engine.currentThrows.map((t: DartThrow) => t.display),
     lastShanghai: engine.lastShanghai,
+  };
+}
+
+export function buildLeagueScoreboardState(state: LeagueState): ScoreboardLeagueState {
+  const standings = getLeagueStandings(state);
+  return {
+    mode: 'league',
+    name: state.name.slice(0, 40),
+    completed: isLeagueCompleted(state),
+    standings: standings.map((row) => ({
+      rank: row.rank,
+      name: row.player.name.slice(0, 30),
+      played: row.played,
+      wins: row.wins,
+      losses: row.losses,
+      legsWon: row.legsWon,
+      legsLost: row.legsLost,
+      legDiff: row.legDiff,
+      points: row.points,
+    })),
   };
 }
 
@@ -832,6 +873,37 @@ export function validateScoreboardState(raw: unknown): ScoreboardStatePayload | 
         ? obj.currentThrows.filter((t): t is string => typeof t === 'string').slice(0, 3)
         : [],
       lastShanghai: typeof obj.lastShanghai === 'boolean' ? obj.lastShanghai : false,
+    };
+  }
+
+  if (obj.mode === 'league') {
+    if (typeof obj.name !== 'string' || !Array.isArray(obj.standings) || obj.standings.length === 0) {
+      return null;
+    }
+    const safeInt = (val: unknown) =>
+      typeof val === 'number' && Number.isFinite(val) ? Math.round(val) : 0;
+    const standings: ScoreboardLeagueStandingRow[] = [];
+    for (const entry of obj.standings.slice(0, 6)) {
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return null;
+      const r = entry as Record<string, unknown>;
+      if (typeof r.name !== 'string') return null;
+      standings.push({
+        rank: Math.max(1, safeInt(r.rank)),
+        name: r.name.slice(0, 30),
+        played: Math.max(0, safeInt(r.played)),
+        wins: Math.max(0, safeInt(r.wins)),
+        losses: Math.max(0, safeInt(r.losses)),
+        legsWon: Math.max(0, safeInt(r.legsWon)),
+        legsLost: Math.max(0, safeInt(r.legsLost)),
+        legDiff: safeInt(r.legDiff),
+        points: Math.max(0, safeInt(r.points)),
+      });
+    }
+    return {
+      mode: 'league',
+      name: obj.name.slice(0, 40),
+      completed: obj.completed === true,
+      standings,
     };
   }
 

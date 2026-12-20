@@ -8,6 +8,7 @@ import {
   buildHalveItScoreboardState,
   buildJdcScoreboardState,
   buildKillerScoreboardState,
+  buildLeagueScoreboardState,
   buildShanghaiScoreboardState,
   buildTournamentScoreboardState,
   buildX01ScoreboardState,
@@ -16,6 +17,7 @@ import {
 import { createInitialTrainerState, applyTrainerDart } from '../checkoutTrainerEngine';
 import { createInitialCustomSegmentState, applyCustomSegmentDart } from '../customSegmentEngine';
 import { createTournamentState, recordTournamentMatchWinner } from '../tournamentEngine';
+import { createLeagueState, recordLeagueMatchResult } from '../leagueEngine';
 import { createInitialJdcState, applyJdcDart } from '../jdcChallengeEngine';
 import { createInitialHalveItState, applyHalveItDart } from '../halveItEngine';
 import { createInitialKillerState, applyKillerDart } from '../killerEngine';
@@ -369,5 +371,36 @@ describe('scoreboard payloads & webBridge fallback', () => {
     }
 
     expect(validateScoreboardState({ mode: 'tournament', name: 42 })).toBeNull();
+  });
+
+  it('builds and validates Round-Robin League scoreboard payloads', () => {
+    const players = [
+      { id: 1, name: 'Alice' },
+      { id: 2, name: 'Bob' },
+      { id: 3, name: 'Charlie' },
+    ];
+    let state = createLeagueState('Spring League', players, {
+      mode: 501,
+      legsToWin: 2,
+      outMode: 'double',
+      inMode: 'straight',
+      doubleRoundRobin: false,
+    })!;
+    const m0 = state.matches[0];
+    state = recordLeagueMatchResult(state, m0.id, m0.player1.id, 2, 0);
+
+    const payload = buildLeagueScoreboardState(state);
+    const validated = validateScoreboardState(JSON.parse(JSON.stringify(payload)));
+    expect(validated?.mode).toBe('league');
+    if (validated?.mode === 'league') {
+      expect(validated.name).toBe('Spring League');
+      expect(validated.completed).toBe(false);
+      expect(validated.standings).toHaveLength(3);
+      expect(validated.standings[0].name).toBe(m0.player1.name);
+      expect(validated.standings[0].points).toBe(2);
+      expect(validated.standings[0].legDiff).toBe(2);
+    }
+
+    expect(validateScoreboardState({ mode: 'league', name: 'X', standings: [] })).toBeNull();
   });
 });

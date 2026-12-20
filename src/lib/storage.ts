@@ -11,6 +11,7 @@ import {
 import { sanitizeDoubleStats, sanitizeSegmentHits } from './dartboardStats';
 import { sanitizeCustomSegmentBests } from './customSegmentEngine';
 import { sanitizeTournamentState } from './tournamentEngine';
+import { sanitizeLeagueState } from './leagueEngine';
 
 export const PLAYERS_STORAGE_KEY = 'dart-scorer-players';
 export const SETTINGS_STORAGE_KEY = 'dart-scorer-settings';
@@ -152,6 +153,11 @@ export function sanitizeSettings(
         ? sanitizeTournamentState(obj.activeTournament)
         : null
       : (fallback.activeTournament ?? null),
+    activeLeague: hasOwn('activeLeague')
+      ? obj.activeLeague
+        ? sanitizeLeagueState(obj.activeLeague)
+        : null
+      : (fallback.activeLeague ?? null),
   };
 }
 
@@ -178,6 +184,7 @@ export const defaultSettings: AppSettings = {
   jdcHistory: [],
   customSegmentBests: {},
   activeTournament: null,
+  activeLeague: null,
 };
 
 export function createEmptyStats(): Statistiken {

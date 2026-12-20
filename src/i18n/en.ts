@@ -536,6 +536,33 @@ export const en = {
   'tournament.resetConfirmBtn': 'End Bracket',
   'tournament.shuffle': 'Re-draw',
   'tournament.nextMatch': 'Ready to Play',
+  'tournament.modeKnockout': 'K.O. Bracket',
+  'tournament.modeLeague': 'League (Round-Robin)',
+
+  // Round-Robin League
+  'league.title': 'Round-Robin League',
+  'league.singleRound': 'Single Round',
+  'league.doubleRound': 'Home & Away',
+  'league.participants': 'Participants ({count}/6)',
+  'league.minPlayers': 'Select 3 to 6 players to start.',
+  'league.create': 'Generate Schedule',
+  'league.standings': 'Standings',
+  'league.schedule': 'Schedule',
+  'league.rank': '#',
+  'league.player': 'Player',
+  'league.played': 'P',
+  'league.wins': 'W',
+  'league.losses': 'L',
+  'league.legs': 'Legs',
+  'league.diff': 'Diff',
+  'league.points': 'Pts',
+  'league.round': 'Round {n}',
+  'league.returnLeg': 'Return',
+  'league.podium': 'Final Podium',
+  'league.newLeague': 'New League',
+  'league.resetConfirmTitle': 'End League?',
+  'league.resetConfirmMessage': 'This will clear the current league table and schedule.',
+  'league.resetConfirmBtn': 'End League',
 } as const;
 
 export type TranslationKey = keyof typeof en;

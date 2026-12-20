@@ -8,6 +8,7 @@ import {
 } from './lib/constants';
 import { CustomSegmentBestMap } from './lib/customSegmentEngine';
 import { TournamentState } from './lib/tournamentEngine';
+import { LeagueState } from './lib/leagueEngine';
 
 export type Multiplier = 'S' | 'D' | 'T';
 
@@ -42,6 +43,7 @@ export interface AppSettings {
   jdcHistory?: number[];
   customSegmentBests?: CustomSegmentBestMap;
   activeTournament?: TournamentState | null;
+  activeLeague?: LeagueState | null;
 }
 
 export interface Statistiken {

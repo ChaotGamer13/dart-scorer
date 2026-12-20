@@ -21,6 +21,11 @@ import {
   getRoundLabelKey,
   recordTournamentMatchWinner,
 } from './lib/tournamentEngine';
+import {
+  LeagueMatch,
+  LeagueState,
+  recordLeagueMatchResult,
+} from './lib/leagueEngine';
 import { ScoreboardX01TournamentContext } from './lib/scoreboard';
 import MainMenu from './screens/MainMenu';
 import ProfileManager from './screens/ProfileManager';
@@ -66,6 +71,7 @@ interface ActiveGameState {
   initialEngineState?: unknown;
   tournamentContext?: ScoreboardX01TournamentContext;
   tournamentMatchId?: string;
+  leagueMatchId?: string;
 }
 
 function formatResumeLabel(snapshot: ActiveMatchSnapshot): string {
@@ -395,9 +401,51 @@ const App: React.FC = () => {
     setCurrentScreen('game');
   };
 
+  const handleStartLeagueMatch = (match: LeagueMatch, league: LeagueState) => {
+    const toProfile = (tp: { id: number; name: string }): SpielerProfil => {
+      const existing = players.find((p) => p.id === tp.id);
+      if (existing) return existing;
+      return { id: tp.id, name: tp.name, statistiken: createEmptyStats() };
+    };
+    activeMatchEpochRef.current += 1;
+    setResumableMatch(null);
+    updateSetting('activeLeague', { ...league, activeMatchId: match.id });
+    setGameState({
+      players: [toProfile(match.player1), toProfile(match.player2)],
+      config: {
+        mode: league.config.mode,
+        legsToWin: league.config.legsToWin,
+        outMode: league.config.outMode,
+        inMode: league.config.inMode,
+      },
+      leagueMatchId: match.id,
+      tournamentContext: {
+        tournamentName: league.name,
+        roundLabel: t('league.round', { n: match.roundNumber }),
+      },
+    });
+    setCurrentScreen('game');
+  };
+
   const handleGameEndX01 = (summary: X01MatchPlayerSummary[], winnerId: number) => {
     const active = gameStateRef.current;
     handleRecordX01Match(summary, winnerId);
+
+    if (active?.leagueMatchId && settings.activeLeague) {
+      const winner = summary.find((s) => s.id === winnerId);
+      const loser = summary.find((s) => s.id !== winnerId);
+      const nextLeague = recordLeagueMatchResult(
+        settings.activeLeague,
+        active.leagueMatchId,
+        winnerId,
+        winner?.legsWon ?? 0,
+        loser?.legsWon ?? 0
+      );
+      updateSetting('activeLeague', nextLeague);
+      setGameState(null);
+      setCurrentScreen('tournament');
+      return;
+    }
 
     if (active?.tournamentMatchId && settings.activeTournament) {
       const winner = summary.find((s) => s.id === winnerId);
@@ -474,7 +522,9 @@ const App: React.FC = () => {
   };
 
   const handleBackToMain = () => {
-    const wasTournament = Boolean(gameStateRef.current?.tournamentMatchId);
+    const wasTournament = Boolean(
+      gameStateRef.current?.tournamentMatchId || gameStateRef.current?.leagueMatchId
+    );
     activeMatchEpochRef.current += 1;
     setGameState(null);
     setResumableMatch(null);
@@ -555,8 +605,11 @@ const App: React.FC = () => {
           <TournamentScreen
             allPlayers={players}
             tournament={settings.activeTournament ?? null}
+            league={settings.activeLeague ?? null}
             onUpdateTournament={(next) => updateSetting('activeTournament', next)}
+            onUpdateLeague={(next) => updateSetting('activeLeague', next)}
             onStartMatch={handleStartTournamentMatch}
+            onStartLeagueMatch={handleStartLeagueMatch}
             onBack={() => setCurrentScreen('main')}
           />
         );

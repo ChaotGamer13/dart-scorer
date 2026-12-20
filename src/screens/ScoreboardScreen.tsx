@@ -112,6 +112,11 @@ const ScoreboardScreen: React.FC = () => {
               {state.name} · {state.bracketSize} {t('profiles.games') === 'Games' ? 'Players' : 'Spieler'}
             </span>
           )}
+          {state.mode === 'league' && (
+            <span className="ml-3 text-base font-bold uppercase tracking-wider text-ink-muted">
+              {state.name} · {t('league.standings')}
+            </span>
+          )}
           {state.mode === 'cricket' && (
             <span className="ml-3 text-base font-bold uppercase tracking-wider text-ink-muted">
               Cricket · {state.variantLabel}
@@ -541,6 +546,69 @@ const ScoreboardScreen: React.FC = () => {
                 ))}
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Round-Robin League TV View */}
+      {state.mode === 'league' && (
+        <div className="flex-grow min-h-0 flex flex-col gap-5">
+          {state.completed && state.standings[0] && (
+            <div className="flex-none rounded-2xl border-2 border-board-green bg-board-green/20 px-8 py-4 text-center">
+              <p className="text-sm font-black uppercase tracking-[0.25em] text-board-green">
+                {t('league.podium')}
+              </p>
+              <p className="text-5xl font-black text-ink mt-1">{state.standings[0].name}</p>
+            </div>
+          )}
+          <div className="flex-grow min-h-0 terminal-panel rounded-2xl overflow-hidden flex flex-col p-6">
+            <table className="w-full h-full text-xl tabular-nums border-collapse">
+              <thead>
+                <tr className="border-b-2 border-line text-sm font-black uppercase tracking-widest text-ink-muted">
+                  <th className="py-3 px-3 text-left">{t('league.rank')}</th>
+                  <th className="py-3 px-3 text-left">{t('league.player')}</th>
+                  <th className="py-3 px-3 text-center">{t('league.played')}</th>
+                  <th className="py-3 px-3 text-center">{t('league.wins')}</th>
+                  <th className="py-3 px-3 text-center">{t('league.losses')}</th>
+                  <th className="py-3 px-3 text-center">{t('league.legs')}</th>
+                  <th className="py-3 px-3 text-center">{t('league.diff')}</th>
+                  <th className="py-3 px-3 text-right">{t('league.points')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {state.standings.map((row) => (
+                  <tr
+                    key={`${row.rank}-${row.name}`}
+                    className={`border-b border-line last:border-b-0 ${
+                      row.rank === 1 && state.completed ? 'bg-board-green/15' : ''
+                    }`}
+                  >
+                    <td className="py-3 px-3 font-black text-2xl text-ink-muted">{row.rank}</td>
+                    <td className="py-3 px-3 font-black text-3xl text-ink">{row.name}</td>
+                    <td className="py-3 px-3 text-center text-ink-muted">{row.played}</td>
+                    <td className="py-3 px-3 text-center font-bold text-board-green">{row.wins}</td>
+                    <td className="py-3 px-3 text-center text-ink-muted">{row.losses}</td>
+                    <td className="py-3 px-3 text-center text-ink">
+                      {row.legsWon}:{row.legsLost}
+                    </td>
+                    <td
+                      className={`py-3 px-3 text-center font-bold ${
+                        row.legDiff > 0
+                          ? 'text-board-green'
+                          : row.legDiff < 0
+                            ? 'text-board-red'
+                            : 'text-ink-muted'
+                      }`}
+                    >
+                      {row.legDiff > 0 ? `+${row.legDiff}` : row.legDiff}
+                    </td>
+                    <td className="py-3 px-3 text-right font-black text-4xl text-accent">
+                      {row.points}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </div>
       )}
