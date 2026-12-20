@@ -96,10 +96,20 @@ const ScoreboardScreen: React.FC = () => {
           </span>
           {state.mode === 'x01' && (
             <span className="ml-3 text-base font-bold uppercase tracking-wider text-ink-muted tabular-nums">
+              {state.tournamentContext ? (
+                <span className="text-accent mr-2">
+                  {state.tournamentContext.tournamentName} · {state.tournamentContext.roundLabel} ·
+                </span>
+              ) : null}
               {state.startMode}
               {state.setsToWin > 1 ? ` · Set ${state.setNumber}/${state.maxSets}` : ''} · Leg{' '}
               {state.legNumber}/{state.maxLegs} · {state.outLabel}
               {state.inLabel === 'Double-In' ? ' · Double-In' : ''}
+            </span>
+          )}
+          {state.mode === 'tournament' && (
+            <span className="ml-3 text-base font-bold uppercase tracking-wider text-ink-muted tabular-nums">
+              {state.name} · {state.bracketSize} {t('profiles.games') === 'Games' ? 'Players' : 'Spieler'}
             </span>
           )}
           {state.mode === 'cricket' && (
@@ -531,6 +541,72 @@ const ScoreboardScreen: React.FC = () => {
                 ))}
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Tournament Bracket TV View */}
+      {state.mode === 'tournament' && (
+        <div className="flex-grow min-h-0 flex flex-col gap-5">
+          {state.championName && (
+            <div className="flex-none rounded-2xl border-2 border-board-green bg-board-green/20 px-8 py-4 text-center">
+              <p className="text-sm font-black uppercase tracking-[0.25em] text-board-green">
+                {t('tournament.champion')}
+              </p>
+              <p className="text-5xl font-black text-ink mt-1">{state.championName}</p>
+            </div>
+          )}
+          <div
+            className="flex-grow min-h-0 grid gap-5"
+            style={{
+              gridTemplateColumns: `repeat(${state.rounds.length}, minmax(0, 1fr))`,
+            }}
+          >
+            {state.rounds.map((r, rIdx) => (
+              <div key={rIdx} className="flex flex-col gap-3 min-h-0">
+                <p className="text-lg font-black uppercase tracking-widest text-accent text-center border-b-2 border-line pb-2">
+                  {t(r.roundLabelKey as Parameters<typeof t>[0])}
+                </p>
+                <div className="flex-1 flex flex-col justify-around gap-3">
+                  {r.matches.map((m) => (
+                    <div
+                      key={m.id}
+                      className={`rounded-xl border-2 p-4 flex flex-col gap-1.5 ${
+                        m.isBye ? 'bg-panel/40 border-line/60 opacity-60' : 'terminal-panel border-line'
+                      }`}
+                    >
+                      <div
+                        className={`flex items-center justify-between text-xl font-bold ${
+                          m.winnerName && m.winnerName === m.player1Name
+                            ? 'text-board-green font-black'
+                            : 'text-ink'
+                        }`}
+                      >
+                        <span className="truncate">{m.player1Name ?? t('tournament.tbd')}</span>
+                        {m.scoreLabel && m.winnerName === m.player1Name && (
+                          <span className="text-sm tabular-nums">{m.scoreLabel}</span>
+                        )}
+                      </div>
+                      <div className="border-t border-line" />
+                      <div
+                        className={`flex items-center justify-between text-xl font-bold ${
+                          m.winnerName && m.winnerName === m.player2Name
+                            ? 'text-board-green font-black'
+                            : 'text-ink'
+                        }`}
+                      >
+                        <span className="truncate">
+                          {m.isBye ? t('tournament.bye') : (m.player2Name ?? t('tournament.tbd'))}
+                        </span>
+                        {m.scoreLabel && m.winnerName === m.player2Name && (
+                          <span className="text-sm tabular-nums">{m.scoreLabel}</span>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       )}

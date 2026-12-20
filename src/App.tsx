@@ -14,6 +14,14 @@ import { AtcEngineState } from './lib/aroundTheClockEngine';
 import { ShanghaiEngineState } from './lib/shanghaiEngine';
 import { KillerEngineState } from './lib/killerEngine';
 import { HalveItEngineState } from './lib/halveItEngine';
+import { createEmptyStats } from './lib/storage';
+import {
+  TournamentMatch,
+  TournamentState,
+  getRoundLabelKey,
+  recordTournamentMatchWinner,
+} from './lib/tournamentEngine';
+import { ScoreboardX01TournamentContext } from './lib/scoreboard';
 import MainMenu from './screens/MainMenu';
 import ProfileManager from './screens/ProfileManager';
 import GameSetup from './screens/GameSetup';
@@ -26,6 +34,7 @@ import CheckoutTrainerScreen from './screens/CheckoutTrainerScreen';
 import Bobs27Screen from './screens/Bobs27Screen';
 import JdcChallengeScreen from './screens/JdcChallengeScreen';
 import CustomSegmentScreen from './screens/CustomSegmentScreen';
+import TournamentScreen from './screens/TournamentScreen';
 import AroundTheClockScreen from './screens/AroundTheClockScreen';
 import ShanghaiScreen from './screens/ShanghaiScreen';
 import KillerScreen from './screens/KillerScreen';
@@ -47,6 +56,7 @@ type Screen =
   | 'bobs27'
   | 'jdc'
   | 'custom-segment'
+  | 'tournament'
   | 'game'
   | 'stats';
 
@@ -54,6 +64,8 @@ interface ActiveGameState {
   players: SpielerProfil[];
   config: GameConfig;
   initialEngineState?: unknown;
+  tournamentContext?: ScoreboardX01TournamentContext;
+  tournamentMatchId?: string;
 }
 
 function formatResumeLabel(snapshot: ActiveMatchSnapshot): string {
@@ -186,6 +198,7 @@ const App: React.FC = () => {
           currentScreen === 'bobs27' ||
           currentScreen === 'jdc' ||
           currentScreen === 'custom-segment' ||
+          currentScreen === 'tournament' ||
           currentScreen === 'profiles' ||
           currentScreen === 'settings'
         ) {
@@ -354,8 +367,55 @@ const App: React.FC = () => {
     [bridge, recordX01Match]
   );
 
+  const handleStartTournamentMatch = (match: TournamentMatch, tournament: TournamentState) => {
+    if (!match.player1 || !match.player2) return;
+    const toProfile = (tp: { id: number; name: string }): SpielerProfil => {
+      const existing = players.find((p) => p.id === tp.id);
+      if (existing) return existing;
+      return { id: tp.id, name: tp.name, statistiken: createEmptyStats() };
+    };
+    const roundLabelKey = getRoundLabelKey(match.roundIndex, tournament.rounds.length);
+    activeMatchEpochRef.current += 1;
+    setResumableMatch(null);
+    updateSetting('activeTournament', { ...tournament, activeMatchId: match.id });
+    setGameState({
+      players: [toProfile(match.player1), toProfile(match.player2)],
+      config: {
+        mode: tournament.config.mode,
+        legsToWin: tournament.config.legsToWin,
+        outMode: tournament.config.outMode,
+        inMode: tournament.config.inMode,
+      },
+      tournamentMatchId: match.id,
+      tournamentContext: {
+        tournamentName: tournament.name,
+        roundLabel: t(roundLabelKey),
+      },
+    });
+    setCurrentScreen('game');
+  };
+
   const handleGameEndX01 = (summary: X01MatchPlayerSummary[], winnerId: number) => {
+    const active = gameStateRef.current;
     handleRecordX01Match(summary, winnerId);
+
+    if (active?.tournamentMatchId && settings.activeTournament) {
+      const winner = summary.find((s) => s.id === winnerId);
+      const loser = summary.find((s) => s.id !== winnerId);
+      const scoreLabel =
+        winner && loser ? `${winner.legsWon}–${loser.legsWon}` : undefined;
+      const nextTournament = recordTournamentMatchWinner(
+        settings.activeTournament,
+        active.tournamentMatchId,
+        winnerId,
+        scoreLabel
+      );
+      updateSetting('activeTournament', nextTournament);
+      setGameState(null);
+      setCurrentScreen('tournament');
+      return;
+    }
+
     setGameState(null);
     setCurrentScreen('main');
   };
@@ -414,6 +474,7 @@ const App: React.FC = () => {
   };
 
   const handleBackToMain = () => {
+    const wasTournament = Boolean(gameStateRef.current?.tournamentMatchId);
     activeMatchEpochRef.current += 1;
     setGameState(null);
     setResumableMatch(null);
@@ -421,7 +482,7 @@ const App: React.FC = () => {
     if (bridge.supportsScoreboard) {
       void bridge.emitGameState?.({ mode: 'idle' });
     }
-    setCurrentScreen('main');
+    setCurrentScreen(wasTournament ? 'tournament' : 'main');
   };
 
   if (!isHydrated) {
@@ -489,6 +550,16 @@ const App: React.FC = () => {
         return <JdcChallengeScreen onBack={() => setCurrentScreen('main')} />;
       case 'custom-segment':
         return <CustomSegmentScreen onBack={() => setCurrentScreen('main')} />;
+      case 'tournament':
+        return (
+          <TournamentScreen
+            allPlayers={players}
+            tournament={settings.activeTournament ?? null}
+            onUpdateTournament={(next) => updateSetting('activeTournament', next)}
+            onStartMatch={handleStartTournamentMatch}
+            onBack={() => setCurrentScreen('main')}
+          />
+        );
       case 'game':
         if (gameState) {
           if (typeof gameState.config.mode === 'number') {
@@ -496,6 +567,7 @@ const App: React.FC = () => {
               <GameScreen
                 players={gameState.players}
                 config={gameState.config}
+                tournamentContext={gameState.tournamentContext}
                 initialEngineState={(gameState.initialEngineState as X01EngineState) ?? null}
                 onEngineChange={handleEngineChange}
                 onRecordMatch={handleRecordX01Match}
@@ -592,7 +664,7 @@ const App: React.FC = () => {
     if (currentScreen === 'main') {
       return (
         <>
-          <span className="inline-flex items-center gap-1"><span className="kbd-badge">1–8</span> {t('footer.menu')}</span>
+          <span className="inline-flex items-center gap-1"><span className="kbd-badge">1–9</span> {t('footer.menu')}</span>
           {resumableMatch && (
             <span className="inline-flex items-center gap-1"><span className="kbd-badge">↵</span> {t('footer.resume')}</span>
           )}

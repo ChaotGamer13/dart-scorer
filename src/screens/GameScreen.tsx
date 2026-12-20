@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { InputMode, SpielerProfil, X01Config, X01MatchPlayerSummary } from '../types';
 import { PLAYER_ACCENT_COLORS } from '../lib/constants';
 import { getInModeLabel, getOutModeLabel, X01EngineState } from '../lib/x01Engine';
-import { buildX01ScoreboardState } from '../lib/scoreboard';
+import { ScoreboardX01TournamentContext, buildX01ScoreboardState } from '../lib/scoreboard';
 import { getPlatformBridge } from '../platform';
 import { useX01Game } from '../hooks/useX01Game';
 import { useSettings } from '../hooks/useSettings';
@@ -20,6 +20,7 @@ import WakeLockIcon from '../components/ui/WakeLockIcon';
 interface GameScreenProps {
   players: SpielerProfil[];
   config: X01Config;
+  tournamentContext?: ScoreboardX01TournamentContext;
   initialEngineState?: X01EngineState | null;
   onEngineChange?: (state: X01EngineState) => void;
   onRecordMatch: (summary: X01MatchPlayerSummary[], winnerId: number) => void;
@@ -30,6 +31,7 @@ interface GameScreenProps {
 const GameScreen: React.FC<GameScreenProps> = ({
   players,
   config,
+  tournamentContext,
   initialEngineState,
   onEngineChange,
   onRecordMatch,
@@ -73,9 +75,15 @@ const GameScreen: React.FC<GameScreenProps> = ({
     const bridge = getPlatformBridge();
     if (!bridge.supportsScoreboard || !bridge.emitGameState) return;
     void bridge.emitGameState(
-      buildX01ScoreboardState(engine, config, liveStats.remainingScore, checkoutSuggestion)
+      buildX01ScoreboardState(
+        engine,
+        config,
+        liveStats.remainingScore,
+        checkoutSuggestion,
+        tournamentContext
+      )
     );
-  }, [engine, config, liveStats.remainingScore, checkoutSuggestion]);
+  }, [engine, config, liveStats.remainingScore, checkoutSuggestion, tournamentContext]);
 
   if (!currentPlayer) {
     return (
@@ -115,6 +123,14 @@ const GameScreen: React.FC<GameScreenProps> = ({
           </button>
 
           <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-ink-muted truncate">
+            {tournamentContext && (
+              <>
+                <span className="text-accent font-black truncate max-w-[160px]">
+                  {tournamentContext.tournamentName} · {tournamentContext.roundLabel}
+                </span>
+                <span>·</span>
+              </>
+            )}
             <span className="text-ink font-black tabular-nums">{config.mode}</span>
             {isSetPlay && (
               <>

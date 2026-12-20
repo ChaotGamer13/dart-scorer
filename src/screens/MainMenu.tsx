@@ -13,6 +13,7 @@ interface MainMenuProps {
       | 'bobs27'
       | 'jdc'
       | 'custom-segment'
+      | 'tournament'
       | 'profiles'
       | 'settings'
   ) => void;
@@ -83,6 +84,7 @@ const MainMenu: React.FC<MainMenuProps> = ({
       | 'bobs27'
       | 'jdc'
       | 'custom-segment'
+      | 'tournament'
       | 'profiles'
       | 'settings'
   ) => {
@@ -129,6 +131,10 @@ const MainMenu: React.FC<MainMenuProps> = ({
         e.preventDefault();
         playSound('click', 'ui');
         onNavigate('custom-segment');
+      } else if (e.key === '9') {
+        e.preventDefault();
+        playSound('click', 'ui');
+        onNavigate('tournament');
       } else if (e.key === 'Enter' && resumableMatchLabel && onResumeMatch) {
         e.preventDefault();
         playSound('click', 'ui');
@@ -220,7 +226,7 @@ const MainMenu: React.FC<MainMenuProps> = ({
       </div>
 
       {/* Secondary training, data & system row */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         <MenuTile
           onClick={() => handleNavigation('bobs27')}
           icon={<TargetIcon />}
@@ -238,6 +244,22 @@ const MainMenu: React.FC<MainMenuProps> = ({
           subtitle={t('menu.jdc.subtitle')}
         />
         <MenuTile
+          onClick={() => handleNavigation('custom-segment')}
+          icon={<TargetIcon />}
+          tag={t('menu.customSegment.tag')}
+          shortcut={isDesktop ? '8' : undefined}
+          title={t('menu.customSegment.title')}
+          subtitle={t('menu.customSegment.subtitle')}
+        />
+        <MenuTile
+          onClick={() => handleNavigation('tournament')}
+          icon={<GameIcon />}
+          tag={t('menu.tournament.tag')}
+          shortcut={isDesktop ? '9' : undefined}
+          title={t('menu.tournament.title')}
+          subtitle={t('menu.tournament.subtitle')}
+        />
+        <MenuTile
           onClick={() => handleNavigation('profiles')}
           icon={<ProfileIcon />}
           tag={t('menu.profiles.tag')}
@@ -252,14 +274,6 @@ const MainMenu: React.FC<MainMenuProps> = ({
           shortcut={isDesktop ? '7' : undefined}
           title={t('menu.settings.title')}
           subtitle={isDesktop ? t('menu.settings.subtitleDesktop') : t('menu.settings.subtitleWeb')}
-        />
-        <MenuTile
-          onClick={() => handleNavigation('custom-segment')}
-          icon={<TargetIcon />}
-          tag={t('menu.customSegment.tag')}
-          shortcut={isDesktop ? '8' : undefined}
-          title={t('menu.customSegment.title')}
-          subtitle={t('menu.customSegment.subtitle')}
         />
       </div>
     </div>
