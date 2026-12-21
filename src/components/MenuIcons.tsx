@@ -35,3 +35,10 @@ export const TargetIcon: React.FC = () => (
     <circle cx="12" cy="12" r="1.5" fill="currentColor" />
   </svg>
 );
+
+export const TrophyIcon: React.FC = () => (
+  <svg xmlns="http://www.w3.org/2000/svg" className="h-full w-full" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+    <path strokeLinecap="round" strokeLinejoin="round" d="M8 21h8m-4-4v4m-5-16h10v4a5 5 0 01-10 0V5z" />
+    <path strokeLinecap="round" strokeLinejoin="round" d="M7 7H5a2 2 0 00-2 2v1a4 4 0 004 4m10-7h2a2 2 0 012 2v1a4 4 0 01-4 4" />
+  </svg>
+);

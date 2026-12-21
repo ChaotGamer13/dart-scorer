@@ -35,7 +35,7 @@ const ProfileManager: React.FC<ProfileManagerProps> = ({
   };
 
   return (
-    <div className="flex flex-col flex-1 min-h-0 max-w-[1600px] mx-auto w-full gap-4">
+    <div className="setup-shell flex flex-col flex-1 min-h-0 gap-4 lg:gap-5">
       <ScreenHeader
         backLabel={t('common.menu')}
         onBack={onBack}
@@ -51,11 +51,12 @@ const ProfileManager: React.FC<ProfileManagerProps> = ({
 
       <AddPlayerForm onAddPlayer={onAddPlayer} />
 
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 pb-2 lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:content-start">
-        {players.map((player) => (
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4 xl:gap-5 pb-2 pr-0.5 lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:content-start">
+        {players.map((player, index) => (
           <PlayerCard
             key={player.id}
             player={player}
+            colorIndex={index}
             onEdit={setEditingPlayer}
             onDelete={onDeletePlayer}
             onViewStats={onViewStats}

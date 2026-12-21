@@ -30,6 +30,21 @@ export const PLAYER_PROFILE_COLORS = [
   '#64748b', // steel slate
 ] as const;
 
+/**
+ * Curated high-contrast accent palette for visually distinguishing player cards
+ * in both Anthracite Dark-Mode and Sisal Light-Mode.
+ */
+export const PLAYER_CARD_ACCENT_PALETTE = [
+  '#1f8a4c', // emerald
+  '#d97706', // amber
+  '#0284c7', // sky
+  '#7c3aed', // violet
+  '#e11d48', // rose
+  '#0891b2', // cyan
+  '#ea580c', // orange
+  '#0d9488', // teal
+] as const;
+
 const AVATAR_ICON_SET: ReadonlySet<string> = new Set(PLAYER_AVATAR_ICONS);
 const HEX_COLOR_RE = /^#[0-9a-f]{6}$/i;
 const CONTROL_CHARS_RE = /[\u0000-\u001F\u007F]/g;
@@ -69,4 +84,28 @@ export function getPlayerDisplayColor(
   const valid = sanitizePlayerColor(player.accentColor);
   if (valid) return valid;
   return PLAYER_ACCENT_COLORS[Math.abs(fallbackIndex) % PLAYER_ACCENT_COLORS.length];
+}
+
+/**
+ * Deterministic accent color for player cards: honors an explicit valid player color,
+ * otherwise distributes players across the curated 8-color palette.
+ */
+export function getPlayerCardAccent(
+  player: { id?: number; accentColor?: string },
+  fallbackIndex?: number
+): string {
+  const valid = sanitizePlayerColor(player.accentColor);
+  if (valid) return valid;
+  const seed = typeof fallbackIndex === 'number' ? fallbackIndex : (player.id ?? 0);
+  return PLAYER_CARD_ACCENT_PALETTE[Math.abs(seed) % PLAYER_CARD_ACCENT_PALETTE.length];
+}
+
+/**
+ * Returns up to two uppercase initials for a player name badge.
+ */
+export function getPlayerInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '?';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
 }

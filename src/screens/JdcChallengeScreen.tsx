@@ -177,8 +177,8 @@ const JdcChallengeScreen: React.FC<JdcChallengeScreenProps> = ({ onBack }) => {
   const history = settings.jdcHistory ?? [];
 
   return (
-    <div className="flex-1 flex flex-col lg:justify-center w-full py-1 lg:py-2">
-      <div className="terminal-panel rounded-xl p-4 sm:p-5 lg:p-6 lg:min-h-[540px] max-w-6xl mx-auto flex flex-col w-full gap-4">
+    <div className="flex-1 flex flex-col lg:justify-center w-full py-1">
+      <div className="setup-shell terminal-panel rounded-2xl p-4 sm:p-5 lg:p-6 lg:min-h-[540px] flex flex-col gap-4">
         <ScreenHeader
           backLabel={t('common.menu')}
           onBack={onBack}

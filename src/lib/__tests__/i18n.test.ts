@@ -573,4 +573,76 @@ describe('i18n helpers & persistence', () => {
     expect(translate('en', 'comp.exportPng')).toBe('Export PNG');
     expect(translate('de', 'comp.savedToPath', { path: 'C:\\a.png' })).toContain('C:\\a.png');
   });
+
+  it('provides EN and DE translations for the restructured Main Menu and Training submenu', () => {
+    const keys = [
+      'footer.training',
+      'menu.dashboardSubtitle',
+      'menu.play.shortLabel',
+      'menu.tournament.shortLabel',
+      'menu.training.tag',
+      'menu.training.title',
+      'menu.training.shortLabel',
+      'menu.training.subtitle',
+      'menu.profiles.shortLabel',
+      'menu.settings.shortLabel',
+      'training.eyebrow',
+      'training.title',
+      'training.subtitle',
+    ] as const;
+
+    for (const key of keys) {
+      expect(translate('en', key)).not.toBe(key);
+      expect(translate('de', key)).not.toBe(key);
+    }
+
+    expect(translate('en', 'menu.dashboardSubtitle')).toContain('1–5');
+    expect(translate('de', 'menu.dashboardSubtitle')).toContain('1–5');
+    expect(translate('en', 'training.subtitle')).toContain('1–5');
+    expect(translate('de', 'training.subtitle')).toContain('1–5');
+    expect(translate('en', 'menu.training.title')).toBe('Training');
+    expect(translate('de', 'menu.training.title')).toBe('Training');
+  });
+
+  it('provides plain-text game mode and Out/In rule labels in EN and DE', () => {
+    expect(translate('en', 'atc.title')).toBe('Around the Clock');
+    expect(translate('de', 'atc.title')).toBe('Around the Clock');
+    expect(translate('en', 'shanghai.title')).toBe('Shanghai');
+    expect(translate('de', 'shanghai.title')).toBe('Shanghai');
+    expect(translate('en', 'killer.title')).toBe('Killer');
+    expect(translate('de', 'killer.title')).toBe('Killer');
+    expect(translate('en', 'halveit.title')).toBe('Halve-It');
+    expect(translate('de', 'halveit.title')).toBe('Halve-It');
+
+    const ruleKeys = [
+      ['setup.outDouble', 'Double-Out'],
+      ['setup.outStraight', 'Straight-Out'],
+      ['setup.outMaster', 'Master-Out'],
+      ['setup.inStraight', 'Straight-In'],
+      ['setup.inDouble', 'Double-In'],
+    ] as const;
+
+    for (const [key, expected] of ruleKeys) {
+      expect(translate('en', key)).toBe(expected);
+      expect(translate('de', key)).toBe(expected);
+    }
+  });
+
+  it('provides EN and DE translations for redesigned Profile KPI and win badges', () => {
+    expect(translate('en', 'profiles.kpiAvg')).toBe('3-Dart Avg');
+    expect(translate('de', 'profiles.kpiAvg')).toBe('3-Dart Avg');
+    expect(translate('en', 'profiles.kpiCheckout')).toBe('Checkout %');
+    expect(translate('de', 'profiles.kpiCheckout')).toBe('Checkout %');
+    expect(translate('en', 'profiles.kpi180s')).toBe('180s');
+    expect(translate('de', 'profiles.kpi180s')).toBe('180er');
+    expect(translate('en', 'profiles.winsShort')).toBe('W');
+    expect(translate('de', 'profiles.winsShort')).toBe('S');
+  });
+
+  it('provides EN and DE translations for in-match Last Turn and Checkout labels', () => {
+    expect(translate('en', 'game.lastTurn')).toBe('Last Turn');
+    expect(translate('de', 'game.lastTurn')).toBe('Letzter Zug');
+    expect(translate('en', 'game.checkoutRoute')).toBe('Checkout');
+    expect(translate('de', 'game.checkoutRoute')).toBe('Finish-Weg');
+  });
 });

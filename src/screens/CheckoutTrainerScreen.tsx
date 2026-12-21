@@ -179,10 +179,10 @@ const CheckoutTrainerScreen: React.FC<CheckoutTrainerScreenProps> = ({ onBack })
     isValidTrainerTarget(config.customTarget, config.outMode, config.dartsAllowed);
 
   const segBtn = (active: boolean) =>
-    `min-h-[40px] px-3 rounded border text-xs sm:text-sm font-bold transition-colors ${
+    `setup-option-btn px-3 rounded-md border font-bold transition-all cursor-pointer ${
       active
-        ? 'bg-accent border-accent text-sisal'
-        : 'bg-surface hover:bg-surface-hover border-line text-ink'
+        ? 'setup-option-btn-active'
+        : 'bg-panel hover:bg-surface-hover border-line-strong/70 text-ink'
     }`;
 
   // Setup View
@@ -191,16 +191,16 @@ const CheckoutTrainerScreen: React.FC<CheckoutTrainerScreenProps> = ({ onBack })
     const savedStreak = settings.checkoutTrainerBestStreak ?? 0;
 
     return (
-      <div className="flex-1 flex flex-col lg:justify-center w-full py-1 lg:py-2">
-        <div className="terminal-panel rounded-xl p-4 sm:p-6 lg:p-7 lg:min-h-[540px] max-w-5xl mx-auto flex flex-col w-full gap-5 lg:gap-6">
+      <div className="flex-1 flex flex-col lg:justify-center w-full py-1">
+        <div className="setup-shell terminal-panel rounded-2xl p-4 sm:p-6 lg:p-8 xl:p-9 lg:min-h-[540px] flex flex-col gap-5 lg:gap-6">
           <ScreenHeader backLabel={t('common.menu')} onBack={onBack} title={t('trainer.title')} />
 
-          <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-4 content-center">
-          <div className="terminal-surface rounded-md p-3.5 md:col-span-2">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-2">
+          <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-4 xl:gap-5 content-center">
+          <div className="setup-card rounded-xl p-4 xl:p-5 md:col-span-2">
+            <p className="setup-section-label mb-2.5">
               {t('trainer.range')}
             </p>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               {rangeOptions.map((opt) => (
                 <button
                   key={opt.id}
@@ -242,11 +242,11 @@ const CheckoutTrainerScreen: React.FC<CheckoutTrainerScreenProps> = ({ onBack })
             )}
           </div>
 
-          <div className="terminal-surface rounded-md p-3.5">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-2">
+          <div className="setup-card rounded-xl p-4 xl:p-5">
+            <p className="setup-section-label mb-2.5">
               {t('trainer.dartsAllowed')}
             </p>
-            <div className="grid grid-cols-2 gap-1.5">
+            <div className="grid grid-cols-2 gap-2">
               {([3, 6] as TrainerDartsAllowed[]).map((d) => (
                 <button
                   key={d}
@@ -264,11 +264,11 @@ const CheckoutTrainerScreen: React.FC<CheckoutTrainerScreenProps> = ({ onBack })
             </div>
           </div>
 
-          <div className="terminal-surface rounded-md p-3.5">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-2">
+          <div className="setup-card rounded-xl p-4 xl:p-5">
+            <p className="setup-section-label mb-2.5">
               {t('trainer.outRule')}
             </p>
-            <div className="grid grid-cols-2 gap-1.5">
+            <div className="grid grid-cols-2 gap-2">
               {(
                 [
                   { id: 'double', label: 'Double-Out' },
@@ -287,11 +287,11 @@ const CheckoutTrainerScreen: React.FC<CheckoutTrainerScreenProps> = ({ onBack })
             </div>
           </div>
 
-          <div className="terminal-surface rounded-md p-3.5">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-2">
+          <div className="setup-card rounded-xl p-4 xl:p-5">
+            <p className="setup-section-label mb-2.5">
               {t('trainer.hintMode')}
             </p>
-            <div className="grid grid-cols-3 gap-1.5">
+            <div className="grid grid-cols-3 gap-2">
               {hintOptions.map((opt) => (
                 <button
                   key={opt.id}
@@ -305,27 +305,29 @@ const CheckoutTrainerScreen: React.FC<CheckoutTrainerScreenProps> = ({ onBack })
             </div>
           </div>
 
-          <div className="terminal-surface rounded-md p-3.5 flex items-center justify-between gap-4">
+          <div className="setup-card rounded-xl p-4 xl:p-5 flex items-center justify-between gap-4">
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-wider text-ink-muted">
+              <p className="setup-section-label">
                 {t('trainer.allTimeBest')}
               </p>
-              <p className="text-xs text-ink-muted mt-0.5">{t('trainer.allTimeSub')}</p>
+              <p className="text-xs sm:text-sm text-ink-muted mt-1">{t('trainer.allTimeSub')}</p>
             </div>
-            <div className="flex gap-4 text-right tabular-nums">
+            <div className="flex gap-6 text-right tabular-nums">
               <div>
-                <p className="text-[10px] font-bold uppercase text-ink-muted">
+                <p className="text-[11px] font-bold uppercase text-ink-muted">
                   {t('trainer.bestQuote')}
                 </p>
-                <p className="text-lg font-black text-accent">
+                <p className="text-[clamp(1.25rem,1.2vw+0.6rem,1.875rem)] font-black text-accent">
                   {savedQuote > 0 ? `${savedQuote.toFixed(1)}%` : '—'}
                 </p>
               </div>
               <div>
-                <p className="text-[10px] font-bold uppercase text-ink-muted">
+                <p className="text-[11px] font-bold uppercase text-ink-muted">
                   {t('trainer.bestStreak')}
                 </p>
-                <p className="text-lg font-black text-ink">{savedStreak}</p>
+                <p className="text-[clamp(1.25rem,1.2vw+0.6rem,1.875rem)] font-black text-ink">
+                  {savedStreak}
+                </p>
               </div>
             </div>
           </div>
