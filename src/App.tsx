@@ -35,6 +35,7 @@ import {
   buildTournamentCompetitionRecord,
 } from './lib/competitions';
 import { ScoreboardX01TournamentContext } from './lib/scoreboard';
+import { getVersionDisplayInfo } from './lib/version';
 import MainMenu from './screens/MainMenu';
 import ProfileManager from './screens/ProfileManager';
 import GameSetup from './screens/GameSetup';
@@ -1104,7 +1105,19 @@ const App: React.FC = () => {
               })}
             </span>
             <span className="text-line-strong">|</span>
-            <span className="text-ink font-bold">v{__APP_VERSION__}</span>
+            {(() => {
+              const vInfo = getVersionDisplayInfo(__APP_VERSION__);
+              return (
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="text-ink font-bold">{vInfo.label}</span>
+                  {vInfo.preReleaseTag && (
+                    <span className="px-1.5 py-0.5 rounded bg-board-amber/20 border border-board-amber/60 text-board-amber text-[9px] font-black uppercase tracking-wider leading-none">
+                      {vInfo.preReleaseTag}
+                    </span>
+                  )}
+                </span>
+              );
+            })()}
           </div>
         </footer>
       )}
