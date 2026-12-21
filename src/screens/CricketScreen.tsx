@@ -14,10 +14,12 @@ import Keypad from '../components/Keypad';
 import WinnerModal from '../components/WinnerModal';
 import CricketScoreboard from '../components/CricketScoreboard';
 import ConfirmationModal from '../components/ConfirmationModal';
+import VisitHistoryDrawer from '../components/VisitHistoryDrawer';
 import DartSlotBar from '../components/ui/DartSlotBar';
 import WakeLockIcon from '../components/ui/WakeLockIcon';
 import PlayerAvatar from '../components/ui/PlayerAvatar';
 import { getPlayerDisplayColor } from '../lib/playerProfileMeta';
+import { getCricketVisitHistory } from '../lib/visitHistory';
 
 interface CricketScreenProps {
   players: SpielerProfil[];
@@ -41,6 +43,7 @@ const CricketScreen: React.FC<CricketScreenProps> = ({
   const { settings } = useSettings();
   const { language, t } = useI18n();
   const [showCancelModal, setShowCancelModal] = useState(false);
+  const [showHistoryDrawer, setShowHistoryDrawer] = useState(false);
   const savedMatchRef = useRef(false);
 
   const {
@@ -57,11 +60,14 @@ const CricketScreen: React.FC<CricketScreenProps> = ({
     handleEndTurn,
     handleUndo,
     handleRedo,
+    handleJumpToVisit,
+    handleCorrectVisit,
     handleRematch,
   } = useCricketGame(players, config, initialEngineState, onEngineChange);
 
   const wakeLock = useWakeLock(settings.keepScreenAwake && winner === null);
-  const isModalOpen = showCancelModal || winner !== null;
+  const isModalOpen = showCancelModal || showHistoryDrawer || winner !== null;
+  const visitHistoryEntries = getCricketVisitHistory(engine);
   const isBotTurn = Boolean(currentPlayer?.isBot);
   const isTeamMode = isCricketTeamMode(config, playerStates.length);
   const cricketTeams = isTeamMode ? getCricketTeams(playerStates, config.teamNames) : [];
@@ -113,6 +119,16 @@ const CricketScreen: React.FC<CricketScreenProps> = ({
         </div>
 
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowHistoryDrawer(true)}
+            className="h-8 px-2.5 rounded-md terminal-surface hover:bg-surface-hover text-[11px] font-bold uppercase tracking-wider text-ink flex items-center gap-1.5 transition-colors tabular-nums"
+          >
+            <span>{t('history.button')}</span>
+            <span className="px-1.5 py-0.2 rounded bg-accent/15 text-accent text-[10px] font-black">
+              {visitHistoryEntries.length}
+            </span>
+          </button>
           <WakeLockIcon active={wakeLock.isActive} />
           <span className="hidden sm:inline text-[11px] font-semibold text-ink-muted">
             {t('game.hintCricket')}
@@ -323,6 +339,21 @@ const CricketScreen: React.FC<CricketScreenProps> = ({
           confirmVariant="danger"
         />
       )}
+
+      <VisitHistoryDrawer
+        mode="cricket"
+        isOpen={showHistoryDrawer}
+        onClose={() => setShowHistoryDrawer(false)}
+        entries={visitHistoryEntries}
+        undoCount={engine.history.length}
+        redoCount={engine.redoStack?.length ?? 0}
+        onRedo={handleRedo}
+        onJump={(visitIndex) => {
+          handleJumpToVisit(visitIndex);
+          setShowHistoryDrawer(false);
+        }}
+        onCorrect={handleCorrectVisit}
+      />
     </div>
   );
 };

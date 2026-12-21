@@ -15,6 +15,7 @@ import {
   undoLastHumanX01Action,
 } from '../lib/x01Engine';
 import { generateBotVisit } from '../lib/botEngine';
+import { correctX01Visit, jumpToX01Visit } from '../lib/visitHistory';
 import { useSettings } from './useSettings';
 
 export const useX01Game = (
@@ -203,6 +204,29 @@ export const useX01Game = (
     commitEngine(redoLastHumanX01Action(engineRef.current));
   }, [clearBotTimer, commitEngine]);
 
+  const handleJumpToVisit = useCallback(
+    (visitIndex: number) => {
+      clearBotTimer();
+      setVisitError(null);
+      commitEngine(jumpToX01Visit(engineRef.current, visitIndex));
+    },
+    [clearBotTimer, commitEngine]
+  );
+
+  const handleCorrectVisit = useCallback(
+    (visitIndex: number, newScore: number, dartsUsed?: 1 | 2 | 3): string | null => {
+      clearBotTimer();
+      const res = correctX01Visit(engineRef.current, visitIndex, newScore, { dartsUsed });
+      if (res.error) {
+        return res.error;
+      }
+      setVisitError(null);
+      commitEngine(res.state);
+      return null;
+    },
+    [clearBotTimer, commitEngine]
+  );
+
   const handleRematch = useCallback(
     (rotateStarter: boolean = true) => {
       clearBotTimer();
@@ -241,6 +265,8 @@ export const useX01Game = (
     handleVisitSubmit,
     handleUndo,
     handleRedo,
+    handleJumpToVisit,
+    handleCorrectVisit,
     handleRematch,
   };
 };

@@ -25,8 +25,10 @@ import VisitKeypad from '../components/VisitKeypad';
 import WinnerModal from '../components/WinnerModal';
 import LiveStats from '../components/LiveStats';
 import ConfirmationModal from '../components/ConfirmationModal';
+import VisitHistoryDrawer from '../components/VisitHistoryDrawer';
 import DartSlotBar from '../components/ui/DartSlotBar';
 import WakeLockIcon from '../components/ui/WakeLockIcon';
+import { getX01VisitHistory } from '../lib/visitHistory';
 
 interface GameScreenProps {
   players: SpielerProfil[];
@@ -52,6 +54,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
   const { settings } = useSettings();
   const { language, t } = useI18n();
   const [showCancelModal, setShowCancelModal] = useState(false);
+  const [showHistoryDrawer, setShowHistoryDrawer] = useState(false);
   const [inputMode, setInputMode] = useState<InputMode>(settings.defaultInputMode);
   const savedMatchRef = useRef(false);
 
@@ -75,11 +78,14 @@ const GameScreen: React.FC<GameScreenProps> = ({
     handleVisitSubmit,
     handleUndo,
     handleRedo,
+    handleJumpToVisit,
+    handleCorrectVisit,
     handleRematch,
   } = useX01Game(players, config, initialEngineState, onEngineChange);
 
   const wakeLock = useWakeLock(settings.keepScreenAwake && winner === null);
-  const isModalOpen = showCancelModal || winner !== null;
+  const isModalOpen = showCancelModal || showHistoryDrawer || winner !== null;
+  const visitHistoryEntries = getX01VisitHistory(engine);
 
   useUndoShortcut(!isModalOpen && canUndo, handleUndo, handleRedo, !isModalOpen && canRedo);
 
@@ -212,8 +218,18 @@ const GameScreen: React.FC<GameScreenProps> = ({
           </div>
         )}
 
-        {/* Input Mode Toggle + Wake Lock Icon */}
+        {/* History Button + Input Mode Toggle + Wake Lock Icon */}
         <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setShowHistoryDrawer(true)}
+            className="h-8 px-2.5 rounded-md terminal-surface hover:bg-surface-hover text-[11px] font-bold uppercase tracking-wider text-ink flex items-center gap-1.5 transition-colors tabular-nums"
+          >
+            <span>{t('history.button')}</span>
+            <span className="px-1.5 py-0.2 rounded bg-accent/15 text-accent text-[10px] font-black">
+              {visitHistoryEntries.length}
+            </span>
+          </button>
           <WakeLockIcon active={wakeLock.isActive} />
           <div className="flex terminal-surface rounded-md p-0.5">
           <button
@@ -667,6 +683,21 @@ const GameScreen: React.FC<GameScreenProps> = ({
           confirmVariant="danger"
         />
       )}
+
+      <VisitHistoryDrawer
+        mode="x01"
+        isOpen={showHistoryDrawer}
+        onClose={() => setShowHistoryDrawer(false)}
+        entries={visitHistoryEntries}
+        undoCount={engine.history.length}
+        redoCount={engine.redoStack?.length ?? 0}
+        onRedo={handleRedo}
+        onJump={(visitIndex) => {
+          handleJumpToVisit(visitIndex);
+          setShowHistoryDrawer(false);
+        }}
+        onCorrect={handleCorrectVisit}
+      />
     </div>
   );
 };

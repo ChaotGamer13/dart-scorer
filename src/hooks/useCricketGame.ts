@@ -12,6 +12,7 @@ import {
   simulateCricketBotDart,
   undoLastHumanCricketAction,
 } from '../lib/cricketBotEngine';
+import { correctCricketVisit, jumpToCricketVisit } from '../lib/visitHistory';
 import { useSettings } from './useSettings';
 
 export const useCricketGame = (
@@ -129,6 +130,31 @@ export const useCricketGame = (
     setEngine(next);
   }, [clearBotTimer]);
 
+  const handleJumpToVisit = useCallback(
+    (visitIndex: number) => {
+      clearBotTimer();
+      const next = jumpToCricketVisit(engineRef.current, visitIndex);
+      engineRef.current = next;
+      setEngine(next);
+    },
+    [clearBotTimer]
+  );
+
+  const handleCorrectVisit = useCallback(
+    (
+      visitIndex: number,
+      newDarts: ReadonlyArray<{ value: number; multiplier: Multiplier }>
+    ): string | null => {
+      clearBotTimer();
+      const res = correctCricketVisit(engineRef.current, visitIndex, newDarts);
+      if (res.error) return res.error;
+      engineRef.current = res.state;
+      setEngine(res.state);
+      return null;
+    },
+    [clearBotTimer]
+  );
+
   const handleRematch = useCallback(
     (rotateStarter: boolean = true) => {
       clearBotTimer();
@@ -172,6 +198,8 @@ export const useCricketGame = (
     handleEndTurn,
     handleUndo,
     handleRedo,
+    handleJumpToVisit,
+    handleCorrectVisit,
     handleRematch,
   };
 };

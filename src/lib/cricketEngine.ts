@@ -73,6 +73,7 @@ export interface CricketSnapshot {
   players: CricketPlayerState[];
   currentPlayerIndex: number;
   currentThrows: DartThrow[];
+  lastDart?: DartThrow | null;
   winnerId: number | null;
 }
 
@@ -96,6 +97,7 @@ function cloneSnapshot(state: CricketSnapshot): CricketSnapshot {
     })),
     currentPlayerIndex: state.currentPlayerIndex,
     currentThrows: state.currentThrows.map((t) => ({ ...t })),
+    lastDart: state.lastDart ? { ...state.lastDart } : null,
     winnerId: state.winnerId,
   };
 }
@@ -139,6 +141,7 @@ export function createInitialCricketState(
     }),
     currentPlayerIndex: safeStarter,
     currentThrows: [],
+    lastDart: null,
     winnerId: null,
     history: [],
     redoStack: [],
@@ -259,6 +262,7 @@ export function applyCricketDart(
       ...state,
       players: nextPlayers,
       currentThrows: newThrows,
+      lastDart: dart,
       winnerId,
       history: pushHistory(state.history, snapshot),
       redoStack: [],
@@ -271,6 +275,7 @@ export function applyCricketDart(
       players: nextPlayers,
       currentPlayerIndex: (state.currentPlayerIndex + 1) % nextPlayers.length,
       currentThrows: [],
+      lastDart: dart,
       history: pushHistory(state.history, snapshot),
       redoStack: [],
     };
@@ -280,6 +285,7 @@ export function applyCricketDart(
     ...state,
     players: nextPlayers,
     currentThrows: newThrows,
+    lastDart: dart,
     history: pushHistory(state.history, snapshot),
     redoStack: [],
   };
