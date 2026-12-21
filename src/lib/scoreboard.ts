@@ -69,7 +69,10 @@ import {
   TournamentSeedingMode,
   TournamentState,
   formatTournamentDistanceLabel,
+  getMatchRoundLabelKey,
+  getMatchStatus,
   getRoundLabelKey,
+  getTournamentMatchDistance,
   getTournamentPodium,
 } from './tournamentEngine';
 import {
@@ -322,10 +325,23 @@ export interface ScoreboardTournamentPodium {
   thirdName: string | null;
 }
 
+export interface ScoreboardNextUpMatch {
+  id: string;
+  roundLabelKey: string;
+  player1Name: string;
+  player2Name: string;
+  player1Seed?: number;
+  player2Seed?: number;
+  roundNumber?: number;
+  isReturnLeg?: boolean;
+  distanceLabel?: string;
+}
+
 export interface ScoreboardTournamentState {
   mode: 'tournament';
   name: string;
   bracketSize: 4 | 8 | 16;
+  completed?: boolean;
   championName: string | null;
   discipline?: TournamentDiscipline;
   teamMode?: boolean;
@@ -333,6 +349,7 @@ export interface ScoreboardTournamentState {
   formatLabel?: string;
   finalFormatLabel?: string;
   thirdPlaceMatch?: ScoreboardTournamentMatchSummary | null;
+  nextUp?: ScoreboardNextUpMatch | null;
   podium?: ScoreboardTournamentPodium;
   rounds: ScoreboardTournamentRoundSummary[];
 }
@@ -363,6 +380,7 @@ export interface ScoreboardLeagueState {
   totalRounds?: number;
   currentRoundNumber?: number;
   isReturnLeg?: boolean;
+  nextUp?: ScoreboardNextUpMatch | null;
   standings: ScoreboardLeagueStandingRow[];
 }
 
@@ -522,6 +540,77 @@ export function buildJdcScoreboardState(engine: JdcEngineState): ScoreboardJdcSt
   };
 }
 
+export function getNextTournamentMatchForBroadcast(
+  state: TournamentState
+): ScoreboardNextUpMatch | null {
+  const toNextUp = (
+    match: TournamentState['rounds'][number]['matches'][number]
+  ): ScoreboardNextUpMatch | null => {
+    if (!match.player1 || !match.player2) return null;
+    const distance = getTournamentMatchDistance(state, match);
+    const distanceLabel =
+      state.config.discipline === 'cricket'
+        ? state.config.cricketVariant === 'cutthroat'
+          ? 'Cut-Throat'
+          : 'Standard'
+        : formatTournamentDistanceLabel(distance.legsToWin, distance.setsToWin);
+    return {
+      id: match.id.slice(0, 20),
+      roundLabelKey: getMatchRoundLabelKey(state, match),
+      player1Name: match.player1.name.slice(0, 30),
+      player2Name: match.player2.name.slice(0, 30),
+      ...(match.player1.seed ? { player1Seed: match.player1.seed } : {}),
+      ...(match.player2.seed ? { player2Seed: match.player2.seed } : {}),
+      distanceLabel: distanceLabel.slice(0, 36),
+    };
+  };
+
+  // 1. All rounds before the Final (R16 -> QF -> SF)
+  for (let r = 0; r < state.rounds.length - 1; r++) {
+    const ready = state.rounds[r].matches.find((m) => getMatchStatus(m) === 'ready');
+    if (ready) return toNextUp(ready);
+  }
+
+  // 2. 3rd Place Match before the Grand Final
+  if (state.thirdPlaceMatch && getMatchStatus(state.thirdPlaceMatch) === 'ready') {
+    return toNextUp(state.thirdPlaceMatch);
+  }
+
+  // 3. Grand Final
+  const finalRound = state.rounds[state.rounds.length - 1];
+  const readyFinal = finalRound?.matches.find((m) => getMatchStatus(m) === 'ready');
+  if (readyFinal) return toNextUp(readyFinal);
+
+  return null;
+}
+
+export function getNextLeagueMatchForBroadcast(
+  state: LeagueState
+): ScoreboardNextUpMatch | null {
+  const nextOpen = [...state.matches]
+    .filter((m) => m.winnerId === null && m.player1.id !== m.player2.id)
+    .sort((a, b) => a.roundNumber - b.roundNumber)[0];
+
+  if (!nextOpen) return null;
+
+  const distanceLabel =
+    state.config.discipline === 'cricket'
+      ? state.config.cricketVariant === 'cutthroat'
+        ? 'Cut-Throat'
+        : 'Standard'
+      : formatTournamentDistanceLabel(state.config.legsToWin, state.config.setsToWin ?? 1);
+
+  return {
+    id: nextOpen.id.slice(0, 20),
+    roundLabelKey: 'league.round',
+    player1Name: nextOpen.player1.name.slice(0, 30),
+    player2Name: nextOpen.player2.name.slice(0, 30),
+    roundNumber: nextOpen.roundNumber,
+    isReturnLeg: nextOpen.isReturnLeg,
+    distanceLabel: distanceLabel.slice(0, 36),
+  };
+}
+
 export function buildLeagueScoreboardState(state: LeagueState): ScoreboardLeagueState {
   const standings = getLeagueStandings(state);
   const discipline: TournamentDiscipline = state.config.discipline === 'cricket' ? 'cricket' : 'x01';
@@ -533,7 +622,7 @@ export function buildLeagueScoreboardState(state: LeagueState): ScoreboardLeague
           state.config.setsToWin ?? 1
         )}`;
   const useSets = Boolean(state.config.setsToWin && state.config.setsToWin > 1);
-  const nextOpen = state.matches.find((m) => m.winnerId === null);
+  const nextUp = getNextLeagueMatchForBroadcast(state);
 
   return {
     mode: 'league',
@@ -543,12 +632,13 @@ export function buildLeagueScoreboardState(state: LeagueState): ScoreboardLeague
     formatLabel: formatLabel.slice(0, 48),
     doubleRoundRobin: state.config.doubleRoundRobin,
     totalRounds: getLeagueTotalRounds(state),
-    ...(nextOpen
+    ...(nextUp
       ? {
-          currentRoundNumber: nextOpen.roundNumber,
-          isReturnLeg: nextOpen.isReturnLeg,
+          currentRoundNumber: nextUp.roundNumber,
+          isReturnLeg: nextUp.isReturnLeg,
         }
       : {}),
+    nextUp,
     standings: standings.map((row) => ({
       rank: row.rank,
       name: row.player.name.slice(0, 30),
@@ -614,11 +704,16 @@ export function buildTournamentScoreboardState(
   };
 
   const podium = getTournamentPodium(state);
+  const nextUp = getNextTournamentMatchForBroadcast(state);
+  const completed =
+    state.championId !== null &&
+    (!state.thirdPlaceMatch || state.thirdPlaceMatch.winnerId !== null);
 
   return {
     mode: 'tournament',
     name: state.name.slice(0, 40),
     bracketSize: state.bracketSize,
+    completed,
     championName: champion,
     discipline,
     ...(state.config.teamMode ? { teamMode: true } : {}),
@@ -626,6 +721,7 @@ export function buildTournamentScoreboardState(
     formatLabel: formatLabel.slice(0, 48),
     ...(finalFormatLabel ? { finalFormatLabel: finalFormatLabel.slice(0, 48) } : {}),
     ...(state.thirdPlaceMatch ? { thirdPlaceMatch: mapMatch(state.thirdPlaceMatch) } : {}),
+    nextUp,
     podium: {
       firstName: podium.first ? podium.first.name.slice(0, 30) : null,
       secondName: podium.second ? podium.second.name.slice(0, 30) : null,
@@ -782,6 +878,36 @@ export function buildHalveItScoreboardState(
       lastHalved: p.lastHalved,
       lastVisitDisplay: p.lastVisitDisplay.slice(0, 4),
     })),
+  };
+}
+
+function validateNextUpMatch(raw: unknown): ScoreboardNextUpMatch | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const obj = raw as Record<string, unknown>;
+  if (
+    typeof obj.id !== 'string' ||
+    typeof obj.roundLabelKey !== 'string' ||
+    typeof obj.player1Name !== 'string' ||
+    typeof obj.player2Name !== 'string'
+  ) {
+    return null;
+  }
+  return {
+    id: obj.id.slice(0, 20),
+    roundLabelKey: obj.roundLabelKey.slice(0, 30),
+    player1Name: obj.player1Name.slice(0, 30),
+    player2Name: obj.player2Name.slice(0, 30),
+    ...(typeof obj.player1Seed === 'number' && Number.isFinite(obj.player1Seed) && obj.player1Seed >= 1
+      ? { player1Seed: Math.round(obj.player1Seed) }
+      : {}),
+    ...(typeof obj.player2Seed === 'number' && Number.isFinite(obj.player2Seed) && obj.player2Seed >= 1
+      ? { player2Seed: Math.round(obj.player2Seed) }
+      : {}),
+    ...(typeof obj.roundNumber === 'number' && Number.isFinite(obj.roundNumber) && obj.roundNumber >= 1
+      ? { roundNumber: Math.round(obj.roundNumber) }
+      : {}),
+    ...(typeof obj.isReturnLeg === 'boolean' ? { isReturnLeg: obj.isReturnLeg } : {}),
+    ...(typeof obj.distanceLabel === 'string' ? { distanceLabel: obj.distanceLabel.slice(0, 36) } : {}),
   };
 }
 
@@ -1141,6 +1267,7 @@ export function validateScoreboardState(raw: unknown): ScoreboardStatePayload | 
         ? { currentRoundNumber: Math.round(obj.currentRoundNumber) }
         : {}),
       ...(typeof obj.isReturnLeg === 'boolean' ? { isReturnLeg: obj.isReturnLeg } : {}),
+      nextUp: obj.nextUp === null ? null : validateNextUpMatch(obj.nextUp),
       standings,
     };
   }
@@ -1205,6 +1332,7 @@ export function validateScoreboardState(raw: unknown): ScoreboardStatePayload | 
       mode: 'tournament',
       name: obj.name.slice(0, 40),
       bracketSize: obj.bracketSize,
+      ...(typeof obj.completed === 'boolean' ? { completed: obj.completed } : {}),
       championName: typeof obj.championName === 'string' ? obj.championName.slice(0, 30) : null,
       ...(obj.discipline === 'x01' || obj.discipline === 'cricket'
         ? { discipline: obj.discipline }
@@ -1220,6 +1348,7 @@ export function validateScoreboardState(raw: unknown): ScoreboardStatePayload | 
         ? { finalFormatLabel: obj.finalFormatLabel.slice(0, 48) }
         : {}),
       ...(thirdPlaceMatch ? { thirdPlaceMatch } : {}),
+      nextUp: obj.nextUp === null ? null : validateNextUpMatch(obj.nextUp),
       ...(rawPodium
         ? {
             podium: {

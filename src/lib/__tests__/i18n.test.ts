@@ -530,4 +530,23 @@ describe('i18n helpers & persistence', () => {
     expect(translate('de', 'comp.resume')).toBe('Fortsetzen');
     expect(translate('de', 'comp.progressMatchday', { current: 4, total: 10 })).toBe('Spieltag 4/10');
   });
+
+  it('provides EN and DE translations for TV Broadcast Next Up keys', () => {
+    const keys = [
+      'tv.nextUp',
+      'tv.tournamentCompleted',
+      'tv.leagueCompleted',
+      'tv.standingsPart1',
+      'tv.standingsPart2',
+    ] as const;
+
+    for (const key of keys) {
+      expect(translate('en', key)).not.toBe(key);
+      expect(translate('de', key)).not.toBe(key);
+    }
+
+    expect(translate('en', 'tv.nextUp')).toBe('Next Up');
+    expect(translate('de', 'tv.nextUp')).toBe('Nächstes Match');
+    expect(translate('de', 'tv.standingsPart1', { max: 8 })).toBe('Tabelle (1–8)');
+  });
 });

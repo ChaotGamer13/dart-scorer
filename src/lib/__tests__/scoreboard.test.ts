@@ -12,6 +12,8 @@ import {
   buildShanghaiScoreboardState,
   buildTournamentScoreboardState,
   buildX01ScoreboardState,
+  getNextLeagueMatchForBroadcast,
+  getNextTournamentMatchForBroadcast,
   validateScoreboardState,
 } from '../scoreboard';
 import { createInitialTrainerState, applyTrainerDart } from '../checkoutTrainerEngine';
@@ -487,5 +489,120 @@ describe('scoreboard payloads & webBridge fallback', () => {
       expect(validated.totalRounds).toBe(22);
       expect(validated.formatLabel).toContain('501');
     }
+  });
+
+  it('computes Next Up for K.O. tournaments prioritizing semifinals -> 3rd place -> final -> null', () => {
+    let state = createTournamentState(
+      'Broadcast Open',
+      [
+        { id: 1, name: 'Alice' },
+        { id: 2, name: 'Bob' },
+        { id: 3, name: 'Cara' },
+        { id: 4, name: 'Dan' },
+      ],
+      {
+        mode: 501,
+        legsToWin: 2,
+        outMode: 'double',
+        inMode: 'straight',
+        seedingMode: 'manual',
+        thirdPlaceMatch: true,
+        useCustomFinalDistance: true,
+        finalLegsToWin: 3,
+      }
+    )!;
+
+    // 1. Semifinal 1 is Next Up
+    const next1 = getNextTournamentMatchForBroadcast(state);
+    expect(next1?.id).toBe(state.rounds[0].matches[0].id);
+    expect(next1?.roundLabelKey).toBe('tournament.semiFinal');
+    expect(next1?.player1Seed).toBe(1);
+    expect(next1?.player2Seed).toBe(4);
+    expect(next1?.distanceLabel).toBe('Bo3 Legs');
+
+    // Finish both semifinals -> 3rd Place Match is prioritized BEFORE Final!
+    state = recordTournamentMatchWinner(state, state.rounds[0].matches[0].id, 1, '2–0');
+    state = recordTournamentMatchWinner(state, state.rounds[0].matches[1].id, 2, '2–1');
+    const next3rd = getNextTournamentMatchForBroadcast(state);
+    expect(next3rd?.id).toBe(state.thirdPlaceMatch!.id);
+    expect(next3rd?.roundLabelKey).toBe('tournament.thirdPlace');
+    expect(next3rd?.distanceLabel).toBe('Bo5 Legs');
+
+    // Finish 3rd Place Match -> Final is Next Up!
+    state = recordTournamentMatchWinner(state, state.thirdPlaceMatch!.id, 3, '3–1');
+    const nextFinal = getNextTournamentMatchForBroadcast(state);
+    expect(nextFinal?.id).toBe(state.rounds[1].matches[0].id);
+    expect(nextFinal?.roundLabelKey).toBe('tournament.final');
+    expect(nextFinal?.distanceLabel).toBe('Bo5 Legs');
+
+    // Validate payload carries nextUp cleanly
+    const payload = buildTournamentScoreboardState(state);
+    const validated = validateScoreboardState(JSON.parse(JSON.stringify(payload)));
+    expect(validated?.mode).toBe('tournament');
+    if (validated?.mode === 'tournament') {
+      expect(validated.completed).toBe(false);
+      expect(validated.nextUp?.roundLabelKey).toBe('tournament.final');
+      expect(validated.nextUp?.distanceLabel).toBe('Bo5 Legs');
+    }
+
+    // Finish Final -> completed = true, nextUp = null
+    state = recordTournamentMatchWinner(state, state.rounds[1].matches[0].id, 1, '3–2');
+    expect(getNextTournamentMatchForBroadcast(state)).toBeNull();
+    const donePayload = buildTournamentScoreboardState(state);
+    const validatedDone = validateScoreboardState(JSON.parse(JSON.stringify(donePayload)));
+    if (validatedDone?.mode === 'tournament') {
+      expect(validatedDone.completed).toBe(true);
+      expect(validatedDone.nextUp).toBeNull();
+    }
+  });
+
+  it('computes Next Up for leagues skipping completed matches and byes', () => {
+    let state = createLeagueState(
+      'Broadcast League',
+      [
+        { id: 1, name: 'Alice' },
+        { id: 2, name: 'Bob' },
+        { id: 3, name: 'Cara' },
+        { id: 4, name: 'Dan' },
+        { id: 5, name: 'Eve' },
+      ],
+      {
+        mode: 501,
+        legsToWin: 3,
+        outMode: 'double',
+        inMode: 'straight',
+        doubleRoundRobin: true,
+      }
+    )!;
+
+    const firstMatch = state.matches[0];
+    const next0 = getNextLeagueMatchForBroadcast(state);
+    expect(next0?.id).toBe(firstMatch.id);
+    expect(next0?.roundNumber).toBe(firstMatch.roundNumber);
+    expect(next0?.isReturnLeg).toBe(false);
+    expect(next0?.distanceLabel).toBe('Bo5 Legs');
+
+    // Record first match -> Next Up advances to second match (never a Bye!)
+    state = recordLeagueMatchResult(state, firstMatch.id, firstMatch.player1.id, 3, 1);
+    const next1 = getNextLeagueMatchForBroadcast(state);
+    expect(next1?.id).toBe(state.matches[1].id);
+    expect(next1?.player1Name).not.toBe(next1?.player2Name);
+
+    // Validate payload round-trip
+    const payload = buildLeagueScoreboardState(state);
+    const validated = validateScoreboardState(JSON.parse(JSON.stringify(payload)));
+    expect(validated?.mode).toBe('league');
+    if (validated?.mode === 'league') {
+      expect(validated.nextUp?.id).toBe(state.matches[1].id);
+      expect(validated.nextUp?.distanceLabel).toBe('Bo5 Legs');
+    }
+
+    // Complete all matches -> nextUp becomes null
+    for (const m of state.matches) {
+      if (m.winnerId === null) {
+        state = recordLeagueMatchResult(state, m.id, m.player1.id, 3, 0);
+      }
+    }
+    expect(getNextLeagueMatchForBroadcast(state)).toBeNull();
   });
 });
