@@ -19,8 +19,11 @@ import {
   SET_LEG_OPTIONS,
   SET_OPTIONS,
   SHANGHAI_MODE,
+  X01_MAX_STARTING_SCORE,
+  X01_MIN_STARTING_SCORE,
   X01_MODES,
 } from '../lib/constants';
+import { isValidX01StartingScore } from '../lib/x01Engine';
 import { assignRandomKillerNumbers, hasUniqueKillerNumbers } from '../lib/killerEngine';
 import { createBotProfile } from '../lib/botEngine';
 import { getPlayerDisplayColor } from '../lib/playerProfileMeta';
@@ -69,6 +72,8 @@ const GameSetup: React.FC<GameSetupProps> = ({
   const [botEnabled, setBotEnabled] = useState<boolean>(initialBotEnabled);
   const [botAverage, setBotAverage] = useState<number>(50);
   const [botTargetMpr, setBotTargetMpr] = useState<number>(2.5);
+  const [handicapEnabled, setHandicapEnabled] = useState<boolean>(false);
+  const [handicapInputs, setHandicapInputs] = useState<Record<number, string>>({});
 
   const isX01 = typeof gameMode === 'number';
   const isAtc = gameMode === AROUND_THE_CLOCK_MODE;
@@ -132,19 +137,77 @@ const GameSetup: React.FC<GameSetupProps> = ({
     (p) => !selectedPlayers.some((sp) => sp.id === p.id)
   );
 
+  const baseX01Score = isX01 ? gameMode : DEFAULT_X01_MODE;
+  const botId = -1000 - Math.max(20, Math.min(120, Math.round(botAverage)));
+  const x01HandicapParticipants: Array<{ id: number; name: string; isBot?: boolean }> = isX01
+    ? [
+        ...selectedPlayers.slice(0, botEnabled ? 3 : 4).map((p) => ({ id: p.id, name: p.name })),
+        ...(botEnabled ? [{ id: botId, name: `Bot (Ø ${botAverage})`, isBot: true }] : []),
+      ]
+    : [];
+
+  const parseHandicapValue = (raw: string | undefined, fallback: number): number | null => {
+    if (raw === undefined) return fallback;
+    const trimmed = raw.trim();
+    if (!/^\d+$/.test(trimmed)) return null;
+    const num = Number(trimmed);
+    return isValidX01StartingScore(num) ? num : null;
+  };
+
+  const getPlayerHandicapDisplay = (playerId: number): string =>
+    handicapInputs[playerId] ?? String(baseX01Score);
+
+  const getPlayerHandicapValue = (playerId: number): number | null =>
+    parseHandicapValue(handicapInputs[playerId], baseX01Score);
+
+  const handleAdjustHandicap = (playerId: number, delta: number) => {
+    const current = getPlayerHandicapValue(playerId) ?? baseX01Score;
+    const next = Math.max(
+      X01_MIN_STARTING_SCORE,
+      Math.min(X01_MAX_STARTING_SCORE, current + delta)
+    );
+    setHandicapInputs((prev) => ({ ...prev, [playerId]: String(next) }));
+  };
+
+  const handleResetHandicap = () => {
+    setHandicapInputs({});
+  };
+
+  const invalidHandicapIds =
+    isX01 && handicapEnabled
+      ? x01HandicapParticipants
+          .filter((p) => getPlayerHandicapValue(p.id) === null)
+          .map((p) => p.id)
+      : [];
+  const hasInvalidHandicap = invalidHandicapIds.length > 0;
+  const hasAnyHandicapOverride =
+    isX01 &&
+    handicapEnabled &&
+    !hasInvalidHandicap &&
+    x01HandicapParticipants.some((p) => (getPlayerHandicapValue(p.id) ?? baseX01Score) !== baseX01Score);
+
   const handleStart = () => {
     if (selectedPlayers.length === 0) return;
 
     if (isX01) {
+      if (hasInvalidHandicap) return;
       const participants = botEnabled
         ? [...selectedPlayers.slice(0, 3), createBotProfile(botAverage)]
         : selectedPlayers;
+      let playerStartingScores: Record<number, number> | undefined;
+      if (hasAnyHandicapOverride) {
+        playerStartingScores = {};
+        for (const p of participants) {
+          playerStartingScores[p.id] = getPlayerHandicapValue(p.id) ?? gameMode;
+        }
+      }
       onStartGame(participants, {
         mode: gameMode,
         legsToWin: formatType === 'sets' ? legsPerSet : legsToWin,
         ...(formatType === 'sets' ? { setsToWin } : {}),
         outMode,
         inMode,
+        ...(playerStartingScores ? { playerStartingScores } : {}),
       });
     } else if (isAtc) {
       onStartGame(selectedPlayers, {
@@ -410,6 +473,115 @@ const GameSetup: React.FC<GameSetupProps> = ({
                   </div>
                 ) : (
                   <p className="text-xs text-ink-muted">{t('setup.botDesc')}</p>
+                )}
+              </div>
+
+              <div className="sm:col-span-2 terminal-surface rounded-lg p-4 flex flex-col gap-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-ink-muted truncate">
+                      {t('setup.handicap')}
+                    </span>
+                    {hasAnyHandicapOverride && (
+                      <span className="text-[10px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-accent/15 border border-accent text-accent shrink-0">
+                        {t('setup.handicapActive')}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {handicapEnabled && Object.keys(handicapInputs).length > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleResetHandicap}
+                        className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded border border-line bg-panel hover:bg-surface-hover text-ink-muted hover:text-ink transition-colors"
+                      >
+                        {t('setup.handicapReset', { score: baseX01Score })}
+                      </button>
+                    )}
+                    <ToggleSwitch
+                      checked={handicapEnabled}
+                      onChange={setHandicapEnabled}
+                      ariaLabel={t('setup.handicap')}
+                    />
+                  </div>
+                </div>
+                {handicapEnabled ? (
+                  <div className="flex flex-col gap-2">
+                    {x01HandicapParticipants.map((p) => {
+                      const raw = getPlayerHandicapDisplay(p.id);
+                      const parsed = getPlayerHandicapValue(p.id);
+                      const isInvalid = parsed === null;
+                      const isModified = parsed !== null && parsed !== baseX01Score;
+                      return (
+                        <div
+                          key={p.id}
+                          className={`flex flex-wrap items-center justify-between gap-2 bg-panel border rounded-md px-3 py-2 ${
+                            isInvalid
+                              ? 'border-board-red'
+                              : isModified
+                                ? 'border-accent'
+                                : 'border-line'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="text-xs font-bold text-ink truncate max-w-[140px]">
+                              {p.name}
+                            </span>
+                            {isModified && (
+                              <span className="text-[10px] font-black tabular-nums px-1.5 py-0.5 rounded bg-accent/15 border border-accent/60 text-accent shrink-0">
+                                {baseX01Score} → {parsed}
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            {([-100, -50] as const).map((delta) => (
+                              <button
+                                key={delta}
+                                type="button"
+                                onClick={() => handleAdjustHandicap(p.id, delta)}
+                                className="h-7 px-2 rounded border border-line bg-surface hover:bg-surface-hover text-[11px] font-bold tabular-nums text-ink transition-colors"
+                              >
+                                {delta}
+                              </button>
+                            ))}
+                            <input
+                              type="number"
+                              inputMode="numeric"
+                              min={X01_MIN_STARTING_SCORE}
+                              max={X01_MAX_STARTING_SCORE}
+                              step={1}
+                              value={raw}
+                              aria-label={`${p.name} ${t('setup.handicap')}`}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setHandicapInputs((prev) => ({ ...prev, [p.id]: val }));
+                              }}
+                              className={`w-16 h-7 bg-canvas border rounded px-1.5 text-xs font-black text-center tabular-nums text-ink ${
+                                isInvalid ? 'border-board-red text-board-red' : 'border-line'
+                              }`}
+                            />
+                            {([50, 100] as const).map((delta) => (
+                              <button
+                                key={delta}
+                                type="button"
+                                onClick={() => handleAdjustHandicap(p.id, delta)}
+                                className="h-7 px-2 rounded border border-line bg-surface hover:bg-surface-hover text-[11px] font-bold tabular-nums text-ink transition-colors"
+                              >
+                                +{delta}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })}
+                    {hasInvalidHandicap && (
+                      <p className="text-xs font-semibold text-board-red">
+                        {t('setup.handicapError')}
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-xs text-ink-muted">{t('setup.handicapDesc')}</p>
                 )}
               </div>
             </div>
@@ -705,6 +877,16 @@ const GameSetup: React.FC<GameSetupProps> = ({
                       />
                       <span className="flex flex-col min-w-0">
                         <span className="font-bold text-sm text-ink truncate">{player.name}</span>
+                        {isX01 &&
+                          handicapEnabled &&
+                          (() => {
+                            const hcScore = getPlayerHandicapValue(player.id);
+                            return hcScore !== null && hcScore !== baseX01Score ? (
+                              <span className="text-[10px] font-black tabular-nums px-1.5 py-0.5 rounded bg-accent/15 border border-accent/60 text-accent w-fit mt-0.5">
+                                {t('game.startScore', { score: hcScore })}
+                              </span>
+                            ) : null;
+                          })()}
                         {player.nickname && (
                           <span className="text-[11px] text-ink-muted italic truncate">
                             &ldquo;{player.nickname}&rdquo;
@@ -768,7 +950,8 @@ const GameSetup: React.FC<GameSetupProps> = ({
               selectedPlayers.length === 0 ||
               (isShanghai && selectedPlayers.length < 2) ||
               (isHalveIt && selectedPlayers.length < 2) ||
-              !killerNumbersValid
+              !killerNumbersValid ||
+              hasInvalidHandicap
             }
             className="w-full min-h-[54px] px-8 bg-board-green hover:bg-board-green-hover text-sisal font-black uppercase tracking-wider text-sm rounded-lg transition-colors disabled:opacity-35 disabled:cursor-not-allowed"
           >

@@ -103,6 +103,7 @@ export interface X01Config {
   setsToWin?: number;
   outMode: OutMode;
   inMode: InMode;
+  playerStartingScores?: Record<number, number>;
 }
 
 export interface CricketConfig {
@@ -152,6 +153,7 @@ export interface X01MatchPlayerSummary {
   id: number;
   name: string;
   isBot?: boolean;
+  startingScore?: number;
   legsWon: number;
   setsWon?: number;
   totalLegsWon?: number;
@@ -188,6 +190,7 @@ export interface MatchParticipantRecord {
   name: string;
   isBot?: boolean;
   // X01 fields
+  startingScore?: number;
   legsWon?: number;
   setsWon?: number;
   average?: number;

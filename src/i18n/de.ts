@@ -125,6 +125,11 @@ export const de: Record<TranslationKey, string> = {
   'setup.setsToWin': 'Sätze zum Sieg',
   'setup.legsPerSet': 'Legs pro Set',
   'setup.firstToSets': 'First to {count} Sets',
+  'setup.handicap': 'Handicap (Individuelle Startpunkte)',
+  'setup.handicapDesc': 'Lege individuelle Startpunkte pro Spieler fest (101–1001).',
+  'setup.handicapReset': 'Auf {score} zurücksetzen',
+  'setup.handicapError': 'Startpunkte müssen eine ganze Zahl zwischen 101 und 1001 sein.',
+  'setup.handicapActive': 'Handicap',
 
   // Game screen (X01)
   'game.loading': 'Lade Match...',
@@ -135,6 +140,8 @@ export const de: Record<TranslationKey, string> = {
   'game.botTurn': 'KI-Gegner am Oche',
   'game.botThrowing': '{name} wirft...',
   'game.botBadge': 'BOT',
+  'game.handicapBadge': 'HC',
+  'game.startScore': 'Start {score}',
   'game.visit': 'Aufnahme',
   'game.remaining': 'Rest',
   'game.recentVisits': 'Letzte Aufnahmen',

@@ -34,6 +34,7 @@ export interface MatchCardParticipant {
   fullName: string;
   isWinner: boolean;
   isBot?: boolean;
+  startingScore?: number;
   primaryScore: string;
   stats: MatchCardStat[];
 }
@@ -41,6 +42,7 @@ export interface MatchCardParticipant {
 export interface MatchCardData {
   kind: MatchCardKind;
   modeLabel: string;
+  isHandicap?: boolean;
   playedAtIso: string;
   dateLabel: string;
   winnerName: string;
@@ -135,6 +137,10 @@ export interface BuildX01CardParams {
 export function buildMatchCardFromX01(params: BuildX01CardParams): MatchCardData {
   const { summary, winnerId, modeLabel, playedAtIso, accentColor, language } = params;
   const hasSets = summary.some((p) => (p.setsWon ?? 0) > 0);
+  const startScores = summary
+    .map((p) => p.startingScore)
+    .filter((s): s is number => typeof s === 'number' && Number.isFinite(s));
+  const isHandicap = new Set(startScores).size > 1;
   const sorted = [...summary].sort((a, b) => {
     if (winnerId !== null) {
       if (a.id === winnerId && b.id !== winnerId) return -1;
@@ -167,6 +173,7 @@ export function buildMatchCardFromX01(params: BuildX01CardParams): MatchCardData
   return {
     kind: 'x01',
     modeLabel: modeLabel.trim() || 'X01',
+    ...(isHandicap ? { isHandicap: true } : {}),
     playedAtIso,
     dateLabel: formatDateLabel(playedAtIso, language),
     winnerName: truncatePlayerName(winner?.name ?? '—', 20),
@@ -179,6 +186,7 @@ export function buildMatchCardFromX01(params: BuildX01CardParams): MatchCardData
       fullName: p.name,
       isWinner: winnerId !== null ? p.id === winnerId : p.id === winner?.id,
       isBot: p.isBot,
+      ...(typeof p.startingScore === 'number' ? { startingScore: p.startingScore } : {}),
       primaryScore: hasSets ? `${p.setsWon ?? 0}S · ${p.legsWon}L` : `${p.legsWon}L`,
       stats: [
         { key: 'avg', value: safeFixed(p.matchAverage, 2) },
@@ -294,6 +302,12 @@ export function buildMatchCardFromRecord(
   const isX01 = record.mode === 'x01';
   const rawParticipants = record.summary.participants ?? [];
   const hasSets = isX01 && rawParticipants.some((p) => (p.setsWon ?? 0) > 0);
+  const startScores = isX01
+    ? rawParticipants
+        .map((p) => p.startingScore)
+        .filter((s): s is number => typeof s === 'number' && Number.isFinite(s))
+    : [];
+  const isHandicap = isX01 && new Set(startScores).size > 1;
 
   const sorted = [...rawParticipants].sort((a, b) => {
     if (record.winnerId !== null) {
@@ -336,6 +350,7 @@ export function buildMatchCardFromRecord(
     modeLabel: isX01
       ? record.summary.variant || 'X01'
       : `Cricket · ${record.summary.variant || 'Standard'}`,
+    ...(isHandicap ? { isHandicap: true } : {}),
     playedAtIso: record.playedAt,
     dateLabel: formatDateLabel(record.playedAt, language),
     winnerName: truncatePlayerName(record.summary.winnerName || winner?.name || '—', 20),
@@ -352,6 +367,7 @@ export function buildMatchCardFromRecord(
           fullName: p.name,
           isWinner,
           isBot: p.isBot,
+          ...(typeof p.startingScore === 'number' ? { startingScore: p.startingScore } : {}),
           primaryScore: hasSets ? `${p.setsWon ?? 0}S · ${p.legsWon ?? 0}L` : `${p.legsWon ?? 0}L`,
           stats: [
             { key: 'avg', value: safeFixed(p.average, 2) },

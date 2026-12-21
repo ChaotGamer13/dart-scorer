@@ -123,6 +123,11 @@ export const en = {
   'setup.setsToWin': 'Sets to Win',
   'setup.legsPerSet': 'Legs per Set',
   'setup.firstToSets': 'First to {count} Sets',
+  'setup.handicap': 'Handicap (Custom Start Scores)',
+  'setup.handicapDesc': 'Set individual starting scores per player (101–1001).',
+  'setup.handicapReset': 'Reset to {score}',
+  'setup.handicapError': 'Starting score must be a whole number between 101 and 1001.',
+  'setup.handicapActive': 'Handicap',
 
   // Game screen (X01)
   'game.loading': 'Loading match...',
@@ -133,6 +138,8 @@ export const en = {
   'game.botTurn': 'AI Opponent at Oche',
   'game.botThrowing': '{name} is throwing...',
   'game.botBadge': 'BOT',
+  'game.handicapBadge': 'HC',
+  'game.startScore': 'Start {score}',
   'game.visit': 'Visit',
   'game.remaining': 'Remaining',
   'game.recentVisits': 'Recent Visits',

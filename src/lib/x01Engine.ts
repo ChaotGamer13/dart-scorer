@@ -13,10 +13,39 @@ import {
   IMPOSSIBLE_3_DART_SCORES,
   MAX_THROWS_PER_TURN,
   MAX_UNDO_HISTORY,
+  X01_MAX_STARTING_SCORE,
+  X01_MIN_STARTING_SCORE,
 } from './constants';
 import { isCheckoutPossible } from './checkout';
 import { getDoubleKey, getSegmentKey } from './dartboardStats';
 import { PlayerAvatarIcon } from './playerProfileMeta';
+
+export function isValidX01StartingScore(value: unknown): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= X01_MIN_STARTING_SCORE &&
+    value <= X01_MAX_STARTING_SCORE
+  );
+}
+
+export function sanitizeX01StartingScore(value: unknown, fallback: number): number {
+  return isValidX01StartingScore(value) ? value : fallback;
+}
+
+export function getPlayerStartingScore(
+  player: Pick<X01PlayerState, 'startingScore'>,
+  configMode: number
+): number {
+  return sanitizeX01StartingScore(player.startingScore, configMode);
+}
+
+export function hasX01Handicap(
+  players: ReadonlyArray<Pick<X01PlayerState, 'startingScore'>>,
+  configMode: number
+): boolean {
+  return players.some((p) => getPlayerStartingScore(p, configMode) !== configMode);
+}
 
 export interface X01PlayerState {
   id: number;
@@ -26,6 +55,7 @@ export interface X01PlayerState {
   accentColor?: string;
   isBot?: boolean;
   botTargetAverage?: number;
+  startingScore?: number;
   score: number;
   hasDoubledIn: boolean;
   legsWon: number;
@@ -208,38 +238,49 @@ export function createInitialX01State(
     profiles.length > 0
       ? ((startingPlayerIndex % profiles.length) + profiles.length) % profiles.length
       : 0;
-  const players: X01PlayerState[] = profiles.map((p) => ({
-    id: p.id,
-    name: p.name,
-    nickname: p.nickname,
-    avatarIcon: p.avatarIcon,
-    accentColor: p.accentColor,
-    isBot: p.isBot,
-    botTargetAverage: p.botTargetAverage,
-    score: config.mode,
-    hasDoubledIn: config.inMode === 'straight',
-    legsWon: 0,
-    setsWon: 0,
-    totalLegsWon: 0,
-    legDartsThrown: 0,
-    legPointsScored: 0,
-    matchDartsThrown: 0,
-    matchPointsScored: 0,
-    first9Darts: 0,
-    first9Points: 0,
-    bestLegDarts: null,
-    count180: 0,
-    count140Plus: 0,
-    count100Plus: 0,
-    checkoutAttempts: 0,
-    checkoutHits: 0,
-    highestVisit: 0,
-    highestCheckout: 0,
-    lastVisitDisplay: [],
-    lastVisitTotal: null,
-    segmentHits: {},
-    doubleStats: {},
-  }));
+  const players: X01PlayerState[] = profiles.map((p) => {
+    const startScore = sanitizeX01StartingScore(
+      config.playerStartingScores?.[p.id],
+      config.mode
+    );
+    return {
+      id: p.id,
+      name: p.name,
+      nickname: p.nickname,
+      avatarIcon: p.avatarIcon,
+      accentColor: p.accentColor,
+      isBot: p.isBot,
+      botTargetAverage: p.botTargetAverage,
+      startingScore: startScore,
+      score: startScore,
+      hasDoubledIn: config.inMode === 'straight',
+      legsWon: 0,
+      setsWon: 0,
+      totalLegsWon: 0,
+      legDartsThrown: 0,
+      legPointsScored: 0,
+      matchDartsThrown: 0,
+      matchPointsScored: 0,
+      first9Darts: 0,
+      first9Points: 0,
+      bestLegDarts: null,
+      count180: 0,
+      count140Plus: 0,
+      count100Plus: 0,
+      checkoutAttempts: 0,
+      checkoutHits: 0,
+      highestVisit: 0,
+      highestCheckout: 0,
+      lastVisitDisplay: [],
+      lastVisitTotal: null,
+      segmentHits: {},
+      doubleStats: {},
+    };
+  });
+
+  const starterScore = players[safeStarter]
+    ? getPlayerStartingScore(players[safeStarter], config.mode)
+    : config.mode;
 
   return {
     config,
@@ -250,7 +291,7 @@ export function createInitialX01State(
     currentLegNumber: 1,
     currentSetNumber: 1,
     currentThrows: [],
-    turnStartScore: config.mode,
+    turnStartScore: starterScore,
     turnStartDoubledIn: config.inMode === 'straight',
     turnCheckoutAttempts: 0,
     lastEvent: null,
@@ -385,7 +426,7 @@ function handleLegWon(
     const completedSetNumber = state.currentSetNumber ?? 1;
     const resetForNextSet = playersWithSetWin.map((p) => ({
       ...p,
-      score: state.config.mode,
+      score: getPlayerStartingScore(p, state.config.mode),
       hasDoubledIn: state.config.inMode === 'straight',
       legsWon: 0,
       legDartsThrown: 0,
@@ -403,7 +444,7 @@ function handleLegWon(
       currentSetNumber: completedSetNumber + 1,
       currentLegNumber: 1,
       currentThrows: [],
-      turnStartScore: state.config.mode,
+      turnStartScore: getPlayerStartingScore(resetForNextSet[nextSetStarterIndex], state.config.mode),
       turnStartDoubledIn: state.config.inMode === 'straight',
       turnCheckoutAttempts: 0,
       lastEvent: {
@@ -440,7 +481,7 @@ function handleLegWon(
   const nextStarterIndex = (state.legStarterIndex + 1) % playersWithLegWin.length;
   const resetForNextLeg = playersWithLegWin.map((p) => ({
     ...p,
-    score: state.config.mode,
+    score: getPlayerStartingScore(p, state.config.mode),
     hasDoubledIn: state.config.inMode === 'straight',
     legDartsThrown: 0,
     legPointsScored: 0,
@@ -455,7 +496,7 @@ function handleLegWon(
     legStarterIndex: nextStarterIndex,
     currentLegNumber: state.currentLegNumber + 1,
     currentThrows: [],
-    turnStartScore: state.config.mode,
+    turnStartScore: getPlayerStartingScore(resetForNextLeg[nextStarterIndex], state.config.mode),
     turnStartDoubledIn: state.config.inMode === 'straight',
     turnCheckoutAttempts: 0,
     lastEvent: {
@@ -966,6 +1007,7 @@ export function buildMatchSummary(state: X01EngineState): X01MatchPlayerSummary[
     id: p.id,
     name: p.name,
     isBot: p.isBot,
+    startingScore: getPlayerStartingScore(p, state.config.mode),
     legsWon: p.legsWon,
     setsWon: p.setsWon ?? 0,
     totalLegsWon: p.totalLegsWon ?? p.legsWon,

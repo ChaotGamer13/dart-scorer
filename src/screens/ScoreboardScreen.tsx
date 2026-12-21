@@ -104,6 +104,11 @@ const ScoreboardScreen: React.FC = () => {
                 </span>
               ) : null}
               {state.startMode}
+              {state.isHandicap ? (
+                <span className="ml-2 px-2 py-0.5 rounded bg-accent/20 border border-accent text-accent text-xs font-black tracking-wider align-middle">
+                  {t('game.handicapBadge')}
+                </span>
+              ) : null}
               {state.setsToWin > 1 ? ` · Set ${state.setNumber}/${state.maxSets}` : ''} · Leg{' '}
               {state.legNumber}/{state.maxLegs} · {state.outLabel}
               {state.inLabel === 'Double-In' ? ' · Double-In' : ''}
@@ -233,10 +238,15 @@ const ScoreboardScreen: React.FC = () => {
                           )}
                         </div>
                       </div>
-                      <p className="text-lg font-bold text-ink-muted tabular-nums mt-1">
-                        Ø {p.matchAverage.toFixed(1)} · {p.legDartsThrown}D
+                      <p className="text-lg font-bold text-ink-muted tabular-nums mt-1 flex flex-wrap items-center gap-x-2">
+                        <span>Ø {p.matchAverage.toFixed(1)} · {p.legDartsThrown}D</span>
+                        {state.isHandicap && typeof p.startingScore === 'number' && (
+                          <span className="text-xs font-black uppercase px-2 py-0.5 rounded bg-accent/15 border border-accent/60 text-accent">
+                            {t('game.startScore', { score: p.startingScore })}
+                          </span>
+                        )}
                         {p.lastVisitDisplay.length > 0 && (
-                          <span className="ml-3 text-ink/70">
+                          <span className="text-ink/70">
                             {t('tv.last')}: {p.lastVisitDisplay.join(' ')}
                           </span>
                         )}

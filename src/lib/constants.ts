@@ -1,5 +1,7 @@
 export const X01_MODES = [101, 201, 301, 401, 501, 701] as const;
 export type X01GameMode = (typeof X01_MODES)[number];
+export const X01_MIN_STARTING_SCORE = 101;
+export const X01_MAX_STARTING_SCORE = 1001;
 
 export const CRICKET_MODE = 'cricket' as const;
 export type CricketGameMode = typeof CRICKET_MODE;

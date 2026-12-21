@@ -330,10 +330,14 @@ const App: React.FC = () => {
       if (active && typeof active.config.mode === 'number') {
         const winnerName = summary.find((s) => s.id === winnerId)?.name ?? '—';
         const isSetPlay = Boolean(active.config.setsToWin && active.config.setsToWin > 1);
+        const hasHandicap = summary.some(
+          (s) => typeof s.startingScore === 'number' && s.startingScore !== active.config.mode
+        );
         const variantParts = [
           `${active.config.mode}`,
           getOutModeLabel(active.config.outMode),
           ...(isSetPlay ? [`First to ${active.config.setsToWin} Sets`] : []),
+          ...(hasHandicap ? ['Handicap'] : []),
         ];
         void bridge.saveMatch({
           mode: 'x01',
@@ -346,6 +350,9 @@ const App: React.FC = () => {
               id: s.id,
               name: s.name,
               isBot: s.isBot,
+              ...(hasHandicap && typeof s.startingScore === 'number'
+                ? { startingScore: s.startingScore }
+                : {}),
               legsWon: s.legsWon,
               ...(isSetPlay ? { setsWon: s.setsWon ?? 0 } : {}),
               average: Number(s.matchAverage.toFixed(2)),

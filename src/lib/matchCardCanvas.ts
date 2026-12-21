@@ -353,7 +353,27 @@ export function renderMatchCardToCanvas(
 
     ctx.fillStyle = '#f4f1ea';
     ctx.font = `800 22px ${FONT_STACK}`;
-    ctx.fillText(fitText(ctx, p.name, nameColW - 72), padX + 58, ry + rowH / 2 + 1);
+    const showHcBadge = Boolean(data.isHandicap && typeof p.startingScore === 'number');
+    const hcBadgeW = showHcBadge ? 56 : 0;
+    const fittedName = fitText(ctx, p.name, nameColW - 72 - hcBadgeW);
+    ctx.fillText(fittedName, padX + 58, ry + rowH / 2 + 1);
+
+    if (showHcBadge && typeof p.startingScore === 'number') {
+      const nameW = ctx.measureText(fittedName).width;
+      const bx = padX + 58 + nameW + 10;
+      const by = ry + rowH / 2 - 11;
+      drawRoundedRect(ctx, bx, by, 48, 22, 6);
+      ctx.fillStyle = rgba(accent, 0.22);
+      ctx.fill();
+      ctx.strokeStyle = rgba(accent, 0.7);
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      ctx.fillStyle = '#f4f1ea';
+      ctx.font = `800 12px ${FONT_STACK}`;
+      ctx.textAlign = 'center';
+      ctx.fillText(String(p.startingScore), bx + 24, ry + rowH / 2 + 1);
+    }
 
     // Primary score
     ctx.textAlign = 'right';

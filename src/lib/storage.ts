@@ -14,6 +14,7 @@ import { sanitizeTournamentState } from './tournamentEngine';
 import { sanitizeLeagueState } from './leagueEngine';
 import { DEFAULT_KEYBINDINGS, sanitizeKeybindings } from './keybindings';
 import { sanitizeAvatarIcon, sanitizeNickname, sanitizePlayerColor } from './playerProfileMeta';
+import { isValidX01StartingScore } from './x01Engine';
 
 export const PLAYERS_STORAGE_KEY = 'dart-scorer-players';
 export const SETTINGS_STORAGE_KEY = 'dart-scorer-settings';
@@ -501,6 +502,7 @@ export function normalizeMatchRecord(raw: unknown): MatchRecord | null {
       id: p.id,
       name: p.name.slice(0, MAX_PLAYER_NAME_LENGTH),
       isBot: typeof p.isBot === 'boolean' ? p.isBot : undefined,
+      startingScore: isValidX01StartingScore(p.startingScore) ? p.startingScore : undefined,
       legsWon: typeof p.legsWon === 'number' && Number.isFinite(p.legsWon) ? p.legsWon : undefined,
       setsWon:
         typeof p.setsWon === 'number' && Number.isFinite(p.setsWon) && p.setsWon >= 0
@@ -577,6 +579,14 @@ export function normalizeActiveMatch(raw: unknown): ActiveMatchSnapshot | null {
       Number.isInteger(cfg.setsToWin) &&
       cfg.setsToWin >= 1 &&
       cfg.setsToWin <= 10);
+  const isValidPlayerStartingScores =
+    cfg.playerStartingScores === undefined ||
+    (Boolean(cfg.playerStartingScores) &&
+      typeof cfg.playerStartingScores === 'object' &&
+      !Array.isArray(cfg.playerStartingScores) &&
+      Object.values(cfg.playerStartingScores as Record<string, unknown>).every(
+        isValidX01StartingScore
+      ));
   const isValidX01Config =
     typeof cfg.mode === 'number' &&
     VALID_X01_MODES.has(cfg.mode) &&
@@ -584,6 +594,7 @@ export function normalizeActiveMatch(raw: unknown): ActiveMatchSnapshot | null {
     Number.isInteger(cfg.legsToWin) &&
     cfg.legsToWin >= 1 &&
     isValidX01Sets &&
+    isValidPlayerStartingScores &&
     (cfg.outMode === 'double' || cfg.outMode === 'straight' || cfg.outMode === 'master') &&
     (cfg.inMode === 'straight' || cfg.inMode === 'double');
   const isValidCricketConfig =

@@ -1,5 +1,13 @@
 import { AroundTheClockVariant, CricketConfig, DartThrow, ShanghaiRange, X01Config } from '../types';
-import { X01EngineState, X01Event, getInModeLabel, getOutModeLabel } from './x01Engine';
+import {
+  X01EngineState,
+  X01Event,
+  getInModeLabel,
+  getOutModeLabel,
+  getPlayerStartingScore,
+  hasX01Handicap,
+  isValidX01StartingScore,
+} from './x01Engine';
 import { CricketEngineState } from './cricketEngine';
 import {
   HALVE_IT_TARGETS,
@@ -66,6 +74,7 @@ export interface ScoreboardX01Player {
   avatarIcon?: PlayerAvatarIcon;
   accentColor?: string;
   isBot?: boolean;
+  startingScore?: number;
   score: number;
   legsWon: number;
   setsWon: number;
@@ -88,6 +97,7 @@ export interface ScoreboardX01State {
   maxLegs: number;
   legsToWin: number;
   startMode: number;
+  isHandicap?: boolean;
   outLabel: string;
   inLabel: string;
   currentPlayerIndex: number;
@@ -106,6 +116,7 @@ export interface ScoreboardCricketPlayer {
   avatarIcon?: PlayerAvatarIcon;
   accentColor?: string;
   isBot?: boolean;
+  startingScore?: number;
   score: number;
   mpr: number;
   marks: Record<number, number>;
@@ -337,6 +348,7 @@ export function buildX01ScoreboardState(
   const turnScore = engine.currentThrows.reduce((sum, t) => sum + t.points, 0);
 
   const setsToWin = config.setsToWin && config.setsToWin > 1 ? config.setsToWin : 1;
+  const isHandicap = hasX01Handicap(engine.players, config.mode);
 
   return {
     mode: 'x01',
@@ -347,6 +359,7 @@ export function buildX01ScoreboardState(
     maxLegs: config.legsToWin * 2 - 1,
     legsToWin: config.legsToWin,
     startMode: config.mode,
+    isHandicap,
     outLabel: getOutModeLabel(config.outMode),
     inLabel: getInModeLabel(config.inMode),
     currentPlayerIndex: engine.currentPlayerIndex,
@@ -365,6 +378,7 @@ export function buildX01ScoreboardState(
         ...(p.avatarIcon ? { avatarIcon: p.avatarIcon } : {}),
         ...(p.accentColor ? { accentColor: p.accentColor } : {}),
         isBot: p.isBot,
+        startingScore: getPlayerStartingScore(p, config.mode),
         score: active && p.id === active.id ? remainingScore : p.score,
         legsWon: p.legsWon,
         setsWon: p.setsWon ?? 0,
@@ -689,6 +703,7 @@ export function validateScoreboardState(raw: unknown): ScoreboardStatePayload | 
         id: p.id,
         name: p.name.slice(0, 50),
         isBot: typeof p.isBot === 'boolean' ? p.isBot : undefined,
+        ...(isValidX01StartingScore(p.startingScore) ? { startingScore: p.startingScore } : {}),
         score: p.score,
         legsWon: p.legsWon,
         setsWon:
@@ -724,6 +739,14 @@ export function validateScoreboardState(raw: unknown): ScoreboardStatePayload | 
       maxLegs: typeof obj.maxLegs === 'number' ? obj.maxLegs : 1,
       legsToWin: typeof obj.legsToWin === 'number' ? obj.legsToWin : 1,
       startMode: typeof obj.startMode === 'number' ? obj.startMode : 501,
+      isHandicap:
+        typeof obj.isHandicap === 'boolean'
+          ? obj.isHandicap
+          : players.some(
+              (p) =>
+                p.startingScore !== undefined &&
+                p.startingScore !== (typeof obj.startMode === 'number' ? obj.startMode : 501)
+            ),
       outLabel: typeof obj.outLabel === 'string' ? obj.outLabel.slice(0, 30) : 'Double-Out',
       inLabel: typeof obj.inLabel === 'string' ? obj.inLabel.slice(0, 30) : 'Straight-In',
       currentPlayerIndex: obj.currentPlayerIndex,
@@ -786,6 +809,7 @@ export function validateScoreboardState(raw: unknown): ScoreboardStatePayload | 
         id: p.id,
         name: p.name.slice(0, 50),
         isBot: typeof p.isBot === 'boolean' ? p.isBot : undefined,
+        ...(isValidX01StartingScore(p.startingScore) ? { startingScore: p.startingScore } : {}),
         score: p.score,
         mpr: typeof p.mpr === 'number' && Number.isFinite(p.mpr) ? p.mpr : 0,
         marks,
