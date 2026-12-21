@@ -457,6 +457,13 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
               >
                 0–180
               </button>
+              <button
+                type="button"
+                onClick={() => updateSetting('defaultInputMode', 'board')}
+                className={seg(settings.defaultInputMode === 'board')}
+              >
+                {t('input.dartboard')}
+              </button>
             </div>
           </SettingsRow>
 

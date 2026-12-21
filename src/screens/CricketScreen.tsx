@@ -11,6 +11,7 @@ import { useWakeLock } from '../hooks/useWakeLock';
 import { useUndoShortcut } from '../hooks/useUndoShortcut';
 import { useI18n } from '../hooks/useI18n';
 import Keypad from '../components/Keypad';
+import InteractiveDartboard from '../components/InteractiveDartboard';
 import WinnerModal from '../components/WinnerModal';
 import CricketScoreboard from '../components/CricketScoreboard';
 import ConfirmationModal from '../components/ConfirmationModal';
@@ -44,6 +45,9 @@ const CricketScreen: React.FC<CricketScreenProps> = ({
   const { language, t } = useI18n();
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [showHistoryDrawer, setShowHistoryDrawer] = useState(false);
+  const [inputMode, setInputMode] = useState<'dart' | 'board'>(
+    settings.defaultInputMode === 'board' ? 'board' : 'dart'
+  );
   const savedMatchRef = useRef(false);
 
   const {
@@ -130,6 +134,26 @@ const CricketScreen: React.FC<CricketScreenProps> = ({
             </span>
           </button>
           <WakeLockIcon active={wakeLock.isActive} />
+          <div className="flex terminal-surface rounded-md p-0.5">
+            <button
+              type="button"
+              onClick={() => setInputMode('dart')}
+              className={`px-2 py-1 rounded text-[11px] font-bold uppercase tracking-wider transition-colors ${
+                inputMode === 'dart' ? 'bg-accent text-sisal' : 'text-ink-muted hover:text-ink'
+              }`}
+            >
+              Dart
+            </button>
+            <button
+              type="button"
+              onClick={() => setInputMode('board')}
+              className={`px-2 py-1 rounded text-[11px] font-bold uppercase tracking-wider transition-colors ${
+                inputMode === 'board' ? 'bg-accent text-sisal' : 'text-ink-muted hover:text-ink'
+              }`}
+            >
+              {t('input.dartboard')}
+            </button>
+          </div>
           <span className="hidden sm:inline text-[11px] font-semibold text-ink-muted">
             {t('game.hintCricket')}
           </span>
@@ -265,7 +289,21 @@ const CricketScreen: React.FC<CricketScreenProps> = ({
             <DartSlotBar throws={currentThrows} compact />
           </div>
 
-          <div className="flex-grow min-h-0 overflow-y-auto">
+          <div className="flex-grow min-h-0 overflow-hidden">
+            {inputMode === 'board' ? (
+              <InteractiveDartboard
+                onThrow={handleThrow}
+                onUndo={handleUndo}
+                onRedo={handleRedo}
+                onMiss={handleMiss}
+                onEndTurn={handleEndTurn}
+                throws={currentThrows}
+                canUndo={canUndo}
+                canRedo={canRedo}
+                disabled={isModalOpen || isBotTurn}
+                showEndTurnButton={!settings.autoAdvanceTurn || currentThrows.length > 0}
+              />
+            ) : (
             <Keypad
               onThrow={handleThrow}
               onUndo={handleUndo}
@@ -279,6 +317,7 @@ const CricketScreen: React.FC<CricketScreenProps> = ({
               allowedNumbers={CRICKET_TARGETS}
               showEndTurnButton={!settings.autoAdvanceTurn || currentThrows.length > 0}
             />
+            )}
           </div>
         </section>
       </div>

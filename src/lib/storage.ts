@@ -73,9 +73,11 @@ export function sanitizeSettings(
   const defaultInputMode = hasOwn('defaultInputMode')
     ? obj.defaultInputMode === 'visit'
       ? 'visit'
-      : obj.defaultInputMode === 'dart'
-        ? 'dart'
-        : fallback.defaultInputMode
+      : obj.defaultInputMode === 'board'
+        ? 'board'
+        : obj.defaultInputMode === 'dart'
+          ? 'dart'
+          : fallback.defaultInputMode
     : fallback.defaultInputMode;
 
   const accentColor =

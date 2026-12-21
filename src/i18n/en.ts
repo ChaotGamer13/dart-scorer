@@ -170,6 +170,11 @@ export const en = {
   'history.redoNext': 'Redo Last Step',
   'history.invalidScore': 'Enter a valid 3-dart score (0–180).',
   'history.invalidDart': 'Select a valid dart segment.',
+
+  // Interactive Dartboard Input Mode
+  'input.dartboard': 'Dartboard',
+  'input.dartboardHint': 'Tap a segment to score · Outside = Miss',
+  'input.dartboardTouchHint': 'Hold & drag to zoom with loupe, release to throw',
   'game.visit': 'Visit',
   'game.remaining': 'Remaining',
   'game.recentVisits': 'Recent Visits',

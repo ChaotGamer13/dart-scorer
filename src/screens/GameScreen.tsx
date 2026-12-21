@@ -22,6 +22,7 @@ import { useUndoShortcut } from '../hooks/useUndoShortcut';
 import { useI18n } from '../hooks/useI18n';
 import Keypad from '../components/Keypad';
 import VisitKeypad from '../components/VisitKeypad';
+import InteractiveDartboard from '../components/InteractiveDartboard';
 import WinnerModal from '../components/WinnerModal';
 import LiveStats from '../components/LiveStats';
 import ConfirmationModal from '../components/ConfirmationModal';
@@ -256,6 +257,18 @@ const GameScreen: React.FC<GameScreenProps> = ({
             }`}
           >
             0–180
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              clearVisitError();
+              setInputMode('board');
+            }}
+            className={`px-2.5 py-1 rounded text-xs font-bold uppercase tracking-wider transition-colors ${
+              inputMode === 'board' ? 'bg-accent text-sisal' : 'text-ink-muted hover:text-ink'
+            }`}
+          >
+            {t('input.dartboard')}
           </button>
           </div>
         </div>
@@ -560,10 +573,10 @@ const GameScreen: React.FC<GameScreenProps> = ({
                 <div className="flex items-baseline gap-3 min-w-0">
                   <div>
                     <p className="text-[10px] font-bold uppercase tracking-wider text-ink-muted">
-                      {inputMode === 'dart' ? t('game.visit') : t('game.remaining')}
+                      {inputMode === 'visit' ? t('game.remaining') : t('game.visit')}
                     </p>
                     <p className="text-3xl sm:text-4xl font-black tabular-nums text-ink leading-none">
-                      {inputMode === 'dart' ? turnScore : liveStats.remainingScore}
+                      {inputMode === 'visit' ? liveStats.remainingScore : turnScore}
                     </p>
                   </div>
 
@@ -574,8 +587,8 @@ const GameScreen: React.FC<GameScreenProps> = ({
                   )}
                 </div>
 
-                {/* 3-Dart Slots (in single-dart mode) or Keyboard Hint (in visit mode) */}
-                {inputMode === 'dart' ? (
+                {/* 3-Dart Slots (in single-dart / board mode) or Keyboard Hint (in visit mode) */}
+                {inputMode !== 'visit' ? (
                   <DartSlotBar throws={currentThrows} />
                 ) : (
                   <div className="hidden sm:flex items-center gap-2 text-[11px] font-semibold text-ink-muted">
@@ -586,9 +599,22 @@ const GameScreen: React.FC<GameScreenProps> = ({
             )}
           </div>
 
-          {/* Keypad Area (fills remaining viewport height cleanly with safe overflow) */}
-          <div className="flex-grow min-h-0 overflow-y-auto">
-            {inputMode === 'dart' ? (
+          {/* Keypad / Dartboard Area (fills remaining viewport height cleanly with safe overflow) */}
+          <div className="flex-grow min-h-0 overflow-hidden">
+            {inputMode === 'board' ? (
+              <InteractiveDartboard
+                onThrow={handleThrow}
+                onUndo={handleUndo}
+                onRedo={handleRedo}
+                onMiss={handleMiss}
+                onEndTurn={handleEndTurn}
+                throws={currentThrows}
+                canUndo={canUndo}
+                canRedo={canRedo}
+                disabled={isBotTurn || isModalOpen}
+                showEndTurnButton={!settings.autoAdvanceTurn || currentThrows.length > 0}
+              />
+            ) : inputMode === 'dart' ? (
               <Keypad
                 onThrow={handleThrow}
                 onUndo={handleUndo}

@@ -172,6 +172,11 @@ export const de: Record<TranslationKey, string> = {
   'history.redoNext': 'Schritt wiederholen',
   'history.invalidScore': 'Bitte gültigen 3-Dart-Score (0–180) eingeben.',
   'history.invalidDart': 'Bitte gültiges Dartboard-Segment wählen.',
+
+  // Interactive Dartboard Input Mode
+  'input.dartboard': 'Dartboard',
+  'input.dartboardHint': 'Segment antippen · Außenbereich = Miss',
+  'input.dartboardTouchHint': 'Gedrückt halten & ziehen für Lupe, loslassen zum Werfen',
   'game.visit': 'Aufnahme',
   'game.remaining': 'Rest',
   'game.recentVisits': 'Letzte Aufnahmen',

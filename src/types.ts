@@ -16,7 +16,7 @@ export type Multiplier = 'S' | 'D' | 'T';
 
 export type OutMode = 'double' | 'straight' | 'master';
 export type InMode = 'straight' | 'double';
-export type InputMode = 'dart' | 'visit';
+export type InputMode = 'dart' | 'visit' | 'board';
 export type CricketVariant = 'standard' | 'cutthroat';
 export type AroundTheClockVariant = 'all' | 'singles' | 'doubles' | 'triples';
 export type ShanghaiRange = 'classic' | 'high';
