@@ -7,8 +7,10 @@ import {
   getPlayerStartingScore,
   hasX01Handicap,
   isValidX01StartingScore,
+  isX01TeamMode,
+  resolveTeamNames,
 } from './x01Engine';
-import { CricketEngineState } from './cricketEngine';
+import { CricketEngineState, isCricketTeamMode } from './cricketEngine';
 import {
   HALVE_IT_TARGETS,
   HalveItEngineState,
@@ -74,6 +76,7 @@ export interface ScoreboardX01Player {
   avatarIcon?: PlayerAvatarIcon;
   accentColor?: string;
   isBot?: boolean;
+  teamIndex?: 0 | 1;
   startingScore?: number;
   score: number;
   legsWon: number;
@@ -98,6 +101,8 @@ export interface ScoreboardX01State {
   legsToWin: number;
   startMode: number;
   isHandicap?: boolean;
+  teamMode?: boolean;
+  teamNames?: [string, string];
   outLabel: string;
   inLabel: string;
   currentPlayerIndex: number;
@@ -116,7 +121,7 @@ export interface ScoreboardCricketPlayer {
   avatarIcon?: PlayerAvatarIcon;
   accentColor?: string;
   isBot?: boolean;
-  startingScore?: number;
+  teamIndex?: 0 | 1;
   score: number;
   mpr: number;
   marks: Record<number, number>;
@@ -125,6 +130,8 @@ export interface ScoreboardCricketPlayer {
 export interface ScoreboardCricketState {
   mode: 'cricket';
   variantLabel: string;
+  teamMode?: boolean;
+  teamNames?: [string, string];
   currentPlayerIndex: number;
   currentThrows: string[];
   winnerName: string | null;
@@ -349,6 +356,8 @@ export function buildX01ScoreboardState(
 
   const setsToWin = config.setsToWin && config.setsToWin > 1 ? config.setsToWin : 1;
   const isHandicap = hasX01Handicap(engine.players, config.mode);
+  const teamMode = isX01TeamMode(config, engine.players.length);
+  const teamNames = teamMode ? resolveTeamNames(config.teamNames) : undefined;
 
   return {
     mode: 'x01',
@@ -360,6 +369,7 @@ export function buildX01ScoreboardState(
     legsToWin: config.legsToWin,
     startMode: config.mode,
     isHandicap,
+    ...(teamMode ? { teamMode: true, teamNames } : {}),
     outLabel: getOutModeLabel(config.outMode),
     inLabel: getInModeLabel(config.inMode),
     currentPlayerIndex: engine.currentPlayerIndex,
@@ -378,6 +388,7 @@ export function buildX01ScoreboardState(
         ...(p.avatarIcon ? { avatarIcon: p.avatarIcon } : {}),
         ...(p.accentColor ? { accentColor: p.accentColor } : {}),
         isBot: p.isBot,
+        ...(p.teamIndex !== undefined ? { teamIndex: p.teamIndex } : {}),
         startingScore: getPlayerStartingScore(p, config.mode),
         score: active && p.id === active.id ? remainingScore : p.score,
         legsWon: p.legsWon,
@@ -398,12 +409,16 @@ export function buildCricketScoreboardState(
   const winner =
     engine.winnerId !== null ? engine.players.find((p) => p.id === engine.winnerId) ?? null : null;
 
+  const teamMode = isCricketTeamMode(config, engine.players.length);
+  const teamNames = teamMode ? resolveTeamNames(config.teamNames) : undefined;
+
   return {
     mode: 'cricket',
     variantLabel: config.variant === 'cutthroat' ? 'Cut-Throat' : 'Standard',
+    ...(teamMode ? { teamMode: true, teamNames } : {}),
     currentPlayerIndex: engine.currentPlayerIndex,
     currentThrows: engine.currentThrows.map((t: DartThrow) => t.display),
-    winnerName: winner ? winner.name : null,
+    winnerName: winner ? (teamMode && winner.teamName ? winner.teamName : winner.name) : null,
     players: engine.players.map((p) => {
       const marks: Record<number, number> = {};
       for (const target of CRICKET_TARGETS) {
@@ -416,6 +431,7 @@ export function buildCricketScoreboardState(
         ...(p.avatarIcon ? { avatarIcon: p.avatarIcon } : {}),
         ...(p.accentColor ? { accentColor: p.accentColor } : {}),
         isBot: p.isBot,
+        ...(p.teamIndex !== undefined ? { teamIndex: p.teamIndex } : {}),
         score: p.score,
         mpr: p.dartsThrown > 0 ? Number(((p.totalMarks / p.dartsThrown) * 3).toFixed(2)) : 0,
         marks,
@@ -703,6 +719,7 @@ export function validateScoreboardState(raw: unknown): ScoreboardStatePayload | 
         id: p.id,
         name: p.name.slice(0, 50),
         isBot: typeof p.isBot === 'boolean' ? p.isBot : undefined,
+        ...(p.teamIndex === 0 || p.teamIndex === 1 ? { teamIndex: p.teamIndex } : {}),
         ...(isValidX01StartingScore(p.startingScore) ? { startingScore: p.startingScore } : {}),
         score: p.score,
         legsWon: p.legsWon,
@@ -747,6 +764,18 @@ export function validateScoreboardState(raw: unknown): ScoreboardStatePayload | 
                 p.startingScore !== undefined &&
                 p.startingScore !== (typeof obj.startMode === 'number' ? obj.startMode : 501)
             ),
+      ...(obj.teamMode === true &&
+      players.length === 4 &&
+      Array.isArray(obj.teamNames) &&
+      obj.teamNames.length === 2
+        ? {
+            teamMode: true,
+            teamNames: [
+              String(obj.teamNames[0] ?? 'Team A').slice(0, 30),
+              String(obj.teamNames[1] ?? 'Team B').slice(0, 30),
+            ] as [string, string],
+          }
+        : {}),
       outLabel: typeof obj.outLabel === 'string' ? obj.outLabel.slice(0, 30) : 'Double-Out',
       inLabel: typeof obj.inLabel === 'string' ? obj.inLabel.slice(0, 30) : 'Straight-In',
       currentPlayerIndex: obj.currentPlayerIndex,
@@ -809,7 +838,7 @@ export function validateScoreboardState(raw: unknown): ScoreboardStatePayload | 
         id: p.id,
         name: p.name.slice(0, 50),
         isBot: typeof p.isBot === 'boolean' ? p.isBot : undefined,
-        ...(isValidX01StartingScore(p.startingScore) ? { startingScore: p.startingScore } : {}),
+        ...(p.teamIndex === 0 || p.teamIndex === 1 ? { teamIndex: p.teamIndex } : {}),
         score: p.score,
         mpr: typeof p.mpr === 'number' && Number.isFinite(p.mpr) ? p.mpr : 0,
         marks,
@@ -819,6 +848,18 @@ export function validateScoreboardState(raw: unknown): ScoreboardStatePayload | 
     return {
       mode: 'cricket',
       variantLabel: typeof obj.variantLabel === 'string' ? obj.variantLabel.slice(0, 30) : 'Standard',
+      ...(obj.teamMode === true &&
+      players.length === 4 &&
+      Array.isArray(obj.teamNames) &&
+      obj.teamNames.length === 2
+        ? {
+            teamMode: true,
+            teamNames: [
+              String(obj.teamNames[0] ?? 'Team A').slice(0, 30),
+              String(obj.teamNames[1] ?? 'Team B').slice(0, 30),
+            ] as [string, string],
+          }
+        : {}),
       currentPlayerIndex: obj.currentPlayerIndex,
       currentThrows: Array.isArray(obj.currentThrows)
         ? obj.currentThrows.filter((t): t is string => typeof t === 'string').slice(0, 3)

@@ -66,7 +66,10 @@ export function chooseCricketBotTarget(
   const bot = players[botIndex];
   if (!bot) return 20;
 
-  const opponents = players.filter((_, idx) => idx !== botIndex);
+  const opponents =
+    bot.teamIndex !== undefined
+      ? players.filter((p) => p.teamIndex !== bot.teamIndex)
+      : players.filter((_, idx) => idx !== botIndex);
   const isBehind =
     opponents.length > 0 &&
     (variant === 'cutthroat'

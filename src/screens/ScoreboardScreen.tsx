@@ -104,6 +104,11 @@ const ScoreboardScreen: React.FC = () => {
                 </span>
               ) : null}
               {state.startMode}
+              {state.teamMode ? (
+                <span className="ml-2 px-2 py-0.5 rounded bg-accent/20 border border-accent text-accent text-xs font-black tracking-wider align-middle">
+                  {t('game.teamBadge')}
+                </span>
+              ) : null}
               {state.isHandicap ? (
                 <span className="ml-2 px-2 py-0.5 rounded bg-accent/20 border border-accent text-accent text-xs font-black tracking-wider align-middle">
                   {t('game.handicapBadge')}
@@ -127,6 +132,11 @@ const ScoreboardScreen: React.FC = () => {
           {state.mode === 'cricket' && (
             <span className="ml-3 text-base font-bold uppercase tracking-wider text-ink-muted">
               Cricket · {state.variantLabel}
+              {state.teamMode ? (
+                <span className="ml-2 px-2 py-0.5 rounded bg-accent/20 border border-accent text-accent text-xs font-black tracking-wider align-middle">
+                  {t('game.teamBadge')}
+                </span>
+              ) : null}
             </span>
           )}
           {state.mode === 'checkout_trainer' && (
@@ -197,11 +207,114 @@ const ScoreboardScreen: React.FC = () => {
       {/* X01 TV View */}
       {state.mode === 'x01' && (
         <div className="flex-grow min-h-0 flex flex-col gap-5">
-          <div
-            className={`flex-grow min-h-0 grid gap-5 ${
-              state.players.length <= 2 ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-2'
-            }`}
-          >
+          {state.teamMode && state.teamNames ? (
+            <div className="flex-grow min-h-0 grid grid-cols-1 md:grid-cols-2 gap-5">
+              {([0, 1] as const).map((teamIdx) => {
+                const members = state.players.filter((p) => p.teamIndex === teamIdx);
+                const lead = members[0];
+                const activePlayer = state.players[state.currentPlayerIndex];
+                const isActiveTeam = activePlayer?.teamIndex === teamIdx;
+                const accentHex = PLAYER_ACCENT_COLORS[teamIdx % PLAYER_ACCENT_COLORS.length];
+                const teamName = state.teamNames?.[teamIdx] ?? (teamIdx === 0 ? 'Team A' : 'Team B');
+                return (
+                  <div
+                    key={teamIdx}
+                    className={`rounded-xl border-2 p-7 flex flex-col justify-between transition-all ${
+                      isActiveTeam
+                        ? 'bg-panel border-line-strong border-l-8 shadow-xl'
+                        : 'bg-panel/50 border-line opacity-75'
+                    }`}
+                    style={{ borderLeftColor: isActiveTeam ? accentHex : undefined }}
+                  >
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2.5">
+                          <span className="text-xs font-black uppercase tracking-wider px-2 py-0.5 rounded bg-accent/15 border border-accent/60 text-accent">
+                            {t('game.teamBadge')}
+                          </span>
+                          <p className="text-3xl lg:text-4xl font-black text-ink truncate">
+                            {teamName}
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap gap-2 mt-3">
+                          {members.map((m) => {
+                            const isThrower = m.id === activePlayer?.id;
+                            return (
+                              <div
+                                key={m.id}
+                                className={`px-3 py-1.5 rounded-lg border text-sm font-bold flex items-center gap-2 ${
+                                  isThrower
+                                    ? 'bg-accent/20 border-accent text-ink'
+                                    : 'bg-surface border-line text-ink-muted'
+                                }`}
+                              >
+                                <span>{m.name}</span>
+                                <span className="tabular-nums opacity-80">Ø {m.matchAverage.toFixed(1)}</span>
+                                {isThrower && (
+                                  <span className="text-[10px] font-black uppercase text-accent">
+                                    • {t('game.atOche')}
+                                  </span>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                      {lead && (
+                        state.setsToWin > 1 ? (
+                          <div className="flex items-center gap-2 shrink-0">
+                            <div className="px-4 py-2 rounded-lg bg-accent/15 border border-accent text-center">
+                              <p className="text-[11px] font-bold uppercase tracking-wider text-accent">
+                                {t('game.sets')}
+                              </p>
+                              <p className="text-3xl font-black tabular-nums text-accent leading-none mt-0.5">
+                                {lead.setsWon}
+                              </p>
+                            </div>
+                            <div className="px-4 py-2 rounded-lg bg-surface border border-line text-center">
+                              <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+                                {t('game.legs')}
+                              </p>
+                              <p className="text-3xl font-black tabular-nums text-ink leading-none mt-0.5">
+                                {lead.legsWon}
+                              </p>
+                            </div>
+                          </div>
+                        ) : (
+                          state.legsToWin > 1 && (
+                            <div className="px-4 py-2 rounded-lg bg-surface border border-line text-center shrink-0">
+                              <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+                                {t('game.legs')}
+                              </p>
+                              <p className="text-3xl font-black tabular-nums text-accent leading-none mt-0.5">
+                                {lead.legsWon}
+                              </p>
+                            </div>
+                          )
+                        )
+                      )}
+                    </div>
+
+                    <div className="flex items-baseline justify-between gap-4 mt-4">
+                      <span className="text-8xl lg:text-[9rem] font-black tracking-tight tabular-nums leading-none text-ink">
+                        {isActiveTeam ? activePlayer?.score ?? lead?.score ?? 0 : lead?.score ?? 0}
+                      </span>
+                      {isActiveTeam && state.checkoutSuggestion && (
+                        <div className="px-5 py-3 rounded-lg bg-board-green/20 border-2 border-board-green text-board-green text-2xl lg:text-3xl font-black tabular-nums whitespace-nowrap">
+                          {state.checkoutSuggestion}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div
+              className={`flex-grow min-h-0 grid gap-5 ${
+                state.players.length <= 2 ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-2'
+              }`}
+            >
             {state.players.map((p, idx) => {
               const isActive = idx === state.currentPlayerIndex;
               const accentHex = PLAYER_ACCENT_COLORS[idx % PLAYER_ACCENT_COLORS.length];
@@ -298,7 +411,8 @@ const ScoreboardScreen: React.FC = () => {
                 </div>
               );
             })}
-          </div>
+            </div>
+          )}
 
           {/* Current Turn Bar */}
           <div className="flex-none terminal-panel rounded-xl px-7 py-4 flex items-center justify-between gap-6">
@@ -332,6 +446,83 @@ const ScoreboardScreen: React.FC = () => {
       {state.mode === 'cricket' && (
         <div className="flex-grow min-h-0 flex flex-col gap-5">
           <div className="flex-grow min-h-0 terminal-panel rounded-xl overflow-hidden flex flex-col">
+            {state.teamMode && state.teamNames ? (
+              <table className="w-full h-full text-center border-collapse tabular-nums">
+                <thead>
+                  <tr className="border-b-2 border-line bg-surface">
+                    <th className="py-4 px-5 text-xl font-black uppercase tracking-wider text-ink-muted w-32">
+                      {t('stats.target')}
+                    </th>
+                    {([0, 1] as const).map((teamIdx) => {
+                      const members = state.players.filter((p) => p.teamIndex === teamIdx);
+                      const lead = members[0];
+                      const activePlayer = state.players[state.currentPlayerIndex];
+                      const isActiveTeam = activePlayer?.teamIndex === teamIdx;
+                      const teamName =
+                        state.teamNames?.[teamIdx] ?? (teamIdx === 0 ? 'Team A' : 'Team B');
+                      return (
+                        <th
+                          key={teamIdx}
+                          className={`py-4 px-4 border-l border-line ${
+                            isActiveTeam ? 'bg-accent/15 text-ink' : 'text-ink-muted'
+                          }`}
+                        >
+                          <p className="text-2xl lg:text-3xl font-black truncate">{teamName}</p>
+                          <p className="text-sm font-bold text-ink-muted mt-0.5 truncate">
+                            {members.map((m) => (
+                              <span
+                                key={m.id}
+                                className={m.id === activePlayer?.id ? 'text-accent font-black mx-1' : 'mx-1'}
+                              >
+                                {m.name}
+                              </span>
+                            ))}
+                          </p>
+                          <p className="text-xl font-black text-accent mt-1">
+                            {lead?.score ?? 0} Pkt.
+                          </p>
+                        </th>
+                      );
+                    })}
+                  </tr>
+                </thead>
+                <tbody>
+                  {CRICKET_TARGETS.map((target) => {
+                    const allClosed = ([0, 1] as const).every((teamIdx) => {
+                      const lead = state.players.find((p) => p.teamIndex === teamIdx);
+                      return (lead?.marks[target] ?? 0) >= 3;
+                    });
+                    return (
+                      <tr
+                        key={target}
+                        className={`border-b border-line last:border-b-0 ${allClosed ? 'opacity-35' : ''}`}
+                      >
+                        <td className="py-2 px-5 text-3xl lg:text-4xl font-black text-ink bg-surface/50">
+                          {target === 25 ? 'BULL' : target}
+                        </td>
+                        {([0, 1] as const).map((teamIdx) => {
+                          const lead = state.players.find((p) => p.teamIndex === teamIdx);
+                          const isActiveTeam =
+                            state.players[state.currentPlayerIndex]?.teamIndex === teamIdx;
+                          return (
+                            <td
+                              key={teamIdx}
+                              className={`py-2 px-4 border-l border-line text-3xl ${
+                                isActiveTeam ? 'bg-accent/10' : ''
+                              }`}
+                            >
+                              <div className="scale-150 inline-block">
+                                <CricketMark count={lead?.marks[target] ?? 0} />
+                              </div>
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            ) : (
             <table className="w-full h-full text-center border-collapse tabular-nums">
               <thead>
                 <tr className="border-b-2 border-line bg-surface">
@@ -393,6 +584,7 @@ const ScoreboardScreen: React.FC = () => {
                 })}
               </tbody>
             </table>
+            )}
           </div>
 
           {state.winnerName ? (

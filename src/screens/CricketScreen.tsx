@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { CricketConfig, CricketMatchPlayerSummary, SpielerProfil } from '../types';
 import { CRICKET_TARGETS } from '../lib/constants';
-import { CricketEngineState } from '../lib/cricketEngine';
+import { CricketEngineState, getCricketTeams, isCricketTeamMode } from '../lib/cricketEngine';
 import { buildMatchCardFromCricket } from '../lib/matchCard';
 import { buildCricketScoreboardState } from '../lib/scoreboard';
 import { getPlatformBridge } from '../platform';
@@ -63,6 +63,11 @@ const CricketScreen: React.FC<CricketScreenProps> = ({
   const wakeLock = useWakeLock(settings.keepScreenAwake && winner === null);
   const isModalOpen = showCancelModal || winner !== null;
   const isBotTurn = Boolean(currentPlayer?.isBot);
+  const isTeamMode = isCricketTeamMode(config, playerStates.length);
+  const cricketTeams = isTeamMode ? getCricketTeams(playerStates, config.teamNames) : [];
+  const activeTeam = isTeamMode
+    ? cricketTeams.find((tm) => tm.teamIndex === currentPlayer?.teamIndex) ?? cricketTeams[0]
+    : null;
 
   useUndoShortcut(!isModalOpen && canUndo, handleUndo, handleRedo, !isModalOpen && canRedo);
 
@@ -96,9 +101,14 @@ const CricketScreen: React.FC<CricketScreenProps> = ({
               <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
             </svg>
           </button>
-          <span className="text-xs font-bold uppercase tracking-wider text-ink-muted">
+          <span className="text-xs font-bold uppercase tracking-wider text-ink-muted flex items-center gap-1.5">
             <strong className="text-ink">CRICKET</strong> ·{' '}
             {config.variant === 'cutthroat' ? t('common.cutthroat') : t('common.standard')}
+            {isTeamMode && (
+              <span className="px-1.5 py-0.5 rounded bg-accent/15 border border-accent text-accent text-[10px] font-black tracking-wider">
+                {t('game.teamBadge')}
+              </span>
+            )}
           </span>
         </div>
 
@@ -114,54 +124,115 @@ const CricketScreen: React.FC<CricketScreenProps> = ({
       <div className="flex-grow min-h-0 flex flex-col lg:grid lg:grid-cols-12 gap-2">
         {/* Left: Marks Matrix & Points */}
         <section className="flex-none lg:col-span-5 flex flex-col gap-2.5 min-h-0 overflow-y-auto">
-          <CricketScoreboard players={playerStates} currentPlayerId={currentPlayer.id} />
-
-          <div className="grid grid-cols-2 lg:flex lg:flex-col lg:flex-1 gap-2">
-            {playerStates.map((p) => {
-              const isActive = p.id === currentPlayer.id;
-              const mpr =
-                p.dartsThrown > 0 ? ((p.totalMarks / p.dartsThrown) * 3).toFixed(2) : '0.00';
-              return (
-                <div
-                  key={p.id}
-                  className={`rounded-lg border px-3.5 py-2.5 flex items-center justify-between lg:flex-1 ${
-                    isActive
-                      ? 'bg-panel border-accent border-l-4'
-                      : 'bg-panel/60 border-line opacity-75'
-                  }`}
-                >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <PlayerAvatar
-                        icon={p.avatarIcon}
-                        color={getPlayerDisplayColor(p, p.id)}
-                        size="xs"
-                      />
-                      <p className="font-bold text-sm text-ink truncate">{p.name}</p>
-                      {p.isBot && (
-                        <span className="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-accent/20 border border-accent text-accent shrink-0">
-                          {t('game.botBadge')}
-                        </span>
-                      )}
+          {isTeamMode && activeTeam ? (
+            <>
+              <CricketScoreboard players={cricketTeams} currentPlayerId={activeTeam.id} />
+              <div className="grid grid-cols-2 lg:flex lg:flex-col lg:flex-1 gap-2">
+                {cricketTeams.map((tm) => {
+                  const isActiveTeam = tm.teamIndex === currentPlayer.teamIndex;
+                  return (
+                    <div
+                      key={tm.id}
+                      className={`rounded-lg border px-3.5 py-2.5 flex items-center justify-between gap-2 lg:flex-1 ${
+                        isActiveTeam
+                          ? 'bg-panel border-accent border-l-4'
+                          : 'bg-panel/60 border-line opacity-80'
+                      }`}
+                    >
+                      <div className="min-w-0 flex flex-col gap-1">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[10px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-accent/15 border border-accent/60 text-accent shrink-0">
+                            {t('game.teamBadge')}
+                          </span>
+                          <p className="font-black text-sm text-ink truncate">{tm.name}</p>
+                        </div>
+                        <p className="text-[11px] font-semibold text-ink-muted tabular-nums">
+                          {t('game.teamMpr')} {tm.mpr.toFixed(2)}
+                        </p>
+                        <div className="flex flex-wrap gap-1">
+                          {tm.members.map((m) => {
+                            const isThrower = m.id === currentPlayer.id;
+                            const mMpr =
+                              m.dartsThrown > 0 ? ((m.totalMarks / m.dartsThrown) * 3).toFixed(2) : '0.00';
+                            return (
+                              <span
+                                key={m.id}
+                                className={`text-[10px] font-bold px-1.5 py-0.5 rounded border tabular-nums ${
+                                  isThrower
+                                    ? 'bg-accent/20 border-accent text-ink'
+                                    : 'bg-surface border-line text-ink-muted'
+                                }`}
+                              >
+                                {m.name} · {mMpr}
+                              </span>
+                            );
+                          })}
+                        </div>
+                      </div>
+                      <span
+                        className={`font-black tabular-nums text-ink leading-none ${
+                          isActiveTeam ? 'text-[clamp(2.5rem,4.5vw,4rem)]' : 'text-2xl sm:text-3xl'
+                        }`}
+                      >
+                        {tm.score}
+                      </span>
                     </div>
-                    {p.nickname && (
-                      <p className="text-[11px] text-ink-muted italic truncate">
-                        &ldquo;{p.nickname}&rdquo;
-                      </p>
-                    )}
-                    <p className="text-[11px] text-ink-muted tabular-nums">MPR {mpr}</p>
-                  </div>
-                  <span
-                    className={`font-black tabular-nums text-ink leading-none ${
-                      isActive ? 'text-[clamp(2.5rem,4.5vw,4rem)]' : 'text-2xl sm:text-3xl'
-                    }`}
-                  >
-                    {p.score}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
+                  );
+                })}
+              </div>
+            </>
+          ) : (
+            <>
+              <CricketScoreboard players={playerStates} currentPlayerId={currentPlayer.id} />
+
+              <div className="grid grid-cols-2 lg:flex lg:flex-col lg:flex-1 gap-2">
+                {playerStates.map((p) => {
+                  const isActive = p.id === currentPlayer.id;
+                  const mpr =
+                    p.dartsThrown > 0 ? ((p.totalMarks / p.dartsThrown) * 3).toFixed(2) : '0.00';
+                  return (
+                    <div
+                      key={p.id}
+                      className={`rounded-lg border px-3.5 py-2.5 flex items-center justify-between lg:flex-1 ${
+                        isActive
+                          ? 'bg-panel border-accent border-l-4'
+                          : 'bg-panel/60 border-line opacity-75'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <PlayerAvatar
+                            icon={p.avatarIcon}
+                            color={getPlayerDisplayColor(p, p.id)}
+                            size="xs"
+                          />
+                          <p className="font-bold text-sm text-ink truncate">{p.name}</p>
+                          {p.isBot && (
+                            <span className="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-accent/20 border border-accent text-accent shrink-0">
+                              {t('game.botBadge')}
+                            </span>
+                          )}
+                        </div>
+                        {p.nickname && (
+                          <p className="text-[11px] text-ink-muted italic truncate">
+                            &ldquo;{p.nickname}&rdquo;
+                          </p>
+                        )}
+                        <p className="text-[11px] text-ink-muted tabular-nums">MPR {mpr}</p>
+                      </div>
+                      <span
+                        className={`font-black tabular-nums text-ink leading-none ${
+                          isActive ? 'text-[clamp(2.5rem,4.5vw,4rem)]' : 'text-2xl sm:text-3xl'
+                        }`}
+                      >
+                        {p.score}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          )}
         </section>
 
         {/* Right: Active Turn & Keypad */}
@@ -198,19 +269,24 @@ const CricketScreen: React.FC<CricketScreenProps> = ({
 
       {winner && (
         <WinnerModal
-          winnerName={winner.name}
+          winnerName={isTeamMode && winner.teamName ? winner.teamName : winner.name}
           winnerText={t('game.winsCricket', {
-            variant: config.variant === 'cutthroat' ? t('common.cutthroat') : t('common.standard'),
+            variant: `${config.variant === 'cutthroat' ? t('common.cutthroat') : t('common.standard')}${
+              isTeamMode ? ' · 2v2' : ''
+            }`,
             score: winner.score,
           })}
           matchCardData={buildMatchCardFromCricket({
             summary: matchSummary,
             winnerId: winner.id,
-            variantLabel:
-              config.variant === 'cutthroat' ? t('common.cutthroat') : t('common.standard'),
+            variantLabel: `${
+              config.variant === 'cutthroat' ? t('common.cutthroat') : t('common.standard')
+            }${isTeamMode ? ' · 2v2' : ''}`,
             playedAtIso: new Date().toISOString(),
             accentColor: settings.accentColor,
             language,
+            teamMode: isTeamMode,
+            teamNames: config.teamNames,
           })}
           showRotateStarterToggle={players.length > 1}
           onRematch={(rotateStarter) => {

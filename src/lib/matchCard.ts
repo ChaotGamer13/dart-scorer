@@ -34,6 +34,7 @@ export interface MatchCardParticipant {
   fullName: string;
   isWinner: boolean;
   isBot?: boolean;
+  teamName?: string;
   startingScore?: number;
   primaryScore: string;
   stats: MatchCardStat[];
@@ -43,6 +44,7 @@ export interface MatchCardData {
   kind: MatchCardKind;
   modeLabel: string;
   isHandicap?: boolean;
+  isTeamMode?: boolean;
   playedAtIso: string;
   dateLabel: string;
   winnerName: string;
@@ -132,15 +134,25 @@ export interface BuildX01CardParams {
   playedAtIso: string;
   accentColor?: string;
   language: Language;
+  teamMode?: boolean;
+  teamNames?: [string, string];
 }
 
 export function buildMatchCardFromX01(params: BuildX01CardParams): MatchCardData {
-  const { summary, winnerId, modeLabel, playedAtIso, accentColor, language } = params;
+  const { summary, winnerId, modeLabel, playedAtIso, accentColor, language, teamMode, teamNames } =
+    params;
   const hasSets = summary.some((p) => (p.setsWon ?? 0) > 0);
   const startScores = summary
     .map((p) => p.startingScore)
     .filter((s): s is number => typeof s === 'number' && Number.isFinite(s));
   const isHandicap = new Set(startScores).size > 1;
+  const isTeam = Boolean(teamMode && summary.length === 4);
+  const winnerEntry = summary.find((p) => p.id === winnerId);
+  const winnerTeamIndex = isTeam ? winnerEntry?.teamIndex : undefined;
+  const getTeamLabel = (teamIndex: 0 | 1 | undefined, fallback?: string): string | undefined => {
+    if (teamIndex === undefined) return fallback;
+    return teamNames?.[teamIndex]?.trim() || fallback || (teamIndex === 0 ? 'Team A' : 'Team B');
+  };
   const sorted = [...summary].sort((a, b) => {
     if (winnerId !== null) {
       if (a.id === winnerId && b.id !== winnerId) return -1;
@@ -174,28 +186,43 @@ export function buildMatchCardFromX01(params: BuildX01CardParams): MatchCardData
     kind: 'x01',
     modeLabel: modeLabel.trim() || 'X01',
     ...(isHandicap ? { isHandicap: true } : {}),
+    ...(isTeam ? { isTeamMode: true } : {}),
     playedAtIso,
     dateLabel: formatDateLabel(playedAtIso, language),
-    winnerName: truncatePlayerName(winner?.name ?? '—', 20),
+    winnerName: truncatePlayerName(
+      isTeam && winnerTeamIndex !== undefined
+        ? getTeamLabel(winnerTeamIndex, winner?.teamName) ?? winner?.name ?? '—'
+        : winner?.name ?? '—',
+      20
+    ),
     scoreline,
     scorelineSub,
     accentColor: sanitizeAccentColor(accentColor),
-    participants: sorted.map((p) => ({
-      id: p.id,
-      name: truncatePlayerName(p.name, 16),
-      fullName: p.name,
-      isWinner: winnerId !== null ? p.id === winnerId : p.id === winner?.id,
-      isBot: p.isBot,
-      ...(typeof p.startingScore === 'number' ? { startingScore: p.startingScore } : {}),
-      primaryScore: hasSets ? `${p.setsWon ?? 0}S · ${p.legsWon}L` : `${p.legsWon}L`,
-      stats: [
-        { key: 'avg', value: safeFixed(p.matchAverage, 2) },
-        { key: 'first9', value: safeFixed(p.first9Average, 2) },
-        { key: 'co', value: formatCheckoutPercent(p.checkoutHits, p.checkoutAttempts) },
-        { key: '180', value: String(p.count180 ?? 0) },
-        { key: 'bestCo', value: p.highestCheckout > 0 ? String(p.highestCheckout) : '—' },
-      ],
-    })),
+    participants: sorted.map((p) => {
+      const pTeamName = isTeam ? getTeamLabel(p.teamIndex, p.teamName) : undefined;
+      return {
+        id: p.id,
+        name: truncatePlayerName(p.name, 16),
+        fullName: p.name,
+        isWinner:
+          isTeam && winnerTeamIndex !== undefined
+            ? p.teamIndex === winnerTeamIndex
+            : winnerId !== null
+              ? p.id === winnerId
+              : p.id === winner?.id,
+        isBot: p.isBot,
+        ...(pTeamName ? { teamName: pTeamName } : {}),
+        ...(typeof p.startingScore === 'number' ? { startingScore: p.startingScore } : {}),
+        primaryScore: hasSets ? `${p.setsWon ?? 0}S · ${p.legsWon}L` : `${p.legsWon}L`,
+        stats: [
+          { key: 'avg', value: safeFixed(p.matchAverage, 2) },
+          { key: 'first9', value: safeFixed(p.first9Average, 2) },
+          { key: 'co', value: formatCheckoutPercent(p.checkoutHits, p.checkoutAttempts) },
+          { key: '180', value: String(p.count180 ?? 0) },
+          { key: 'bestCo', value: p.highestCheckout > 0 ? String(p.highestCheckout) : '—' },
+        ],
+      };
+    }),
   };
 }
 
@@ -206,10 +233,28 @@ export interface BuildCricketCardParams {
   playedAtIso: string;
   accentColor?: string;
   language: Language;
+  teamMode?: boolean;
+  teamNames?: [string, string];
 }
 
 export function buildMatchCardFromCricket(params: BuildCricketCardParams): MatchCardData {
-  const { summary, winnerId, variantLabel, playedAtIso, accentColor, language } = params;
+  const {
+    summary,
+    winnerId,
+    variantLabel,
+    playedAtIso,
+    accentColor,
+    language,
+    teamMode,
+    teamNames,
+  } = params;
+  const isTeam = Boolean(teamMode && summary.length === 4);
+  const winnerEntry = summary.find((p) => p.id === winnerId);
+  const winnerTeamIndex = isTeam ? winnerEntry?.teamIndex : undefined;
+  const getTeamLabel = (teamIndex: 0 | 1 | undefined, fallback?: string): string | undefined => {
+    if (teamIndex === undefined) return fallback;
+    return teamNames?.[teamIndex]?.trim() || fallback || (teamIndex === 0 ? 'Team A' : 'Team B');
+  };
   const sorted = [...summary].sort((a, b) => {
     if (winnerId !== null) {
       if (a.id === winnerId && b.id !== winnerId) return -1;
@@ -219,7 +264,9 @@ export function buildMatchCardFromCricket(params: BuildCricketCardParams): Match
   });
 
   const winner = sorted[0];
-  const runnerUp = sorted[1];
+  const runnerUp = isTeam
+    ? sorted.find((p) => p.teamIndex !== winner?.teamIndex)
+    : sorted[1];
   const scoreline =
     winner && runnerUp
       ? `${winner.score} : ${runnerUp.score}`
@@ -230,25 +277,40 @@ export function buildMatchCardFromCricket(params: BuildCricketCardParams): Match
   return {
     kind: 'cricket',
     modeLabel: variantLabel.trim() ? `Cricket · ${variantLabel.trim()}` : 'Cricket',
+    ...(isTeam ? { isTeamMode: true } : {}),
     playedAtIso,
     dateLabel: formatDateLabel(playedAtIso, language),
-    winnerName: truncatePlayerName(winner?.name ?? '—', 20),
+    winnerName: truncatePlayerName(
+      isTeam && winnerTeamIndex !== undefined
+        ? getTeamLabel(winnerTeamIndex, winner?.teamName) ?? winner?.name ?? '—'
+        : winner?.name ?? '—',
+      20
+    ),
     scoreline,
     accentColor: sanitizeAccentColor(accentColor),
-    participants: sorted.map((p) => ({
-      id: p.id,
-      name: truncatePlayerName(p.name, 16),
-      fullName: p.name,
-      isWinner: winnerId !== null ? p.id === winnerId : p.id === winner?.id,
-      isBot: p.isBot,
-      primaryScore: String(p.score),
-      stats: [
-        { key: 'mpr', value: safeFixed(p.mpr, 2) },
-        { key: 'marks', value: String(p.totalMarks ?? 0) },
-        { key: 'score', value: String(p.score ?? 0) },
-        { key: 'darts', value: String(p.dartsThrown ?? 0) },
-      ],
-    })),
+    participants: sorted.map((p) => {
+      const pTeamName = isTeam ? getTeamLabel(p.teamIndex, p.teamName) : undefined;
+      return {
+        id: p.id,
+        name: truncatePlayerName(p.name, 16),
+        fullName: p.name,
+        isWinner:
+          isTeam && winnerTeamIndex !== undefined
+            ? p.teamIndex === winnerTeamIndex
+            : winnerId !== null
+              ? p.id === winnerId
+              : p.id === winner?.id,
+        isBot: p.isBot,
+        ...(pTeamName ? { teamName: pTeamName } : {}),
+        primaryScore: String(p.score),
+        stats: [
+          { key: 'mpr', value: safeFixed(p.mpr, 2) },
+          { key: 'marks', value: String(p.totalMarks ?? 0) },
+          { key: 'score', value: String(p.score ?? 0) },
+          { key: 'darts', value: String(p.dartsThrown ?? 0) },
+        ],
+      };
+    }),
   };
 }
 

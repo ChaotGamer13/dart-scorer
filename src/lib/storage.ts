@@ -502,6 +502,11 @@ export function normalizeMatchRecord(raw: unknown): MatchRecord | null {
       id: p.id,
       name: p.name.slice(0, MAX_PLAYER_NAME_LENGTH),
       isBot: typeof p.isBot === 'boolean' ? p.isBot : undefined,
+      teamIndex: p.teamIndex === 0 || p.teamIndex === 1 ? p.teamIndex : undefined,
+      teamName:
+        typeof p.teamName === 'string' && p.teamName.trim()
+          ? p.teamName.trim().slice(0, 30)
+          : undefined,
       startingScore: isValidX01StartingScore(p.startingScore) ? p.startingScore : undefined,
       legsWon: typeof p.legsWon === 'number' && Number.isFinite(p.legsWon) ? p.legsWon : undefined,
       setsWon:
@@ -587,6 +592,15 @@ export function normalizeActiveMatch(raw: unknown): ActiveMatchSnapshot | null {
       Object.values(cfg.playerStartingScores as Record<string, unknown>).every(
         isValidX01StartingScore
       ));
+  const isValidTeamNames =
+    cfg.teamNames === undefined ||
+    (Array.isArray(cfg.teamNames) &&
+      cfg.teamNames.length === 2 &&
+      typeof cfg.teamNames[0] === 'string' &&
+      typeof cfg.teamNames[1] === 'string');
+  const isValidTeamMode =
+    cfg.teamMode === undefined ||
+    (typeof cfg.teamMode === 'boolean' && (!cfg.teamMode || obj.players.length === 4));
   const isValidX01Config =
     typeof cfg.mode === 'number' &&
     VALID_X01_MODES.has(cfg.mode) &&
@@ -595,10 +609,15 @@ export function normalizeActiveMatch(raw: unknown): ActiveMatchSnapshot | null {
     cfg.legsToWin >= 1 &&
     isValidX01Sets &&
     isValidPlayerStartingScores &&
+    isValidTeamMode &&
+    isValidTeamNames &&
     (cfg.outMode === 'double' || cfg.outMode === 'straight' || cfg.outMode === 'master') &&
     (cfg.inMode === 'straight' || cfg.inMode === 'double');
   const isValidCricketConfig =
-    cfg.mode === 'cricket' && (cfg.variant === 'standard' || cfg.variant === 'cutthroat');
+    cfg.mode === 'cricket' &&
+    (cfg.variant === 'standard' || cfg.variant === 'cutthroat') &&
+    isValidTeamMode &&
+    isValidTeamNames;
   const isValidAtcConfig =
     cfg.mode === 'atc' &&
     (cfg.variant === 'all' ||

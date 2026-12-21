@@ -354,15 +354,31 @@ export function renderMatchCardToCanvas(
     ctx.fillStyle = '#f4f1ea';
     ctx.font = `800 22px ${FONT_STACK}`;
     const showHcBadge = Boolean(data.isHandicap && typeof p.startingScore === 'number');
-    const hcBadgeW = showHcBadge ? 56 : 0;
-    const fittedName = fitText(ctx, p.name, nameColW - 72 - hcBadgeW);
+    const showTeamBadge = Boolean(data.isTeamMode && p.teamName);
+    const badgeReserveW = (showHcBadge ? 56 : 0) + (showTeamBadge ? 74 : 0);
+    const fittedName = fitText(ctx, p.name, nameColW - 72 - badgeReserveW);
     ctx.fillText(fittedName, padX + 58, ry + rowH / 2 + 1);
 
+    let nextBadgeX = padX + 58 + ctx.measureText(fittedName).width + 10;
+    if (showTeamBadge && p.teamName) {
+      const label = fitText(ctx, p.teamName, 58);
+      ctx.font = `800 11px ${FONT_STACK}`;
+      const tw = Math.max(44, ctx.measureText(label).width + 14);
+      drawRoundedRect(ctx, nextBadgeX, ry + rowH / 2 - 11, tw, 22, 6);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      ctx.fillStyle = '#e4e4e7';
+      ctx.textAlign = 'center';
+      ctx.fillText(label, nextBadgeX + tw / 2, ry + rowH / 2 + 1);
+      nextBadgeX += tw + 8;
+    }
+
     if (showHcBadge && typeof p.startingScore === 'number') {
-      const nameW = ctx.measureText(fittedName).width;
-      const bx = padX + 58 + nameW + 10;
-      const by = ry + rowH / 2 - 11;
-      drawRoundedRect(ctx, bx, by, 48, 22, 6);
+      drawRoundedRect(ctx, nextBadgeX, ry + rowH / 2 - 11, 48, 22, 6);
       ctx.fillStyle = rgba(accent, 0.22);
       ctx.fill();
       ctx.strokeStyle = rgba(accent, 0.7);
@@ -372,7 +388,7 @@ export function renderMatchCardToCanvas(
       ctx.fillStyle = '#f4f1ea';
       ctx.font = `800 12px ${FONT_STACK}`;
       ctx.textAlign = 'center';
-      ctx.fillText(String(p.startingScore), bx + 24, ry + rowH / 2 + 1);
+      ctx.fillText(String(p.startingScore), nextBadgeX + 24, ry + rowH / 2 + 1);
     }
 
     // Primary score

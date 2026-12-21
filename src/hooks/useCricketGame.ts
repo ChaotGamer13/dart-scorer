@@ -148,6 +148,8 @@ export const useCricketGame = (
         id: p.id,
         name: p.name,
         isBot: p.isBot,
+        ...(p.teamIndex !== undefined ? { teamIndex: p.teamIndex } : {}),
+        ...(p.teamName ? { teamName: p.teamName } : {}),
         score: p.score,
         totalMarks: p.totalMarks,
         dartsThrown: p.dartsThrown,

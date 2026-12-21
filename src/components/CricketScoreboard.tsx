@@ -1,11 +1,16 @@
 import React from 'react';
 import CricketMark from './CricketMark';
-import { CricketPlayerState } from '../lib/cricketEngine';
 import { CRICKET_TARGETS } from '../lib/constants';
 import { useI18n } from '../hooks/useI18n';
 
+interface CricketScoreboardColumn {
+  id: number;
+  name: string;
+  marks: Record<number, number>;
+}
+
 interface CricketScoreboardProps {
-  players: CricketPlayerState[];
+  players: CricketScoreboardColumn[];
   currentPlayerId: number;
 }
 

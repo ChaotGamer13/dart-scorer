@@ -333,11 +333,13 @@ const App: React.FC = () => {
         const hasHandicap = summary.some(
           (s) => typeof s.startingScore === 'number' && s.startingScore !== active.config.mode
         );
+        const isTeam = Boolean(active.config.teamMode && summary.length === 4);
         const variantParts = [
           `${active.config.mode}`,
           getOutModeLabel(active.config.outMode),
           ...(isSetPlay ? [`First to ${active.config.setsToWin} Sets`] : []),
           ...(hasHandicap ? ['Handicap'] : []),
+          ...(isTeam ? ['2v2'] : []),
         ];
         void bridge.saveMatch({
           mode: 'x01',
@@ -350,6 +352,8 @@ const App: React.FC = () => {
               id: s.id,
               name: s.name,
               isBot: s.isBot,
+              ...(isTeam && s.teamIndex !== undefined ? { teamIndex: s.teamIndex } : {}),
+              ...(isTeam && s.teamName ? { teamName: s.teamName } : {}),
               ...(hasHandicap && typeof s.startingScore === 'number'
                 ? { startingScore: s.startingScore }
                 : {}),

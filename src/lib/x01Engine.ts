@@ -55,6 +55,8 @@ export interface X01PlayerState {
   accentColor?: string;
   isBot?: boolean;
   botTargetAverage?: number;
+  teamIndex?: 0 | 1;
+  teamName?: string;
   startingScore?: number;
   score: number;
   hasDoubledIn: boolean;
@@ -229,6 +231,69 @@ function cloneSnapshot(state: X01Snapshot): X01Snapshot {
   };
 }
 
+export function isX01TeamMode(config: X01Config, playerCount: number): boolean {
+  return Boolean(config.teamMode && playerCount === 4);
+}
+
+export function resolveTeamNames(teamNames?: [string, string]): [string, string] {
+  const a = typeof teamNames?.[0] === 'string' && teamNames[0].trim() ? teamNames[0].trim().slice(0, 30) : 'Team A';
+  const b = typeof teamNames?.[1] === 'string' && teamNames[1].trim() ? teamNames[1].trim().slice(0, 30) : 'Team B';
+  return [a, b];
+}
+
+export interface X01TeamStats {
+  teamIndex: 0 | 1;
+  teamName: string;
+  members: X01PlayerState[];
+  score: number;
+  startingScore: number;
+  legsWon: number;
+  setsWon: number;
+  matchDartsThrown: number;
+  matchPointsScored: number;
+  matchAverage: number;
+}
+
+export function getTeamX01Stats(
+  players: readonly X01PlayerState[],
+  teamIndex: 0 | 1,
+  configMode: number,
+  teamNames?: [string, string]
+): X01TeamStats {
+  const [nameA, nameB] = resolveTeamNames(teamNames);
+  const members = players.filter((p) => p.teamIndex === teamIndex);
+  const lead = members[0];
+  const matchDartsThrown = members.reduce((sum, m) => sum + m.matchDartsThrown, 0);
+  const matchPointsScored = members.reduce((sum, m) => sum + m.matchPointsScored, 0);
+  return {
+    teamIndex,
+    teamName: teamIndex === 0 ? nameA : nameB,
+    members,
+    score: lead ? lead.score : configMode,
+    startingScore: lead ? getPlayerStartingScore(lead, configMode) : configMode,
+    legsWon: lead ? lead.legsWon : 0,
+    setsWon: lead ? (lead.setsWon ?? 0) : 0,
+    matchDartsThrown,
+    matchPointsScored,
+    matchAverage: matchDartsThrown > 0 ? (matchPointsScored / matchDartsThrown) * 3 : 0,
+  };
+}
+
+function syncTeamScore(
+  players: X01PlayerState[],
+  activeIndex: number,
+  teamMode: boolean
+): X01PlayerState[] {
+  if (!teamMode) return players;
+  const active = players[activeIndex];
+  if (!active || active.teamIndex === undefined) return players;
+  return players.map((p, idx) =>
+    idx !== activeIndex && p.teamIndex === active.teamIndex
+      ? { ...p, score: active.score, hasDoubledIn: active.hasDoubledIn }
+      : p
+  );
+}
+
 export function createInitialX01State(
   profiles: SpielerProfil[],
   config: X01Config,
@@ -238,7 +303,11 @@ export function createInitialX01State(
     profiles.length > 0
       ? ((startingPlayerIndex % profiles.length) + profiles.length) % profiles.length
       : 0;
-  const players: X01PlayerState[] = profiles.map((p) => {
+  const teamMode = isX01TeamMode(config, profiles.length);
+  const [teamNameA, teamNameB] = resolveTeamNames(config.teamNames);
+  const players: X01PlayerState[] = profiles.map((p, idx) => {
+    const teamIndex = teamMode ? ((idx % 2) as 0 | 1) : undefined;
+    const teamName = teamMode ? (teamIndex === 0 ? teamNameA : teamNameB) : undefined;
     const startScore = sanitizeX01StartingScore(
       config.playerStartingScores?.[p.id],
       config.mode
@@ -251,6 +320,7 @@ export function createInitialX01State(
       accentColor: p.accentColor,
       isBot: p.isBot,
       botTargetAverage: p.botTargetAverage,
+      ...(teamIndex !== undefined ? { teamIndex, teamName } : {}),
       startingScore: startScore,
       score: startScore,
       hasDoubledIn: config.inMode === 'straight',
@@ -353,10 +423,15 @@ function advanceToNextPlayer(
   snapshot: X01Snapshot
 ): X01EngineState {
   const nextIndex = (state.currentPlayerIndex + 1) % updatedPlayers.length;
-  const nextPlayer = updatedPlayers[nextIndex];
+  const syncedPlayers = syncTeamScore(
+    updatedPlayers,
+    state.currentPlayerIndex,
+    isX01TeamMode(state.config, updatedPlayers.length)
+  );
+  const nextPlayer = syncedPlayers[nextIndex];
   return {
     ...state,
-    players: updatedPlayers,
+    players: syncedPlayers,
     currentPlayerIndex: nextIndex,
     currentThrows: [],
     turnStartScore: nextPlayer.score,
@@ -377,30 +452,44 @@ function handleLegWon(
   snapshot: X01Snapshot
 ): X01EngineState {
   const winner = updatedPlayers[winnerIndex];
+  const teamMode = isX01TeamMode(state.config, updatedPlayers.length);
   const newLegsWon = winner.legsWon + 1;
   const newTotalLegsWon = (winner.totalLegsWon ?? winner.legsWon) + 1;
   const setsToWin = state.config.setsToWin && state.config.setsToWin > 1 ? state.config.setsToWin : 1;
   const isSetPlay = setsToWin > 1;
 
-  const playersWithLegWin = updatedPlayers.map((p, idx) =>
-    idx === winnerIndex
-      ? {
-          ...p,
-          score: 0,
-          legsWon: newLegsWon,
-          totalLegsWon: newTotalLegsWon,
-          bestLegDarts: p.bestLegDarts === null ? legDarts : Math.min(p.bestLegDarts, legDarts),
-          checkoutHits: p.checkoutHits + 1,
-          highestCheckout: Math.max(p.highestCheckout, checkoutScore),
-        }
-      : p
-  );
+  const playersWithLegWin = updatedPlayers.map((p, idx) => {
+    const isSameTeam = teamMode && winner.teamIndex !== undefined && p.teamIndex === winner.teamIndex;
+    if (idx === winnerIndex) {
+      return {
+        ...p,
+        score: 0,
+        legsWon: newLegsWon,
+        totalLegsWon: newTotalLegsWon,
+        bestLegDarts: p.bestLegDarts === null ? legDarts : Math.min(p.bestLegDarts, legDarts),
+        checkoutHits: p.checkoutHits + 1,
+        highestCheckout: Math.max(p.highestCheckout, checkoutScore),
+      };
+    }
+    if (isSameTeam) {
+      return {
+        ...p,
+        score: 0,
+        legsWon: newLegsWon,
+        totalLegsWon: newTotalLegsWon,
+      };
+    }
+    return p;
+  });
 
   // Set-Play mode: check if the winner also won the current set
   if (isSetPlay && newLegsWon >= state.config.legsToWin) {
     const newSetsWon = (winner.setsWon ?? 0) + 1;
     const playersWithSetWin = playersWithLegWin.map((p, idx) =>
-      idx === winnerIndex ? { ...p, setsWon: newSetsWon } : p
+      idx === winnerIndex ||
+      (teamMode && winner.teamIndex !== undefined && p.teamIndex === winner.teamIndex)
+        ? { ...p, setsWon: newSetsWon }
+        : p
     );
 
     if (newSetsWon >= setsToWin) {
@@ -1007,6 +1096,8 @@ export function buildMatchSummary(state: X01EngineState): X01MatchPlayerSummary[
     id: p.id,
     name: p.name,
     isBot: p.isBot,
+    ...(p.teamIndex !== undefined ? { teamIndex: p.teamIndex } : {}),
+    ...(p.teamName ? { teamName: p.teamName } : {}),
     startingScore: getPlayerStartingScore(p, state.config.mode),
     legsWon: p.legsWon,
     setsWon: p.setsWon ?? 0,

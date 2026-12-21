@@ -104,11 +104,15 @@ export interface X01Config {
   outMode: OutMode;
   inMode: InMode;
   playerStartingScores?: Record<number, number>;
+  teamMode?: boolean;
+  teamNames?: [string, string];
 }
 
 export interface CricketConfig {
   mode: CricketGameMode;
   variant: CricketVariant;
+  teamMode?: boolean;
+  teamNames?: [string, string];
 }
 
 export interface AroundTheClockConfig {
@@ -153,6 +157,8 @@ export interface X01MatchPlayerSummary {
   id: number;
   name: string;
   isBot?: boolean;
+  teamIndex?: 0 | 1;
+  teamName?: string;
   startingScore?: number;
   legsWon: number;
   setsWon?: number;
@@ -179,6 +185,8 @@ export interface CricketMatchPlayerSummary {
   id: number;
   name: string;
   isBot?: boolean;
+  teamIndex?: 0 | 1;
+  teamName?: string;
   score: number;
   totalMarks: number;
   dartsThrown: number;
@@ -189,6 +197,8 @@ export interface MatchParticipantRecord {
   id: number;
   name: string;
   isBot?: boolean;
+  teamIndex?: 0 | 1;
+  teamName?: string;
   // X01 fields
   startingScore?: number;
   legsWon?: number;

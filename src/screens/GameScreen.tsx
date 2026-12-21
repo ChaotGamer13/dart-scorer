@@ -7,7 +7,9 @@ import {
   getInModeLabel,
   getOutModeLabel,
   getPlayerStartingScore,
+  getTeamX01Stats,
   hasX01Handicap,
+  isX01TeamMode,
   X01EngineState,
 } from '../lib/x01Engine';
 import { buildMatchCardFromX01 } from '../lib/matchCard';
@@ -107,6 +109,18 @@ const GameScreen: React.FC<GameScreenProps> = ({
   const setsToWin = config.setsToWin && config.setsToWin > 1 ? config.setsToWin : 1;
   const isSetPlay = setsToWin > 1;
   const isHandicapMatch = hasX01Handicap(gamePlayers, config.mode);
+  const isTeamMode = isX01TeamMode(config, gamePlayers.length);
+  const activeTeamStats = isTeamMode
+    ? getTeamX01Stats(gamePlayers, currentPlayer.teamIndex ?? 0, config.mode, config.teamNames)
+    : null;
+  const otherTeamStats = isTeamMode
+    ? getTeamX01Stats(
+        gamePlayers,
+        ((currentPlayer.teamIndex ?? 0) === 0 ? 1 : 0) as 0 | 1,
+        config.mode,
+        config.teamNames
+      )
+    : null;
   const isBotTurn = Boolean(currentPlayer.isBot);
   const currentPlayerIdx = gamePlayers.findIndex((p) => p.id === currentPlayer.id);
   const currentAccentHex = currentPlayer.accentColor
@@ -145,6 +159,11 @@ const GameScreen: React.FC<GameScreenProps> = ({
               </>
             )}
             <span className="text-ink font-black tabular-nums">{config.mode}</span>
+            {isTeamMode && (
+              <span className="px-1.5 py-0.5 rounded bg-accent/15 border border-accent text-accent text-[10px] font-black tracking-wider">
+                {t('game.teamBadge')}
+              </span>
+            )}
             {isHandicapMatch && (
               <span className="px-1.5 py-0.5 rounded bg-accent/15 border border-accent text-accent text-[10px] font-black tracking-wider">
                 {t('game.handicapBadge')}
@@ -305,7 +324,9 @@ const GameScreen: React.FC<GameScreenProps> = ({
               <div className="flex-none flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-[10px] font-bold uppercase tracking-widest text-accent">
-                    {t('game.atOche')}
+                    {isTeamMode && activeTeamStats
+                      ? `${activeTeamStats.teamName} · ${t('game.atOche')}`
+                      : t('game.atOche')}
                   </p>
                   <div className="flex items-center gap-2.5 mt-0.5 min-w-0">
                     <PlayerAvatar
@@ -324,8 +345,13 @@ const GameScreen: React.FC<GameScreenProps> = ({
                       )}
                     </div>
                   </div>
-                  <p className="text-xs text-ink-muted tabular-nums mt-1 flex items-center gap-2">
+                  <p className="text-xs text-ink-muted tabular-nums mt-1 flex flex-wrap items-center gap-2">
                     <span>Ø {currentAvg} · {currentPlayer.legDartsThrown}D</span>
+                    {isTeamMode && activeTeamStats && (
+                      <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-surface border border-line text-ink-muted">
+                        {t('game.teamAvg')} {activeTeamStats.matchAverage.toFixed(1)}
+                      </span>
+                    )}
                     {isHandicapMatch && (
                       <span className="text-[10px] font-black uppercase px-1.5 py-0.5 rounded bg-accent/15 border border-accent/60 text-accent">
                         {t('game.startScore', {
@@ -398,8 +424,40 @@ const GameScreen: React.FC<GameScreenProps> = ({
               </div>
             </div>
 
-            {/* Other Players Compact Strip */}
-            {otherPlayers.length > 0 && (
+            {/* Other Players Compact Strip (or Opposing Team in 2v2) */}
+            {isTeamMode && otherTeamStats ? (
+              <div className="rounded-lg border border-line bg-panel/70 border-l-2 border-l-accent px-3.5 py-2.5 flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[10px] font-black uppercase px-1.5 py-0.5 rounded bg-surface border border-line text-ink-muted">
+                      {t('game.teamBadge')}
+                    </span>
+                    <span className="font-bold text-sm text-ink truncate">
+                      {otherTeamStats.teamName}
+                    </span>
+                    {isSetPlay ? (
+                      <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-surface border border-line tabular-nums text-accent shrink-0">
+                        S{otherTeamStats.setsWon} · L{otherTeamStats.legsWon}
+                      </span>
+                    ) : (
+                      config.legsToWin > 1 && (
+                        <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-surface border border-line tabular-nums text-accent">
+                          {otherTeamStats.legsWon}
+                        </span>
+                      )
+                    )}
+                  </div>
+                  <p className="text-[11px] text-ink-muted tabular-nums mt-0.5 truncate">
+                    {otherTeamStats.members.map((m) => m.name).join(' & ')} · {t('game.teamAvg')}{' '}
+                    {otherTeamStats.matchAverage.toFixed(1)}
+                    {isHandicapMatch ? ` · ${otherTeamStats.startingScore}` : ''}
+                  </p>
+                </div>
+                <span className="font-black text-3xl tabular-nums text-ink/90 leading-none">
+                  {otherTeamStats.score}
+                </span>
+              </div>
+            ) : otherPlayers.length > 0 ? (
               <div className="flex flex-col gap-1.5">
                 {otherPlayers.map((p) => {
                   const origIdx = gamePlayers.findIndex((gp) => gp.id === p.id);
@@ -458,7 +516,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
                   );
                 })}
               </div>
-            )}
+            ) : null}
           </div>
 
           {/* Desktop Live Stats Panel */}
@@ -547,7 +605,7 @@ const GameScreen: React.FC<GameScreenProps> = ({
 
       {winner && (
         <WinnerModal
-          winnerName={winner.name}
+          winnerName={isTeamMode && winner.teamName ? winner.teamName : winner.name}
           winnerText={
             isSetPlay
               ? t('game.winsX01Sets', {
@@ -567,10 +625,12 @@ const GameScreen: React.FC<GameScreenProps> = ({
             winnerId: winner.id,
             modeLabel: `${config.mode} ${getOutModeLabel(config.outMode)}${
               isSetPlay ? ` · Bo${setsToWin * 2 - 1}S` : ''
-            }${isHandicapMatch ? ' · Handicap' : ''}`,
+            }${isHandicapMatch ? ' · Handicap' : ''}${isTeamMode ? ' · 2v2' : ''}`,
             playedAtIso: new Date().toISOString(),
             accentColor: settings.accentColor,
             language,
+            teamMode: isTeamMode,
+            teamNames: config.teamNames,
           })}
           showRotateStarterToggle={players.length > 1}
           onRematch={(rotateStarter) => {

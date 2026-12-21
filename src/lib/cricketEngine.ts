@@ -11,10 +11,62 @@ export interface CricketPlayerState {
   accentColor?: string;
   isBot?: boolean;
   botTargetMpr?: number;
+  teamIndex?: 0 | 1;
+  teamName?: string;
   score: number;
   marks: Record<number, number>;
   dartsThrown: number;
   totalMarks: number;
+}
+
+export interface CricketTeamView {
+  id: number;
+  teamIndex: 0 | 1;
+  name: string;
+  score: number;
+  marks: Record<number, number>;
+  dartsThrown: number;
+  totalMarks: number;
+  mpr: number;
+  members: CricketPlayerState[];
+}
+
+export function isCricketTeamMode(config: CricketConfig, playerCount: number): boolean {
+  return Boolean(config.teamMode && playerCount === 4);
+}
+
+function resolveCricketTeamNames(teamNames?: [string, string]): [string, string] {
+  const a = typeof teamNames?.[0] === 'string' && teamNames[0].trim() ? teamNames[0].trim().slice(0, 30) : 'Team A';
+  const b = typeof teamNames?.[1] === 'string' && teamNames[1].trim() ? teamNames[1].trim().slice(0, 30) : 'Team B';
+  return [a, b];
+}
+
+export function getCricketTeams(
+  players: readonly CricketPlayerState[],
+  teamNames?: [string, string]
+): CricketTeamView[] {
+  const [nameA, nameB] = resolveCricketTeamNames(teamNames);
+  return ([0, 1] as const).map((teamIndex) => {
+    const members = players.filter((p) => p.teamIndex === teamIndex);
+    const lead = members[0];
+    const dartsThrown = members.reduce((sum, m) => sum + m.dartsThrown, 0);
+    const totalMarks = members.reduce((sum, m) => sum + m.totalMarks, 0);
+    const marks: Record<number, number> = {};
+    for (const target of CRICKET_TARGETS) {
+      marks[target] = lead ? (lead.marks[target] ?? 0) : 0;
+    }
+    return {
+      id: -100 - teamIndex,
+      teamIndex,
+      name: teamIndex === 0 ? nameA : nameB,
+      score: lead ? lead.score : 0,
+      marks,
+      dartsThrown,
+      totalMarks,
+      mpr: dartsThrown > 0 ? (totalMarks / dartsThrown) * 3 : 0,
+      members,
+    };
+  });
 }
 
 export interface CricketSnapshot {
@@ -62,22 +114,29 @@ export function createInitialCricketState(
       acc[target] = 0;
       return acc;
     }, {});
+  const teamMode = isCricketTeamMode(config, profiles.length);
+  const [teamNameA, teamNameB] = resolveCricketTeamNames(config.teamNames);
 
   return {
     config,
-    players: profiles.map((p) => ({
-      id: p.id,
-      name: p.name,
-      nickname: p.nickname,
-      avatarIcon: p.avatarIcon,
-      accentColor: p.accentColor,
-      isBot: p.isBot,
-      botTargetMpr: p.botTargetMpr,
-      score: 0,
-      marks: initialMarks(),
-      dartsThrown: 0,
-      totalMarks: 0,
-    })),
+    players: profiles.map((p, idx) => {
+      const teamIndex = teamMode ? ((idx % 2) as 0 | 1) : undefined;
+      const teamName = teamMode ? (teamIndex === 0 ? teamNameA : teamNameB) : undefined;
+      return {
+        id: p.id,
+        name: p.name,
+        nickname: p.nickname,
+        avatarIcon: p.avatarIcon,
+        accentColor: p.accentColor,
+        isBot: p.isBot,
+        botTargetMpr: p.botTargetMpr,
+        ...(teamIndex !== undefined ? { teamIndex, teamName } : {}),
+        score: 0,
+        marks: initialMarks(),
+        dartsThrown: 0,
+        totalMarks: 0,
+      };
+    }),
     currentPlayerIndex: safeStarter,
     currentThrows: [],
     winnerId: null,
@@ -89,7 +148,8 @@ export function createInitialCricketState(
 function checkCricketWinner(
   players: CricketPlayerState[],
   activeIndex: number,
-  variant: CricketConfig['variant']
+  variant: CricketConfig['variant'],
+  teamMode: boolean = false
 ): number | null {
   const active = players[activeIndex];
   const allClosed = CRICKET_TARGETS.every((t) => (active.marks[t] ?? 0) >= 3);
@@ -99,13 +159,17 @@ function checkCricketWinner(
     return active.id;
   }
 
+  const comparePlayers = teamMode
+    ? players.filter((p) => p.teamIndex !== active.teamIndex)
+    : players.filter((_, idx) => idx !== activeIndex);
+
   if (variant === 'cutthroat') {
-    const lowestScore = Math.min(...players.map((p) => p.score));
-    return active.score <= lowestScore ? active.id : null;
+    const lowestOtherScore = Math.min(...comparePlayers.map((p) => p.score));
+    return active.score <= lowestOtherScore ? active.id : null;
   }
 
-  const highestScore = Math.max(...players.map((p) => p.score));
-  return active.score >= highestScore ? active.id : null;
+  const highestOtherScore = Math.max(...comparePlayers.map((p) => p.score));
+  return active.score >= highestOtherScore ? active.id : null;
 }
 
 /**
@@ -132,6 +196,7 @@ export function applyCricketDart(
 
   const nextPlayers = state.players.map((p) => ({ ...p, marks: { ...p.marks } }));
   const active = nextPlayers[state.currentPlayerIndex];
+  const teamMode = isCricketTeamMode(state.config, nextPlayers.length);
   active.dartsThrown += 1;
 
   if (CRICKET_TARGET_SET.has(value)) {
@@ -141,12 +206,22 @@ export function applyCricketDart(
     const addedMarks = Math.min(hits, marksToClose);
     const overflowHits = hits - addedMarks;
 
-    active.marks[value] = prevMarks + addedMarks;
+    const newMarks = prevMarks + addedMarks;
+    active.marks[value] = newMarks;
+    if (teamMode && active.teamIndex !== undefined) {
+      for (const mate of nextPlayers) {
+        if (mate.teamIndex === active.teamIndex) {
+          mate.marks[value] = newMarks;
+        }
+      }
+    }
     let effectiveMarks = addedMarks;
 
     if (overflowHits > 0 && nextPlayers.length > 1) {
-      const openOpponents = nextPlayers.filter(
-        (p, idx) => idx !== state.currentPlayerIndex && (p.marks[value] ?? 0) < 3
+      const openOpponents = nextPlayers.filter((p, idx) =>
+        teamMode
+          ? p.teamIndex !== active.teamIndex && (p.marks[value] ?? 0) < 3
+          : idx !== state.currentPlayerIndex && (p.marks[value] ?? 0) < 3
       );
       if (openOpponents.length > 0) {
         effectiveMarks += overflowHits;
@@ -157,6 +232,13 @@ export function applyCricketDart(
           }
         } else {
           active.score += points;
+          if (teamMode && active.teamIndex !== undefined) {
+            for (const mate of nextPlayers) {
+              if (mate !== active && mate.teamIndex === active.teamIndex) {
+                mate.score += points;
+              }
+            }
+          }
         }
       }
     }
@@ -165,7 +247,12 @@ export function applyCricketDart(
   }
 
   const newThrows = [...state.currentThrows, dart];
-  const winnerId = checkCricketWinner(nextPlayers, state.currentPlayerIndex, state.config.variant);
+  const winnerId = checkCricketWinner(
+    nextPlayers,
+    state.currentPlayerIndex,
+    state.config.variant,
+    teamMode
+  );
 
   if (winnerId !== null) {
     return {

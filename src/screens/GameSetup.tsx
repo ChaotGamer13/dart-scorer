@@ -74,6 +74,19 @@ const GameSetup: React.FC<GameSetupProps> = ({
   const [botTargetMpr, setBotTargetMpr] = useState<number>(2.5);
   const [handicapEnabled, setHandicapEnabled] = useState<boolean>(false);
   const [handicapInputs, setHandicapInputs] = useState<Record<number, string>>({});
+  // 2v2 Team mode state (X01 & Cricket)
+  const [teamMode, setTeamMode] = useState<boolean>(false);
+  const [teamNames, setTeamNames] = useState<[string, string]>(['Team A', 'Team B']);
+  type TeamSlotConfig =
+    | { kind: 'human'; playerId: number | null }
+    | { kind: 'bot'; targetAvg: number; targetMpr: number };
+  const [teamSlots, setTeamSlots] = useState<[TeamSlotConfig, TeamSlotConfig, TeamSlotConfig, TeamSlotConfig]>(() => [
+    { kind: 'human', playerId: allPlayers[0]?.id ?? null },
+    { kind: 'human', playerId: allPlayers[1]?.id ?? null },
+    { kind: 'human', playerId: allPlayers[2]?.id ?? null },
+    { kind: 'human', playerId: allPlayers[3]?.id ?? null },
+  ]);
+  const [teamHandicapInputs, setTeamHandicapInputs] = useState<[string, string]>(['', '']);
 
   const isX01 = typeof gameMode === 'number';
   const isAtc = gameMode === AROUND_THE_CLOCK_MODE;
@@ -81,6 +94,8 @@ const GameSetup: React.FC<GameSetupProps> = ({
   const isKiller = gameMode === KILLER_MODE;
   const isHalveIt = gameMode === HALVE_IT_MODE;
   const isCricket = gameMode === CRICKET_MODE;
+  const supportsTeamMode = isX01 || isCricket;
+  const isTeamModeActive = supportsTeamMode && teamMode;
   const maxHumanPlayers = isKiller ? 6 : (isX01 || isCricket) && botEnabled ? 3 : 4;
 
   const currentKillerNums = selectedPlayers.map(
@@ -179,14 +194,119 @@ const GameSetup: React.FC<GameSetupProps> = ({
           .filter((p) => getPlayerHandicapValue(p.id) === null)
           .map((p) => p.id)
       : [];
-  const hasInvalidHandicap = invalidHandicapIds.length > 0;
+  // Validation for 2v2 Team slots: [A1, A2, B1, B2]
+  const teamHumanIds = teamSlots
+    .filter((s): s is { kind: 'human'; playerId: number | null } => s.kind === 'human')
+    .map((s) => s.playerId);
+  const teamSlotsIncomplete =
+    isTeamModeActive && teamHumanIds.some((id) => id === null || !allPlayers.some((p) => p.id === id));
+  const nonNullTeamHumanIds = teamHumanIds.filter((id): id is number => id !== null);
+  const teamHasDuplicateHuman =
+    isTeamModeActive && new Set(nonNullTeamHumanIds).size !== nonNullTeamHumanIds.length;
+
+  const getTeamHandicapDisplay = (teamIdx: 0 | 1): string =>
+    teamHandicapInputs[teamIdx] || String(baseX01Score);
+
+  const getTeamHandicapValue = (teamIdx: 0 | 1): number | null => {
+    const raw = teamHandicapInputs[teamIdx];
+    if (!raw) return baseX01Score;
+    return parseHandicapValue(raw, baseX01Score);
+  };
+
+  const handleAdjustTeamHandicap = (teamIdx: 0 | 1, delta: number) => {
+    const current = getTeamHandicapValue(teamIdx) ?? baseX01Score;
+    const next = Math.max(X01_MIN_STARTING_SCORE, Math.min(X01_MAX_STARTING_SCORE, current + delta));
+    setTeamHandicapInputs((prev) =>
+      teamIdx === 0 ? [String(next), prev[1]] : [prev[0], String(next)]
+    );
+  };
+
+  const hasInvalidTeamHandicap =
+    isX01 &&
+    isTeamModeActive &&
+    handicapEnabled &&
+    (getTeamHandicapValue(0) === null || getTeamHandicapValue(1) === null);
+
+  const hasInvalidHandicap = isTeamModeActive
+    ? hasInvalidTeamHandicap
+    : invalidHandicapIds.length > 0;
+
   const hasAnyHandicapOverride =
     isX01 &&
+    !isTeamModeActive &&
     handicapEnabled &&
     !hasInvalidHandicap &&
-    x01HandicapParticipants.some((p) => (getPlayerHandicapValue(p.id) ?? baseX01Score) !== baseX01Score);
+    x01HandicapParticipants.some(
+      (p) => (getPlayerHandicapValue(p.id) ?? baseX01Score) !== baseX01Score
+    );
+
+  const buildTeamParticipant = (slotIdx: 0 | 1 | 2 | 3): SpielerProfil | null => {
+    const slot = teamSlots[slotIdx];
+    if (slot.kind === 'human') {
+      return allPlayers.find((p) => p.id === slot.playerId) ?? null;
+    }
+    const base = isCricket
+      ? createCricketBotProfile(slot.targetMpr)
+      : createBotProfile(slot.targetAvg);
+    // Guarantee unique negative IDs when multiple bots share the same target strength
+    return {
+      ...base,
+      id: -3000 - slotIdx * 100 - Math.abs(base.id % 100),
+      name: isCricket
+        ? `Bot ${slotIdx + 1} (MPR ${slot.targetMpr.toFixed(1)})`
+        : `Bot ${slotIdx + 1} (Ø ${slot.targetAvg})`,
+    };
+  };
 
   const handleStart = () => {
+    if (isTeamModeActive) {
+      if (teamSlotsIncomplete || teamHasDuplicateHuman || hasInvalidTeamHandicap) return;
+      const a1 = buildTeamParticipant(0);
+      const a2 = buildTeamParticipant(1);
+      const b1 = buildTeamParticipant(2);
+      const b2 = buildTeamParticipant(3);
+      if (!a1 || !a2 || !b1 || !b2) return;
+      // STRICT PDC rotation order: [A1, B1, A2, B2]
+      const orderedParticipants: SpielerProfil[] = [a1, b1, a2, b2];
+      const safeNames: [string, string] = [
+        teamNames[0].trim().slice(0, 30) || 'Team A',
+        teamNames[1].trim().slice(0, 30) || 'Team B',
+      ];
+      if (isX01) {
+        let playerStartingScores: Record<number, number> | undefined;
+        if (handicapEnabled) {
+          const scoreA = getTeamHandicapValue(0) ?? gameMode;
+          const scoreB = getTeamHandicapValue(1) ?? gameMode;
+          if (scoreA !== gameMode || scoreB !== gameMode) {
+            playerStartingScores = {
+              [a1.id]: scoreA,
+              [a2.id]: scoreA,
+              [b1.id]: scoreB,
+              [b2.id]: scoreB,
+            };
+          }
+        }
+        onStartGame(orderedParticipants, {
+          mode: gameMode,
+          legsToWin: formatType === 'sets' ? legsPerSet : legsToWin,
+          ...(formatType === 'sets' ? { setsToWin } : {}),
+          outMode,
+          inMode,
+          teamMode: true,
+          teamNames: safeNames,
+          ...(playerStartingScores ? { playerStartingScores } : {}),
+        });
+      } else {
+        onStartGame(orderedParticipants, {
+          mode: CRICKET_MODE,
+          variant: cricketVariant,
+          teamMode: true,
+          teamNames: safeNames,
+        });
+      }
+      return;
+    }
+
     if (selectedPlayers.length === 0) return;
 
     if (isX01) {
@@ -325,6 +445,32 @@ const GameSetup: React.FC<GameSetupProps> = ({
               </button>
             </div>
           </div>
+
+          {supportsTeamMode && (
+            <div className="terminal-surface rounded-lg p-3 flex items-center justify-between gap-3">
+              <div className="grid grid-cols-2 gap-1.5 flex-1 max-w-sm">
+                <button
+                  type="button"
+                  onClick={() => setTeamMode(false)}
+                  className={segBtn(!teamMode)}
+                >
+                  {t('setup.modeSingles')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTeamMode(true)}
+                  className={segBtn(teamMode)}
+                >
+                  {t('setup.modeTeams2v2')}
+                </button>
+              </div>
+              {isTeamModeActive && (
+                <span className="text-[11px] font-bold uppercase tracking-wider text-accent shrink-0 hidden sm:inline">
+                  A1 → B1 → A2 → B2
+                </span>
+              )}
+            </div>
+          )}
 
           {isX01 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -801,6 +947,184 @@ const GameSetup: React.FC<GameSetupProps> = ({
 
         {/* Right column: Player selection, order & Start Match */}
         <div className="lg:col-span-5 terminal-surface rounded-lg p-4 flex flex-col gap-4">
+          {isTeamModeActive ? (
+            <div className="flex-1 flex flex-col gap-3 min-h-0 overflow-y-auto pr-1">
+              {([0, 1] as const).map((teamIdx) => {
+                const slotIndices = (teamIdx === 0 ? [0, 1] : [2, 3]) as [0 | 2, 1 | 3];
+                const slotLabels = teamIdx === 0 ? ['A1', 'A2'] : ['B1', 'B2'];
+                const teamLabel = teamIdx === 0 ? t('setup.teamA') : t('setup.teamB');
+                return (
+                  <div
+                    key={teamIdx}
+                    className="bg-panel border border-line rounded-lg p-3 flex flex-col gap-2.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-accent/15 border border-accent text-accent shrink-0">
+                        {teamLabel}
+                      </span>
+                      <input
+                        type="text"
+                        maxLength={30}
+                        value={teamNames[teamIdx]}
+                        aria-label={`${teamLabel} ${t('setup.teamName')}`}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setTeamNames((prev) =>
+                            teamIdx === 0 ? [val, prev[1]] : [prev[0], val]
+                          );
+                        }}
+                        className="flex-1 min-w-0 bg-canvas border border-line rounded px-2.5 py-1 text-xs font-bold text-ink"
+                      />
+                    </div>
+
+                    {isX01 && handicapEnabled && (
+                      <div className="flex flex-wrap items-center justify-between gap-1.5 bg-surface/60 border border-line rounded px-2 py-1.5">
+                        <span className="text-[10px] font-bold uppercase text-ink-muted">
+                          {t('game.startScore', { score: getTeamHandicapValue(teamIdx) ?? baseX01Score })}
+                        </span>
+                        <div className="flex items-center gap-1">
+                          {([-100, -50] as const).map((d) => (
+                            <button
+                              key={d}
+                              type="button"
+                              onClick={() => handleAdjustTeamHandicap(teamIdx, d)}
+                              className="h-6 px-1.5 rounded border border-line bg-panel text-[10px] font-bold tabular-nums text-ink"
+                            >
+                              {d}
+                            </button>
+                          ))}
+                          <input
+                            type="number"
+                            inputMode="numeric"
+                            min={X01_MIN_STARTING_SCORE}
+                            max={X01_MAX_STARTING_SCORE}
+                            step={1}
+                            value={getTeamHandicapDisplay(teamIdx)}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setTeamHandicapInputs((prev) =>
+                                teamIdx === 0 ? [val, prev[1]] : [prev[0], val]
+                              );
+                            }}
+                            className={`w-14 h-6 bg-canvas border rounded px-1 text-[11px] font-black text-center tabular-nums text-ink ${
+                              getTeamHandicapValue(teamIdx) === null
+                                ? 'border-board-red text-board-red'
+                                : 'border-line'
+                            }`}
+                          />
+                          {([50, 100] as const).map((d) => (
+                            <button
+                              key={d}
+                              type="button"
+                              onClick={() => handleAdjustTeamHandicap(teamIdx, d)}
+                              className="h-6 px-1.5 rounded border border-line bg-panel text-[10px] font-bold tabular-nums text-ink"
+                            >
+                              +{d}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {slotIndices.map((slotIdx, localIdx) => {
+                      const slot = teamSlots[slotIdx];
+                      const updateSlot = (next: TeamSlotConfig) => {
+                        setTeamSlots((prev) => {
+                          const copy = [...prev] as [TeamSlotConfig, TeamSlotConfig, TeamSlotConfig, TeamSlotConfig];
+                          copy[slotIdx] = next;
+                          return copy;
+                        });
+                      };
+                      return (
+                        <div key={slotIdx} className="flex flex-col gap-1.5 bg-surface/50 border border-line rounded-md p-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-black text-ink-muted w-6 shrink-0">
+                              {slotLabels[localIdx]}
+                            </span>
+                            {slot.kind === 'human' ? (
+                              <select
+                                value={slot.playerId ?? ''}
+                                onChange={(e) =>
+                                  updateSlot({
+                                    kind: 'human',
+                                    playerId: e.target.value ? Number(e.target.value) : null,
+                                  })
+                                }
+                                className="flex-1 min-w-0 bg-canvas border border-line rounded px-2 py-1 text-xs font-bold text-ink"
+                              >
+                                <option value="">{t('setup.slotSelectPlayer')}</option>
+                                {allPlayers.map((pl) => (
+                                  <option key={pl.id} value={pl.id}>
+                                    {pl.name}
+                                  </option>
+                                ))}
+                              </select>
+                            ) : (
+                              <div className="flex-1 flex items-center gap-2 min-w-0">
+                                <span className="text-xs font-black text-accent shrink-0 tabular-nums">
+                                  {isCricket
+                                    ? `MPR ${slot.targetMpr.toFixed(1)}`
+                                    : `Ø ${slot.targetAvg}`}
+                                </span>
+                                <input
+                                  type="range"
+                                  min={isCricket ? CRICKET_BOT_MIN_MPR : 25}
+                                  max={isCricket ? CRICKET_BOT_MAX_MPR : 110}
+                                  step={isCricket ? CRICKET_BOT_MPR_STEP : 5}
+                                  value={isCricket ? slot.targetMpr : slot.targetAvg}
+                                  onChange={(e) =>
+                                    updateSlot(
+                                      isCricket
+                                        ? { ...slot, targetMpr: parseFloat(e.target.value) }
+                                        : { ...slot, targetAvg: parseInt(e.target.value, 10) }
+                                    )
+                                  }
+                                  className="flex-1 accent-accent cursor-pointer"
+                                />
+                              </div>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateSlot(
+                                  slot.kind === 'bot'
+                                    ? { kind: 'human', playerId: allPlayers[0]?.id ?? null }
+                                    : { kind: 'bot', targetAvg: 50, targetMpr: 2.5 }
+                                )
+                              }
+                              className={`text-[10px] font-black uppercase px-2 py-1 rounded border shrink-0 transition-colors ${
+                                slot.kind === 'bot'
+                                  ? 'bg-accent border-accent text-sisal'
+                                  : 'bg-panel border-line text-ink-muted hover:text-ink'
+                              }`}
+                            >
+                              {t('setup.slotBot')}
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })}
+
+              {teamHasDuplicateHuman && (
+                <p className="text-xs font-semibold text-board-red">
+                  {t('setup.teamsDuplicatePlayer')}
+                </p>
+              )}
+              {!teamHasDuplicateHuman && teamSlotsIncomplete && (
+                <p className="text-xs font-semibold text-board-red">
+                  {t('setup.teamsIncomplete')}
+                </p>
+              )}
+              {hasInvalidTeamHandicap && (
+                <p className="text-xs font-semibold text-board-red">
+                  {t('setup.handicapError')}
+                </p>
+              )}
+            </div>
+          ) : (
           <div className="flex-1 flex flex-col gap-4 min-h-0">
             <div>
               <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted border-b border-line pb-1.5 mb-2">
@@ -942,16 +1266,19 @@ const GameSetup: React.FC<GameSetupProps> = ({
               </div>
             </div>
           </div>
+          )}
 
           <button
             type="button"
             onClick={handleStart}
             disabled={
-              selectedPlayers.length === 0 ||
-              (isShanghai && selectedPlayers.length < 2) ||
-              (isHalveIt && selectedPlayers.length < 2) ||
-              !killerNumbersValid ||
-              hasInvalidHandicap
+              isTeamModeActive
+                ? teamSlotsIncomplete || teamHasDuplicateHuman || hasInvalidTeamHandicap
+                : selectedPlayers.length === 0 ||
+                  (isShanghai && selectedPlayers.length < 2) ||
+                  (isHalveIt && selectedPlayers.length < 2) ||
+                  !killerNumbersValid ||
+                  hasInvalidHandicap
             }
             className="w-full min-h-[54px] px-8 bg-board-green hover:bg-board-green-hover text-sisal font-black uppercase tracking-wider text-sm rounded-lg transition-colors disabled:opacity-35 disabled:cursor-not-allowed"
           >
