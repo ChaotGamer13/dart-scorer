@@ -603,4 +603,28 @@ describe('i18n helpers & persistence', () => {
     expect(translate('en', 'menu.training.title')).toBe('Training');
     expect(translate('de', 'menu.training.title')).toBe('Training');
   });
+
+  it('provides plain-text game mode and Out/In rule labels in EN and DE', () => {
+    expect(translate('en', 'atc.title')).toBe('Around the Clock');
+    expect(translate('de', 'atc.title')).toBe('Around the Clock');
+    expect(translate('en', 'shanghai.title')).toBe('Shanghai');
+    expect(translate('de', 'shanghai.title')).toBe('Shanghai');
+    expect(translate('en', 'killer.title')).toBe('Killer');
+    expect(translate('de', 'killer.title')).toBe('Killer');
+    expect(translate('en', 'halveit.title')).toBe('Halve-It');
+    expect(translate('de', 'halveit.title')).toBe('Halve-It');
+
+    const ruleKeys = [
+      ['setup.outDouble', 'Double-Out'],
+      ['setup.outStraight', 'Straight-Out'],
+      ['setup.outMaster', 'Master-Out'],
+      ['setup.inStraight', 'Straight-In'],
+      ['setup.inDouble', 'Double-In'],
+    ] as const;
+
+    for (const [key, expected] of ruleKeys) {
+      expect(translate('en', key)).toBe(expected);
+      expect(translate('de', key)).toBe(expected);
+    }
+  });
 });

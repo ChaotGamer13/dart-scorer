@@ -165,10 +165,10 @@ const CustomSegmentScreen: React.FC<CustomSegmentScreenProps> = ({ onBack }) => 
   }, [onBack]);
 
   const segBtn = (active: boolean) =>
-    `min-h-[40px] px-2.5 rounded border text-xs sm:text-sm font-bold transition-colors ${
+    `setup-option-btn px-2.5 rounded-md border font-bold transition-all cursor-pointer ${
       active
-        ? 'bg-accent border-accent text-sisal'
-        : 'bg-surface hover:bg-surface-hover border-line text-ink'
+        ? 'setup-option-btn-active'
+        : 'bg-panel hover:bg-surface-hover border-line-strong/70 text-ink'
     }`;
 
   // Setup View
@@ -177,8 +177,8 @@ const CustomSegmentScreen: React.FC<CustomSegmentScreenProps> = ({ onBack }) => 
     const isSingleNumber = !isBullTarget && target.multiplier === 'S';
 
     return (
-      <div className="flex-1 flex flex-col lg:justify-center w-full py-1 lg:py-2">
-        <div className="terminal-panel rounded-xl p-4 sm:p-6 lg:p-7 lg:min-h-[540px] max-w-6xl mx-auto flex flex-col w-full gap-5">
+      <div className="flex-1 flex flex-col lg:justify-center w-full py-1">
+        <div className="setup-shell terminal-panel rounded-2xl p-4 sm:p-6 lg:p-7 lg:min-h-[540px] flex flex-col gap-5">
           <ScreenHeader
             backLabel={t('common.menu')}
             onBack={handleExitToMenu}
@@ -187,9 +187,9 @@ const CustomSegmentScreen: React.FC<CustomSegmentScreenProps> = ({ onBack }) => 
 
           <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
             {/* Left: Target Segment Selector */}
-            <div className="lg:col-span-7 terminal-surface rounded-lg p-4 flex flex-col gap-4">
+            <div className="lg:col-span-7 setup-card rounded-xl p-4 xl:p-5 flex flex-col gap-4">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+                <p className="setup-section-label">
                   {t('customSegment.target')}
                 </p>
                 <span className="px-3 py-1 rounded-md bg-accent/15 border border-accent text-accent font-black text-base tabular-nums">
@@ -285,8 +285,8 @@ const CustomSegmentScreen: React.FC<CustomSegmentScreenProps> = ({ onBack }) => 
 
             {/* Right: Dart Limit, Neighbor Toggle, Personal Best & Start */}
             <div className="lg:col-span-5 flex flex-col gap-4">
-              <div className="terminal-surface rounded-lg p-4 flex flex-col gap-3">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+              <div className="setup-card rounded-xl p-4 xl:p-5 flex flex-col gap-3">
+                <p className="setup-section-label">
                   {t('customSegment.dartLimit')}
                 </p>
                 <div className="grid grid-cols-4 gap-1.5">
@@ -339,7 +339,7 @@ const CustomSegmentScreen: React.FC<CustomSegmentScreenProps> = ({ onBack }) => 
                 )}
               </div>
 
-              <div className="terminal-surface rounded-lg p-4 flex items-center justify-between gap-3">
+              <div className="setup-card rounded-xl p-4 xl:p-5 flex items-center justify-between gap-3">
                 <div className={isSingleNumber ? 'opacity-50' : ''}>
                   <p className="text-xs font-bold uppercase tracking-wider text-ink">
                     {t('customSegment.neighborSingles')}
@@ -356,8 +356,8 @@ const CustomSegmentScreen: React.FC<CustomSegmentScreenProps> = ({ onBack }) => 
                 />
               </div>
 
-              <div className="terminal-surface rounded-lg p-4 flex flex-col gap-2">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+              <div className="setup-card rounded-xl p-4 xl:p-5 flex flex-col gap-2.5">
+                <p className="setup-section-label">
                   {t('customSegment.bestForSelection', {
                     target: currentTargetLabel,
                     limit: dartLimitValid ? effectiveDartLimit : '—',
@@ -407,8 +407,8 @@ const CustomSegmentScreen: React.FC<CustomSegmentScreenProps> = ({ onBack }) => 
   const missPct = (session.misses / totalForBar) * 100;
 
   return (
-    <div className="flex-1 flex flex-col lg:justify-center w-full py-1 lg:py-2">
-      <div className="terminal-panel rounded-xl p-4 sm:p-5 lg:p-6 lg:min-h-[540px] max-w-6xl mx-auto flex flex-col w-full gap-4">
+    <div className="flex-1 flex flex-col lg:justify-center w-full py-1">
+      <div className="setup-shell terminal-panel rounded-2xl p-4 sm:p-5 lg:p-6 lg:min-h-[540px] flex flex-col gap-4">
         <ScreenHeader
           backLabel={t('common.setup')}
           onBack={() => {

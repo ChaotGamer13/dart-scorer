@@ -166,18 +166,18 @@ const Bobs27Screen: React.FC<Bobs27ScreenProps> = ({ onBack }) => {
     const savedRate = settings.bobs27BestCompletionRate ?? 0;
 
     return (
-      <div className="flex-1 flex flex-col lg:justify-center w-full py-1 lg:py-2">
-        <div className="terminal-panel rounded-xl p-4 sm:p-6 lg:p-7 lg:min-h-[540px] max-w-4xl mx-auto flex flex-col w-full gap-5 lg:gap-6">
+      <div className="flex-1 flex flex-col lg:justify-center w-full py-1">
+        <div className="setup-shell terminal-panel rounded-2xl p-4 sm:p-6 lg:p-8 xl:p-9 lg:min-h-[540px] flex flex-col gap-5 lg:gap-6">
           <ScreenHeader backLabel={t('common.menu')} onBack={handleExit} title={t('bobs27.title')} />
 
-          <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-4 content-center">
-          <div className="terminal-surface rounded-lg p-4 flex flex-col justify-between gap-3">
-            <div className="flex items-center justify-between gap-3">
+          <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-4 xl:gap-6 content-center">
+          <div className="setup-card rounded-xl p-5 xl:p-6 flex flex-col justify-between gap-3">
+            <div className="flex items-center justify-between gap-4">
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-ink">
+                <p className="text-sm xl:text-base font-bold uppercase tracking-wider text-ink">
                   {t('bobs27.continueBelowZero')}
                 </p>
-                <p className="text-xs text-ink-muted mt-1">{t('bobs27.continueBelowZeroDesc')}</p>
+                <p className="text-xs sm:text-sm text-ink-muted mt-1.5">{t('bobs27.continueBelowZeroDesc')}</p>
               </div>
               <ToggleSwitch
                 checked={continueBelowZero}
@@ -187,32 +187,32 @@ const Bobs27Screen: React.FC<Bobs27ScreenProps> = ({ onBack }) => {
             </div>
           </div>
 
-          <div className="terminal-surface rounded-lg p-4 flex flex-col gap-2">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+          <div className="setup-card rounded-xl p-5 xl:p-6 flex flex-col gap-3">
+            <p className="setup-section-label">
               {t('trainer.allTimeBest')}
             </p>
-            <div className="grid grid-cols-3 gap-2 tabular-nums">
-              <div className="rounded-md bg-panel border border-line p-2.5 text-center">
-                <p className="text-[10px] font-bold uppercase text-ink-muted">
+            <div className="grid grid-cols-3 gap-3 tabular-nums">
+              <div className="rounded-lg bg-panel border border-line-strong/70 p-3 text-center">
+                <p className="text-[11px] font-bold uppercase text-ink-muted">
                   {t('bobs27.bestScore')}
                 </p>
-                <p className="text-xl font-black text-accent mt-0.5">
+                <p className="text-[clamp(1.25rem,1.2vw+0.6rem,1.875rem)] font-black text-accent mt-1">
                   {savedRound > 0 ? savedScore : '—'}
                 </p>
               </div>
-              <div className="rounded-md bg-panel border border-line p-2.5 text-center">
-                <p className="text-[10px] font-bold uppercase text-ink-muted">
+              <div className="rounded-lg bg-panel border border-line-strong/70 p-3 text-center">
+                <p className="text-[11px] font-bold uppercase text-ink-muted">
                   {t('bobs27.bestRound')}
                 </p>
-                <p className="text-xl font-black text-ink mt-0.5">
+                <p className="text-[clamp(1.25rem,1.2vw+0.6rem,1.875rem)] font-black text-ink mt-1">
                   {savedRound > 0 ? `${savedRound}/${BOBS27_TARGETS.length}` : '—'}
                 </p>
               </div>
-              <div className="rounded-md bg-panel border border-line p-2.5 text-center">
-                <p className="text-[10px] font-bold uppercase text-ink-muted">
+              <div className="rounded-lg bg-panel border border-line-strong/70 p-3 text-center">
+                <p className="text-[11px] font-bold uppercase text-ink-muted">
                   {t('bobs27.completionRate')}
                 </p>
-                <p className="text-xl font-black text-ink mt-0.5">
+                <p className="text-[clamp(1.25rem,1.2vw+0.6rem,1.875rem)] font-black text-ink mt-1">
                   {savedRound > 0 ? `${savedRate.toFixed(1)}%` : '—'}
                 </p>
               </div>
@@ -238,8 +238,8 @@ const Bobs27Screen: React.FC<Bobs27ScreenProps> = ({ onBack }) => {
   const isFinished = session.status !== 'active';
 
   return (
-    <div className="flex-1 flex flex-col lg:justify-center w-full py-1 lg:py-2">
-      <div className="terminal-panel rounded-xl p-4 sm:p-5 lg:p-6 lg:min-h-[540px] max-w-6xl mx-auto flex flex-col w-full gap-4">
+    <div className="flex-1 flex flex-col lg:justify-center w-full py-1">
+      <div className="setup-shell terminal-panel rounded-2xl p-4 sm:p-5 lg:p-6 lg:min-h-[540px] flex flex-col gap-4">
         {/* Header */}
         <ScreenHeader
           backLabel={t('common.menu')}

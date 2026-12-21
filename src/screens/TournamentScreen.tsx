@@ -402,7 +402,7 @@ const TournamentScreen: React.FC<TournamentScreenProps> = ({
 
     return (
       <div className="flex-1 flex flex-col w-full py-1 min-h-0 overflow-hidden">
-        <div className="terminal-panel rounded-xl p-3 sm:p-4 lg:p-5 max-w-7xl mx-auto flex flex-col w-full gap-3 flex-1 min-h-0 overflow-hidden">
+        <div className="terminal-panel rounded-2xl p-3 sm:p-4 lg:p-5 xl:p-6 setup-shell flex flex-col gap-3 flex-1 min-h-0 overflow-hidden">
           <ScreenHeader
             backLabel={isArchiveMode ? t('comp.backToArchive') : t('common.menu')}
             onBack={isArchiveMode ? () => setArchiveViewing(null) : onBack}
@@ -752,7 +752,7 @@ const TournamentScreen: React.FC<TournamentScreenProps> = ({
 
     return (
       <div className="flex-1 flex flex-col w-full py-1 min-h-0 overflow-hidden">
-        <div className="terminal-panel rounded-xl p-3 sm:p-4 lg:p-5 max-w-7xl mx-auto flex flex-col w-full gap-3 flex-1 min-h-0 overflow-hidden">
+        <div className="terminal-panel rounded-2xl p-3 sm:p-4 lg:p-5 xl:p-6 setup-shell flex flex-col gap-3 flex-1 min-h-0 overflow-hidden">
           <div className="flex-none flex flex-col gap-2">
             <ScreenHeader
               backLabel={t('common.menu')}
@@ -1578,7 +1578,7 @@ const TournamentScreen: React.FC<TournamentScreenProps> = ({
 
   return (
     <div className="flex-1 flex flex-col w-full py-1 min-h-0 overflow-hidden">
-      <div className="terminal-panel rounded-xl p-3 sm:p-4 lg:p-5 max-w-7xl mx-auto flex flex-col w-full gap-3 flex-1 min-h-0 overflow-hidden">
+      <div className="terminal-panel rounded-2xl p-3 sm:p-4 lg:p-5 xl:p-6 setup-shell flex flex-col gap-3 flex-1 min-h-0 overflow-hidden">
         <ScreenHeader
           backLabel={isArchiveMode ? t('comp.backToArchive') : t('common.menu')}
           onBack={isArchiveMode ? () => setArchiveViewing(null) : onBack}

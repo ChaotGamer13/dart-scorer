@@ -373,27 +373,27 @@ const GameSetup: React.FC<GameSetupProps> = ({
   };
 
   const segBtn = (active: boolean) =>
-    `min-h-[42px] px-2.5 rounded border text-xs sm:text-sm font-bold transition-colors ${
+    `setup-option-btn px-2.5 rounded-md border font-bold transition-all cursor-pointer ${
       active
-        ? 'bg-accent border-accent text-sisal'
-        : 'bg-surface hover:bg-surface-hover border-line text-ink'
+        ? 'setup-option-btn-active'
+        : 'bg-panel hover:bg-surface-hover border-line-strong/70 text-ink'
     }`;
 
   return (
-    <div className="flex-1 flex flex-col lg:justify-center w-full py-1 lg:py-2">
-      <div className="terminal-panel rounded-xl p-4 sm:p-6 lg:p-7 lg:min-h-[540px] max-w-7xl mx-auto flex flex-col w-full gap-5 lg:gap-6">
+    <div className="flex-1 flex flex-col lg:justify-center w-full py-1">
+      <div className="setup-shell terminal-panel rounded-2xl p-4 sm:p-5 lg:p-6 xl:p-7 flex flex-col gap-4 lg:gap-5">
         <ScreenHeader backLabel={t('common.menu')} onBack={onBack} title={t('setup.title')} />
 
         {/* 2-column widescreen desktop layout */}
-        <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 xl:gap-6 items-stretch">
         {/* Left column: Mode, format, rules & bot */}
-        <div className="lg:col-span-7 flex flex-col gap-4">
+        <div className="lg:col-span-7 flex flex-col gap-3.5 xl:gap-4">
           {/* Mode Selector */}
-          <div className="terminal-surface rounded-lg p-4">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-2.5">
+          <div className="setup-card rounded-xl p-4 xl:p-5 flex flex-col gap-2">
+            <p className="setup-section-label">
               {t('setup.gameMode')}
             </p>
-            <div className="grid grid-cols-5 sm:grid-cols-10 gap-1.5">
+            <div className="grid grid-cols-5 gap-2">
               {X01_MODES.map((mode) => (
                 <button
                   key={mode}
@@ -404,50 +404,52 @@ const GameSetup: React.FC<GameSetupProps> = ({
                   {mode}
                 </button>
               ))}
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-2">
               <button
                 type="button"
                 onClick={() => handleModeChange(CRICKET_MODE)}
-                className={segBtn(gameMode === CRICKET_MODE)}
+                className={`${segBtn(gameMode === CRICKET_MODE)} whitespace-nowrap`}
               >
                 Cricket
               </button>
               <button
                 type="button"
                 onClick={() => handleModeChange(AROUND_THE_CLOCK_MODE)}
-                className={segBtn(gameMode === AROUND_THE_CLOCK_MODE)}
+                className={`${segBtn(gameMode === AROUND_THE_CLOCK_MODE)} whitespace-nowrap px-2`}
                 title={t('atc.title')}
               >
-                ATC
+                {t('atc.title')}
               </button>
               <button
                 type="button"
                 onClick={() => handleModeChange(SHANGHAI_MODE)}
-                className={segBtn(gameMode === SHANGHAI_MODE)}
+                className={`${segBtn(gameMode === SHANGHAI_MODE)} whitespace-nowrap`}
                 title={t('shanghai.title')}
               >
-                SHG
+                {t('shanghai.title')}
               </button>
               <button
                 type="button"
                 onClick={() => handleModeChange(KILLER_MODE)}
-                className={segBtn(gameMode === KILLER_MODE)}
+                className={`${segBtn(gameMode === KILLER_MODE)} whitespace-nowrap`}
                 title={t('killer.title')}
               >
-                KLR
+                {t('killer.title')}
               </button>
               <button
                 type="button"
                 onClick={() => handleModeChange(HALVE_IT_MODE)}
-                className={segBtn(gameMode === HALVE_IT_MODE)}
+                className={`${segBtn(gameMode === HALVE_IT_MODE)} whitespace-nowrap`}
                 title={t('halveit.title')}
               >
-                HLV
+                {t('halveit.title')}
               </button>
             </div>
           </div>
 
           {supportsTeamMode && (
-            <div className="terminal-surface rounded-lg p-3 flex items-center justify-between gap-3">
+            <div className="setup-card rounded-xl p-3 xl:p-3.5 flex items-center justify-between gap-3">
               <div className="grid grid-cols-2 gap-1.5 flex-1 max-w-sm">
                 <button
                   type="button"
@@ -474,8 +476,8 @@ const GameSetup: React.FC<GameSetupProps> = ({
 
           {isX01 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="terminal-surface rounded-lg p-4 flex flex-col gap-2.5">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+              <div className="setup-card rounded-xl p-4 xl:p-5 flex flex-col gap-2.5">
+                <p className="setup-section-label">
                   {t('setup.matchFormat')}
                 </p>
                 <div className="grid grid-cols-2 gap-1.5">
@@ -549,40 +551,40 @@ const GameSetup: React.FC<GameSetupProps> = ({
                 )}
               </div>
 
-              <div className="terminal-surface rounded-lg p-4">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted mb-2.5">
+              <div className="setup-card rounded-xl p-4 xl:p-5 flex flex-col gap-2.5">
+                <p className="setup-section-label">
                   {t('setup.outInRule')}
                 </p>
-                <div className="grid grid-cols-3 gap-1.5 mb-1.5">
+                <div className="grid grid-cols-3 gap-2">
                   {(
                     [
-                      { id: 'double', label: 'Double' },
-                      { id: 'straight', label: 'Straight' },
-                      { id: 'master', label: 'Master' },
+                      { id: 'double', label: t('setup.outDouble') },
+                      { id: 'straight', label: t('setup.outStraight') },
+                      { id: 'master', label: t('setup.outMaster') },
                     ] as const
                   ).map((opt) => (
                     <button
                       key={opt.id}
                       type="button"
                       onClick={() => setOutMode(opt.id)}
-                      className={segBtn(outMode === opt.id)}
+                      className={`${segBtn(outMode === opt.id)} whitespace-nowrap px-2`}
                     >
                       {opt.label}
                     </button>
                   ))}
                 </div>
-                <div className="grid grid-cols-2 gap-1.5">
+                <div className="grid grid-cols-2 gap-2">
                   {(
                     [
-                      { id: 'straight', label: 'Straight-In' },
-                      { id: 'double', label: 'Double-In' },
+                      { id: 'straight', label: t('setup.inStraight') },
+                      { id: 'double', label: t('setup.inDouble') },
                     ] as const
                   ).map((opt) => (
                     <button
                       key={opt.id}
                       type="button"
                       onClick={() => setInMode(opt.id)}
-                      className={segBtn(inMode === opt.id)}
+                      className={`${segBtn(inMode === opt.id)} whitespace-nowrap`}
                     >
                       {opt.label}
                     </button>
@@ -590,9 +592,9 @@ const GameSetup: React.FC<GameSetupProps> = ({
                 </div>
               </div>
 
-              <div className="sm:col-span-2 terminal-surface rounded-lg p-4 flex flex-col justify-between gap-3">
+              <div className="sm:col-span-2 setup-card rounded-xl p-4 flex flex-col justify-between gap-2.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+                  <span className="setup-section-label">
                     {t('setup.trainingBot')}
                   </span>
                   <ToggleSwitch
@@ -622,10 +624,10 @@ const GameSetup: React.FC<GameSetupProps> = ({
                 )}
               </div>
 
-              <div className="sm:col-span-2 terminal-surface rounded-lg p-4 flex flex-col gap-3">
+              <div className="sm:col-span-2 setup-card rounded-xl p-4 flex flex-col gap-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-ink-muted truncate">
+                    <span className="setup-section-label truncate">
                       {t('setup.handicap')}
                     </span>
                     {hasAnyHandicapOverride && (

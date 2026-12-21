@@ -93,6 +93,42 @@ body {
   border: 1px solid var(--border-line);
 }
 
+/* Fluid-responsive WQHD setup & configuration layout helpers */
+.setup-shell {
+  width: min(92vw, 1440px);
+  margin-inline: auto;
+}
+
+.setup-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-line-strong);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+}
+
+:root.light .setup-card {
+  box-shadow: 0 1px 4px rgba(18, 21, 26, 0.08);
+}
+
+.setup-section-label {
+  font-size: clamp(0.68rem, 0.28vw + 0.56rem, 0.8rem);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-ink-muted);
+}
+
+.setup-option-btn {
+  min-height: clamp(2.45rem, 1.35vw + 1.85rem, 3.05rem);
+  font-size: clamp(0.75rem, 0.22vw + 0.65rem, 0.9rem);
+}
+
+.setup-option-btn-active {
+  background-color: rgb(var(--color-accent-rgb));
+  border-color: rgb(var(--color-accent-rgb));
+  color: #f4f1ea;
+  box-shadow: 0 0 0 1px rgb(var(--color-accent-rgb) / 0.35), 0 2px 8px rgb(var(--color-accent-rgb) / 0.28);
+}
+
 /* Touch ergonomics for Android & PWA */
 button {
   touch-action: manipulation;
