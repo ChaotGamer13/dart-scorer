@@ -19,6 +19,7 @@ const MAX_MATCH_JSON_BYTES: usize = 256 * 1024;
 const MAX_ACTIVE_MATCH_JSON_BYTES: usize = 2 * 1024 * 1024;
 const MAX_PLAYED_AT_LEN: usize = 40;
 const MAX_FILENAME_LEN: usize = 100;
+const CURRENT_SCHEMA_VERSION: u32 = 3;
 
 fn is_safe_filename(name: &str, ext: &str) -> bool {
     if name.is_empty() || name.len() > MAX_FILENAME_LEN || !name.to_ascii_lowercase().ends_with(ext) {
@@ -395,6 +396,7 @@ impl StorageManager {
             let _ = check
                 .query_row("SELECT count(*) FROM players", [], |row| row.get::<_, i64>(0))
                 .map_err(|e| format!("Backup-Datei enthält keine gültige Spieler-Tabelle: {e}"))?;
+            verify_integrity(&check)?;
         }
 
         // Safety snapshot of current DB before restoring
@@ -545,10 +547,137 @@ fn resolve_default_dir() -> PathBuf {
     PathBuf::from(DEFAULT_FOLDER_NAME)
 }
 
-fn open_and_migrate_db(db_path: &Path) -> Result<Connection, String> {
-    let conn = Connection::open(db_path)
-        .map_err(|e| format!("SQLite-Datenbank konnte nicht geöffnet werden: {e}"))?;
+fn verify_integrity(conn: &Connection) -> Result<(), String> {
+    let mut stmt = conn
+        .prepare("PRAGMA integrity_check;")
+        .map_err(|e| format!("SQLite-Integritätsprüfung konnte nicht gestartet werden: {e}"))?;
+    let rows = stmt
+        .query_map([], |row| row.get::<_, String>(0))
+        .map_err(|e| format!("SQLite-Integritätsprüfung fehlgeschlagen: {e}"))?;
 
+    let mut issues: Vec<String> = Vec::new();
+    for row in rows {
+        let line = row
+            .map_err(|e| format!("Ergebnis der SQLite-Integritätsprüfung unlesbar: {e}"))?;
+        if !line.eq_ignore_ascii_case("ok") {
+            issues.push(line);
+        }
+    }
+
+    if !issues.is_empty() {
+        return Err(format!(
+            "Die SQLite-Datenbank ist beschädigt (PRAGMA integrity_check fehlgeschlagen): {}",
+            issues.join("; ")
+        ));
+    }
+    Ok(())
+}
+
+fn table_has_column(conn: &Connection, table: &str, column: &str) -> Result<bool, String> {
+    let sql = match table {
+        "meta" => "PRAGMA table_info(meta)",
+        "players" => "PRAGMA table_info(players)",
+        "settings" => "PRAGMA table_info(settings)",
+        "matches" => "PRAGMA table_info(matches)",
+        _ => return Err(format!("Unbekannte Tabelle für Schema-Prüfung: {table}")),
+    };
+    let mut stmt = conn
+        .prepare(sql)
+        .map_err(|e| format!("Tabellen-Info konnte nicht gelesen werden ({table}): {e}"))?;
+    let rows = stmt
+        .query_map([], |row| row.get::<_, String>(1))
+        .map_err(|e| format!("Spaltenprüfung fehlgeschlagen ({table}): {e}"))?;
+    for row in rows {
+        let name = row.map_err(|e| format!("Spaltenname unlesbar ({table}): {e}"))?;
+        if name.eq_ignore_ascii_case(column) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+fn ensure_legacy_columns(conn: &Connection) -> Result<(), String> {
+    if !table_has_column(conn, "players", "data_json")? {
+        conn.execute_batch("ALTER TABLE players ADD COLUMN data_json TEXT NOT NULL DEFAULT '{}';")
+            .map_err(|e| format!("Spalte players.data_json konnte nicht ergänzt werden: {e}"))?;
+    }
+    if !table_has_column(conn, "players", "updated_at")? {
+        conn.execute_batch("ALTER TABLE players ADD COLUMN updated_at TEXT NOT NULL DEFAULT '';")
+            .map_err(|e| format!("Spalte players.updated_at konnte nicht ergänzt werden: {e}"))?;
+    }
+    if !table_has_column(conn, "settings", "updated_at")? {
+        conn.execute_batch("ALTER TABLE settings ADD COLUMN updated_at TEXT NOT NULL DEFAULT '';")
+            .map_err(|e| format!("Spalte settings.updated_at konnte nicht ergänzt werden: {e}"))?;
+    }
+    if !table_has_column(conn, "matches", "winner_id")? {
+        conn.execute_batch("ALTER TABLE matches ADD COLUMN winner_id INTEGER;")
+            .map_err(|e| format!("Spalte matches.winner_id konnte nicht ergänzt werden: {e}"))?;
+    }
+    if !table_has_column(conn, "matches", "summary_json")? {
+        conn.execute_batch("ALTER TABLE matches ADD COLUMN summary_json TEXT NOT NULL DEFAULT '{}';")
+            .map_err(|e| format!("Spalte matches.summary_json konnte nicht ergänzt werden: {e}"))?;
+    }
+    Ok(())
+}
+
+fn backfill_v3_player_defaults(tx: &rusqlite::Transaction<'_>) -> Result<(), String> {
+    let updates: Vec<(i64, String)> = {
+        let mut stmt = tx
+            .prepare("SELECT id, data_json FROM players")
+            .map_err(|e| format!("Spieler-Migration konnte nicht vorbereitet werden: {e}"))?;
+        let rows = stmt
+            .query_map([], |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?)))
+            .map_err(|e| format!("Spieler-Migration fehlgeschlagen: {e}"))?;
+
+        let mut pending: Vec<(i64, String)> = Vec::new();
+        for row in rows {
+            let (id, raw_json) =
+                row.map_err(|e| format!("Spieler-Datensatz bei Migration unlesbar: {e}"))?;
+            if let Ok(Value::Object(mut map)) = serde_json::from_str::<Value>(&raw_json) {
+                let mut changed = false;
+                if !map.contains_key("nickname") {
+                    map.insert("nickname".to_string(), Value::String(String::new()));
+                    changed = true;
+                }
+                if !map.contains_key("avatarIcon") {
+                    map.insert(
+                        "avatarIcon".to_string(),
+                        Value::String("target".to_string()),
+                    );
+                    changed = true;
+                }
+                if !map.contains_key("accentColor") {
+                    map.insert(
+                        "accentColor".to_string(),
+                        Value::String("#1f8a4c".to_string()),
+                    );
+                    changed = true;
+                }
+                if changed {
+                    let serialized = serde_json::to_string(&Value::Object(map)).map_err(|e| {
+                        format!("Spieler-Migration Serialisierung fehlgeschlagen: {e}")
+                    })?;
+                    pending.push((id, serialized));
+                }
+            }
+        }
+        pending
+    };
+
+    if !updates.is_empty() {
+        let mut update_stmt = tx
+            .prepare("UPDATE players SET data_json = ?1 WHERE id = ?2")
+            .map_err(|e| format!("Spieler-Update bei Migration fehlgeschlagen: {e}"))?;
+        for (id, json_str) in updates {
+            update_stmt
+                .execute(params![json_str, id])
+                .map_err(|e| format!("Spieler-Profil konnte nicht migriert werden: {e}"))?;
+        }
+    }
+    Ok(())
+}
+
+fn migrate_connection(conn: &mut Connection) -> Result<(), String> {
     conn.execute_batch(
         "
         PRAGMA journal_mode = WAL;
@@ -580,12 +709,73 @@ fn open_and_migrate_db(db_path: &Path) -> Result<Connection, String> {
             winner_id INTEGER,
             summary_json TEXT NOT NULL
         );
-
-        INSERT OR IGNORE INTO meta (key, value) VALUES ('schema_version', '1');
         ",
     )
     .map_err(|e| format!("Datenbank-Schema konnte nicht initialisiert werden: {e}"))?;
 
+    ensure_legacy_columns(conn)?;
+
+    let current_version: u32 = conn
+        .query_row("PRAGMA user_version;", [], |row| row.get(0))
+        .map_err(|e| format!("Schema-Version konnte nicht gelesen werden: {e}"))?;
+
+    if current_version < CURRENT_SCHEMA_VERSION {
+        let now = Utc::now().to_rfc3339();
+        let tx = conn
+            .transaction()
+            .map_err(|e| format!("Migrations-Transaktion konnte nicht gestartet werden: {e}"))?;
+
+        if current_version < 2 {
+            // Legacy v0.1 -> v0.2: ensure baseline meta entry exists while preserving all rows
+            tx.execute(
+                "INSERT INTO meta (key, value) VALUES ('schema_version', '2')
+                 ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                [],
+            )
+            .map_err(|e| format!("Migration auf Schema v2 fehlgeschlagen: {e}"))?;
+        }
+
+        if current_version < 3 {
+            // v0.2 -> v0.3: backfill optional v0.3 player profile fields and default app settings
+            backfill_v3_player_defaults(&tx)?;
+            tx.execute(
+                "INSERT OR IGNORE INTO settings (key, value_json, updated_at) VALUES ('app', '{}', ?1)",
+                params![now],
+            )
+            .map_err(|e| format!("Standard-Einstellungen bei Migration fehlgeschlagen: {e}"))?;
+            tx.execute(
+                "INSERT INTO meta (key, value) VALUES ('schema_version', '3')
+                 ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                [],
+            )
+            .map_err(|e| format!("Migration auf Schema v3 fehlgeschlagen: {e}"))?;
+        }
+
+        tx.execute_batch(&format!("PRAGMA user_version = {CURRENT_SCHEMA_VERSION};"))
+            .map_err(|e| format!("Schema-Version konnte nicht aktualisiert werden: {e}"))?;
+
+        tx.commit()
+            .map_err(|e| format!("Migrations-Transaktion konnte nicht abgeschlossen werden: {e}"))?;
+    } else {
+        conn.execute(
+            "INSERT OR IGNORE INTO meta (key, value) VALUES ('schema_version', ?1)",
+            params![CURRENT_SCHEMA_VERSION.to_string()],
+        )
+        .map_err(|e| format!("Schema-Metadaten konnten nicht aktualisiert werden: {e}"))?;
+    }
+
+    verify_integrity(conn)?;
+    Ok(())
+}
+
+fn open_and_migrate_db(db_path: &Path) -> Result<Connection, String> {
+    let mut conn = Connection::open(db_path)
+        .map_err(|e| format!("SQLite-Datenbank konnte nicht geöffnet werden: {e}"))?;
+
+    // Check file integrity BEFORE executing PRAGMAs or schema migrations
+    verify_integrity(&conn)?;
+
+    migrate_connection(&mut conn)?;
     Ok(conn)
 }
 
@@ -780,6 +970,247 @@ mod tests {
         assert!(mgr.create_backup("../evil").is_err());
         assert!(mgr.create_backup("a/b").is_err());
         assert!(mgr.create_backup("valid_2026-12-19").is_ok());
+
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn fresh_install_v03_creates_schema_wal_and_passes_integrity_check() {
+        let base = make_temp_dir("fresh-v03");
+        let db_path = base.join(DB_FILENAME);
+        let conn = open_and_migrate_db(&db_path).expect("open fresh v0.3 db");
+
+        let journal_mode: String = conn
+            .query_row("PRAGMA journal_mode;", [], |row| row.get(0))
+            .expect("read journal_mode");
+        assert_eq!(journal_mode.to_ascii_lowercase(), "wal");
+
+        let foreign_keys: i64 = conn
+            .query_row("PRAGMA foreign_keys;", [], |row| row.get(0))
+            .expect("read foreign_keys");
+        assert_eq!(foreign_keys, 1);
+
+        let user_version: u32 = conn
+            .query_row("PRAGMA user_version;", [], |row| row.get(0))
+            .expect("read user_version");
+        assert_eq!(user_version, CURRENT_SCHEMA_VERSION);
+
+        let meta_version: String = conn
+            .query_row(
+                "SELECT value FROM meta WHERE key = 'schema_version'",
+                [],
+                |row| row.get(0),
+            )
+            .expect("read meta schema_version");
+        assert_eq!(meta_version, "3");
+
+        assert!(table_has_column(&conn, "players", "data_json").expect("players.data_json"));
+        assert!(table_has_column(&conn, "players", "updated_at").expect("players.updated_at"));
+        assert!(table_has_column(&conn, "settings", "updated_at").expect("settings.updated_at"));
+        assert!(table_has_column(&conn, "matches", "winner_id").expect("matches.winner_id"));
+        assert!(table_has_column(&conn, "matches", "summary_json").expect("matches.summary_json"));
+        assert!(verify_integrity(&conn).is_ok());
+
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn migrates_v01_database_to_v03_without_data_loss() {
+        let mut conn = Connection::open_in_memory().expect("open in-memory v0.1 db");
+        conn.execute_batch(
+            "
+            CREATE TABLE meta (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
+            CREATE TABLE players (
+                id INTEGER PRIMARY KEY,
+                name TEXT NOT NULL,
+                data_json TEXT NOT NULL
+            );
+            CREATE TABLE settings (
+                key TEXT PRIMARY KEY,
+                value_json TEXT NOT NULL
+            );
+            CREATE TABLE matches (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                mode TEXT NOT NULL,
+                played_at TEXT NOT NULL
+            );
+            INSERT INTO meta (key, value) VALUES ('schema_version', '1');
+            INSERT INTO players (id, name, data_json) VALUES (1, 'Legacy Alice', '{\"id\":1,\"name\":\"Legacy Alice\"}');
+            INSERT INTO matches (mode, played_at) VALUES ('x01', '2026-01-01T10:00:00Z');
+            ",
+        )
+        .expect("seed v0.1 schema");
+
+        migrate_connection(&mut conn).expect("migrate v0.1 -> v0.3");
+
+        let user_version: u32 = conn
+            .query_row("PRAGMA user_version;", [], |row| row.get(0))
+            .expect("read user_version");
+        assert_eq!(user_version, 3);
+
+        let player_json_str: String = conn
+            .query_row("SELECT data_json FROM players WHERE id = 1", [], |row| {
+                row.get(0)
+            })
+            .expect("read migrated player");
+        let player_json: Value =
+            serde_json::from_str(&player_json_str).expect("parse migrated player");
+        assert_eq!(player_json["name"], "Legacy Alice");
+        assert_eq!(player_json["nickname"], "");
+        assert_eq!(player_json["avatarIcon"], "target");
+        assert_eq!(player_json["accentColor"], "#1f8a4c");
+
+        let match_count: i64 = conn
+            .query_row("SELECT count(*) FROM matches WHERE mode = 'x01'", [], |row| {
+                row.get(0)
+            })
+            .expect("count matches");
+        assert_eq!(match_count, 1);
+
+        assert!(table_has_column(&conn, "players", "updated_at").expect("players.updated_at"));
+        assert!(table_has_column(&conn, "settings", "updated_at").expect("settings.updated_at"));
+        assert!(table_has_column(&conn, "matches", "winner_id").expect("matches.winner_id"));
+        assert!(table_has_column(&conn, "matches", "summary_json").expect("matches.summary_json"));
+        assert!(verify_integrity(&conn).is_ok());
+    }
+
+    #[test]
+    fn migrates_v02_database_to_v03_without_data_loss() {
+        let mut conn = Connection::open_in_memory().expect("open in-memory v0.2 db");
+        conn.execute_batch(
+            "
+            PRAGMA user_version = 2;
+            CREATE TABLE meta (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
+            CREATE TABLE players (
+                id INTEGER PRIMARY KEY,
+                name TEXT NOT NULL,
+                data_json TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+            CREATE TABLE settings (
+                key TEXT PRIMARY KEY,
+                value_json TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+            CREATE TABLE matches (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                mode TEXT NOT NULL,
+                played_at TEXT NOT NULL,
+                winner_id INTEGER,
+                summary_json TEXT NOT NULL
+            );
+            INSERT INTO meta (key, value) VALUES ('schema_version', '2');
+            INSERT INTO players (id, name, data_json, updated_at)
+              VALUES (1, 'Bob', '{\"id\":1,\"name\":\"Bob\",\"nickname\":\"Bulleye\"}', '2026-06-01T12:00:00Z');
+            INSERT INTO settings (key, value_json, updated_at)
+              VALUES ('app', '{\"theme\":\"dark\"}', '2026-06-01T12:00:00Z');
+            INSERT INTO matches (mode, played_at, winner_id, summary_json)
+              VALUES ('cricket', '2026-06-02T14:00:00Z', 1, '{\"legs\":1}');
+            ",
+        )
+        .expect("seed v0.2 schema");
+
+        migrate_connection(&mut conn).expect("migrate v0.2 -> v0.3");
+
+        let user_version: u32 = conn
+            .query_row("PRAGMA user_version;", [], |row| row.get(0))
+            .expect("read user_version");
+        assert_eq!(user_version, 3);
+
+        let player_json_str: String = conn
+            .query_row("SELECT data_json FROM players WHERE id = 1", [], |row| {
+                row.get(0)
+            })
+            .expect("read migrated player");
+        let player_json: Value =
+            serde_json::from_str(&player_json_str).expect("parse migrated player");
+        // Existing nickname must be preserved; missing avatar/color receive defaults
+        assert_eq!(player_json["nickname"], "Bulleye");
+        assert_eq!(player_json["avatarIcon"], "target");
+        assert_eq!(player_json["accentColor"], "#1f8a4c");
+
+        let settings_json: String = conn
+            .query_row(
+                "SELECT value_json FROM settings WHERE key = 'app'",
+                [],
+                |row| row.get(0),
+            )
+            .expect("read settings");
+        assert!(settings_json.contains("\"theme\":\"dark\""));
+
+        let match_count: i64 = conn
+            .query_row("SELECT count(*) FROM matches WHERE mode = 'cricket'", [], |row| {
+                row.get(0)
+            })
+            .expect("count matches");
+        assert_eq!(match_count, 1);
+        assert!(verify_integrity(&conn).is_ok());
+    }
+
+    #[test]
+    fn migration_is_idempotent_on_current_v03_database() {
+        let mut conn = Connection::open_in_memory().expect("open in-memory db");
+        migrate_connection(&mut conn).expect("first migration");
+
+        conn.execute(
+            "INSERT INTO players (id, name, data_json, updated_at)
+             VALUES (1, 'Alice', '{\"id\":1,\"name\":\"Alice\",\"nickname\":\"Ace\",\"avatarIcon\":\"crown\",\"accentColor\":\"#c83232\"}', '2026-12-01T00:00:00Z')",
+            [],
+        )
+        .expect("insert player");
+        conn.execute(
+            "INSERT INTO matches (mode, played_at, winner_id, summary_json)
+             VALUES ('x01', '2026-12-01T01:00:00Z', 1, '{\"ok\":true}')",
+            [],
+        )
+        .expect("insert match");
+
+        // Run migration multiple times
+        migrate_connection(&mut conn).expect("second migration");
+        migrate_connection(&mut conn).expect("third migration");
+
+        let player_count: i64 = conn
+            .query_row("SELECT count(*) FROM players", [], |row| row.get(0))
+            .expect("count players");
+        assert_eq!(player_count, 1);
+
+        let match_count: i64 = conn
+            .query_row("SELECT count(*) FROM matches", [], |row| row.get(0))
+            .expect("count matches");
+        assert_eq!(match_count, 1);
+
+        let player_json_str: String = conn
+            .query_row("SELECT data_json FROM players WHERE id = 1", [], |row| {
+                row.get(0)
+            })
+            .expect("read player");
+        let player_json: Value = serde_json::from_str(&player_json_str).expect("parse player");
+        assert_eq!(player_json["avatarIcon"], "crown");
+        assert_eq!(player_json["accentColor"], "#c83232");
+        assert!(verify_integrity(&conn).is_ok());
+    }
+
+    #[test]
+    fn detects_corrupted_sqlite_file_with_integrity_check() {
+        let base = make_temp_dir("corrupt-db");
+        let db_path = base.join(DB_FILENAME);
+        fs::write(&db_path, b"this is definitely not a valid sqlite database file")
+            .expect("write corrupted file");
+
+        let err = open_and_migrate_db(&db_path)
+            .expect_err("corrupted database must be rejected by integrity_check");
+        assert!(
+            err.contains("PRAGMA integrity_check")
+                || err.contains("Integritätsprüfung")
+                || err.contains("SQLite"),
+            "unexpected error message: {err}"
+        );
 
         let _ = fs::remove_dir_all(&base);
     }
