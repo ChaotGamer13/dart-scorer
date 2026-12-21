@@ -45,6 +45,7 @@ import { useI18n } from '../hooks/useI18n';
 import ScreenHeader from '../components/ui/ScreenHeader';
 import ConfirmationModal from '../components/ConfirmationModal';
 import ToggleSwitch from '../components/ui/ToggleSwitch';
+import CompetitionExportButton from '../components/CompetitionExportButton';
 
 interface TournamentScreenProps {
   allPlayers: SpielerProfil[];
@@ -417,15 +418,18 @@ const TournamentScreen: React.FC<TournamentScreenProps> = ({
               </>
             }
             rightSlot={
-              isArchiveMode ? undefined : (
-                <button
-                  type="button"
-                  onClick={() => (completed ? handleResetLeague() : setConfirmLeagueReset(true))}
-                  className="px-3 py-1 rounded border border-line bg-surface hover:bg-surface-hover text-[11px] font-bold uppercase tracking-wider text-ink-muted hover:text-ink transition-colors whitespace-nowrap"
-                >
-                  {t('league.newLeague')}
-                </button>
-              )
+              <div className="flex items-center gap-1.5">
+                <CompetitionExportButton league={activeLeague} />
+                {!isArchiveMode && (
+                  <button
+                    type="button"
+                    onClick={() => (completed ? handleResetLeague() : setConfirmLeagueReset(true))}
+                    className="px-3 py-1 rounded border border-line bg-surface hover:bg-surface-hover text-[11px] font-bold uppercase tracking-wider text-ink-muted hover:text-ink transition-colors whitespace-nowrap"
+                  >
+                    {t('league.newLeague')}
+                  </button>
+                )}
+              </div>
             }
           />
 
@@ -1595,15 +1599,18 @@ const TournamentScreen: React.FC<TournamentScreenProps> = ({
             </>
           }
           rightSlot={
-            isArchiveMode ? undefined : (
-              <button
-                type="button"
-                onClick={() => (champion ? handleReset() : setConfirmReset(true))}
-                className="px-3 py-1 rounded border border-line bg-surface hover:bg-surface-hover text-[11px] font-bold uppercase tracking-wider text-ink-muted hover:text-ink transition-colors whitespace-nowrap"
-              >
-                {t('tournament.newTournament')}
-              </button>
-            )
+            <div className="flex items-center gap-1.5">
+              <CompetitionExportButton tournament={activeTournament} />
+              {!isArchiveMode && (
+                <button
+                  type="button"
+                  onClick={() => (champion ? handleReset() : setConfirmReset(true))}
+                  className="px-3 py-1 rounded border border-line bg-surface hover:bg-surface-hover text-[11px] font-bold uppercase tracking-wider text-ink-muted hover:text-ink transition-colors whitespace-nowrap"
+                >
+                  {t('tournament.newTournament')}
+                </button>
+              )}
+            </div>
           }
         />
 

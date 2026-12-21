@@ -280,16 +280,113 @@ fn reset_storage_directory(state: State<'_, AppState>) -> Result<StorageChangeRe
 }
 
 const MAX_EXPORT_BYTES: usize = 5 * 1024 * 1024;
+const MAX_PNG_BYTES: usize = 10 * 1024 * 1024;
 const MAX_SUGGESTED_NAME_LEN: usize = 100;
 
-fn is_safe_export_name(name: &str) -> bool {
+fn is_safe_export_name_ext(name: &str, ext: &str) -> bool {
     !name.is_empty()
         && name.len() <= MAX_SUGGESTED_NAME_LEN
-        && name.to_ascii_lowercase().ends_with(".json")
+        && name.to_ascii_lowercase().ends_with(ext)
         && !name.contains("..")
         && name
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'_' || b == b'-')
+}
+
+fn is_safe_export_name(name: &str) -> bool {
+    is_safe_export_name_ext(name, ".json")
+}
+
+fn decode_base64_strict(input: &str) -> Result<Vec<u8>, String> {
+    let cleaned: Vec<u8> = input
+        .bytes()
+        .filter(|b| !b.is_ascii_whitespace())
+        .collect();
+    if cleaned.is_empty() || cleaned.len() % 4 != 0 {
+        return Err("Ungültige Base64-PNG-Daten.".to_string());
+    }
+    let max_encoded = (MAX_PNG_BYTES / 3 + 1) * 4;
+    if cleaned.len() > max_encoded {
+        return Err("Die PNG-Datei ist zu groß (max. 10 MB).".to_string());
+    }
+
+    let val = |b: u8| -> Result<u8, String> {
+        match b {
+            b'A'..=b'Z' => Ok(b - b'A'),
+            b'a'..=b'z' => Ok(b - b'a' + 26),
+            b'0'..=b'9' => Ok(b - b'0' + 52),
+            b'+' => Ok(62),
+            b'/' => Ok(63),
+            _ => Err("Ungültiges Zeichen in Base64-Daten.".to_string()),
+        }
+    };
+
+    let mut out = Vec::with_capacity((cleaned.len() / 4) * 3);
+    for chunk in cleaned.chunks_exact(4) {
+        let a = val(chunk[0])?;
+        let b = val(chunk[1])?;
+        out.push((a << 2) | (b >> 4));
+        if chunk[2] != b'=' {
+            let c = val(chunk[2])?;
+            out.push(((b & 0x0f) << 4) | (c >> 2));
+            if chunk[3] != b'=' {
+                let d = val(chunk[3])?;
+                out.push(((c & 0x03) << 6) | d);
+            }
+        } else if chunk[3] != b'=' {
+            return Err("Ungültiges Base64-Padding.".to_string());
+        }
+    }
+
+    if out.len() > MAX_PNG_BYTES {
+        return Err("Die PNG-Datei ist zu groß (max. 10 MB).".to_string());
+    }
+    Ok(out)
+}
+
+#[tauri::command]
+fn save_png_file(
+    app: AppHandle,
+    default_file_name: String,
+    base64_data: String,
+) -> Result<Option<String>, String> {
+    let raw_b64 = base64_data
+        .strip_prefix("data:image/png;base64,")
+        .unwrap_or(&base64_data);
+    let bytes = decode_base64_strict(raw_b64)?;
+
+    // Verify PNG magic signature before writing anything to disk
+    const PNG_SIG: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
+    if bytes.len() < 8 || bytes[..8] != PNG_SIG {
+        return Err("Die übergebenen Daten sind keine gültige PNG-Datei.".to_string());
+    }
+
+    let safe_name = if is_safe_export_name_ext(&default_file_name, ".png") {
+        default_file_name
+    } else {
+        "dart-scorer-export.png".to_string()
+    };
+
+    let dest = app
+        .dialog()
+        .file()
+        .set_title("PNG speichern")
+        .set_file_name(&safe_name)
+        .add_filter("PNG Image", &["png"])
+        .blocking_save_file();
+
+    let Some(file_path) = dest else {
+        return Ok(None);
+    };
+
+    let path = file_path
+        .into_path()
+        .map_err(|e| format!("Ungültiger Speicherpfad: {e}"))?;
+
+    fs::write(&path, &bytes)
+        .map_err(|e| format!("PNG-Datei konnte nicht geschrieben werden: {e}"))?;
+
+    Ok(Some(path.to_string_lossy().to_string()))
 }
 
 #[tauri::command]
@@ -414,6 +511,7 @@ fn main() {
             reset_storage_directory,
             open_storage_directory,
             export_backup,
+            save_png_file,
         ])
         .run(tauri::generate_context!())
         .expect("Fehler beim Starten von Dart Scorer Pro");

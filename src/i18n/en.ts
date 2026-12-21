@@ -696,6 +696,16 @@ export const en = {
   'comp.deleteTitle': 'Delete Entry?',
   'comp.deleteMessage': '"{title}" will be permanently removed from storage.',
   'comp.deleteBtn': 'Delete',
+  'comp.exportPng': 'Export PNG',
+  'comp.exportTitle': 'Broadcast PNG Export',
+  'comp.savedToPath': 'Saved to: {path}',
+  'comp.statusLive': 'Live',
+  'comp.statusFinal': 'Final Results',
+  'comp.highlightLeader': 'Leader',
+  'comp.highlightBestAvg': 'Best Avg',
+  'comp.highlightBestMpr': 'Best MPR',
+  'comp.highlightMatches': 'Matches',
+  'comp.exportCancelled': 'Export cancelled.',
 
   // Match Card Export
   'matchCard.savePng': 'Save as PNG',

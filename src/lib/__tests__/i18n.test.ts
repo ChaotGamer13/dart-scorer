@@ -549,4 +549,28 @@ describe('i18n helpers & persistence', () => {
     expect(translate('de', 'tv.nextUp')).toBe('Nächstes Match');
     expect(translate('de', 'tv.standingsPart1', { max: 8 })).toBe('Tabelle (1–8)');
   });
+
+  it('provides EN and DE translations for PNG export keys', () => {
+    const keys = [
+      'comp.exportPng',
+      'comp.exportTitle',
+      'comp.savedToPath',
+      'comp.statusLive',
+      'comp.statusFinal',
+      'comp.highlightLeader',
+      'comp.highlightBestAvg',
+      'comp.highlightBestMpr',
+      'comp.highlightMatches',
+      'comp.exportCancelled',
+    ] as const;
+
+    for (const key of keys) {
+      expect(translate('en', key)).not.toBe(key);
+      expect(translate('de', key)).not.toBe(key);
+    }
+
+    expect(translate('de', 'comp.exportPng')).toBe('Als PNG exportieren');
+    expect(translate('en', 'comp.exportPng')).toBe('Export PNG');
+    expect(translate('de', 'comp.savedToPath', { path: 'C:\\a.png' })).toContain('C:\\a.png');
+  });
 });

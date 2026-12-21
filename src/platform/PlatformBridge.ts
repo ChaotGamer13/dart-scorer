@@ -13,6 +13,13 @@ export interface SaveResult {
   error?: string;
 }
 
+export interface PngSaveResult {
+  ok: boolean;
+  cancelled?: boolean;
+  filePath?: string;
+  error?: string;
+}
+
 export interface StorageInfo {
   currentPath: string;
   defaultPath: string;
@@ -60,6 +67,7 @@ export interface PlatformBridge {
   deleteCompetition(id: string): Promise<SaveResult>;
   exportBackup(jsonContent: string, suggestedFileName: string): Promise<SaveResult>;
   exportImage(blob: Blob, suggestedFileName: string): Promise<SaveResult>;
+  savePngImage(defaultFileName: string, pngDataUrl: string): Promise<PngSaveResult>;
   getStorageInfo?: () => Promise<StorageInfo>;
   chooseStorageDirectory?: () => Promise<StorageChangeResult>;
   resetStorageDirectory?: () => Promise<StorageChangeResult>;

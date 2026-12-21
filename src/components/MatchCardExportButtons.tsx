@@ -3,6 +3,7 @@ import { MatchCardData, buildMatchCardFileName } from '../lib/matchCard';
 import {
   MatchCardLabels,
   copyMatchCardToClipboard,
+  renderMatchCardToCanvas,
   renderMatchCardToPngBlob,
 } from '../lib/matchCardCanvas';
 import { getPlatformBridge } from '../platform';
@@ -76,11 +77,19 @@ const MatchCardExportButtons: React.FC<MatchCardExportButtonsProps> = ({
     if (busyAction) return;
     setBusyAction('save');
     try {
-      const blob = await renderMatchCardToPngBlob(data, labels);
+      const canvas = renderMatchCardToCanvas(data, labels);
+      const dataUrl = canvas.toDataURL('image/png');
       const fileName = buildMatchCardFileName(data.playedAtIso, data.modeLabel);
-      const res = await getPlatformBridge().exportImage(blob, fileName);
-      if (res.ok) {
-        showFeedback({ kind: 'success', message: t('matchCard.savedToast') });
+      const res = await getPlatformBridge().savePngImage(fileName, dataUrl);
+      if (res.cancelled) {
+        showFeedback({ kind: 'info', message: t('comp.exportCancelled') });
+      } else if (res.ok) {
+        showFeedback({
+          kind: 'success',
+          message: res.filePath
+            ? t('comp.savedToPath', { path: res.filePath })
+            : t('matchCard.savedToast'),
+        });
       } else {
         showFeedback({ kind: 'error', message: res.error || t('matchCard.exportError') });
       }

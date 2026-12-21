@@ -698,6 +698,16 @@ export const de: Record<TranslationKey, string> = {
   'comp.deleteTitle': 'Eintrag löschen?',
   'comp.deleteMessage': '„{title}“ wird dauerhaft aus dem Speicher entfernt.',
   'comp.deleteBtn': 'Löschen',
+  'comp.exportPng': 'Als PNG exportieren',
+  'comp.exportTitle': 'Broadcast-PNG-Export',
+  'comp.savedToPath': 'Gespeichert unter: {path}',
+  'comp.statusLive': 'Live',
+  'comp.statusFinal': 'Endergebnis',
+  'comp.highlightLeader': 'Tabellenführer',
+  'comp.highlightBestAvg': 'Bester Ø',
+  'comp.highlightBestMpr': 'Bester MPR',
+  'comp.highlightMatches': 'Spiele',
+  'comp.exportCancelled': 'Export abgebrochen.',
 
   // Match Card Export
   'matchCard.savePng': 'Als PNG speichern',

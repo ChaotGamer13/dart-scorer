@@ -28,6 +28,7 @@ import { isTauriRuntime } from './runtime';
 import {
   BackupCreateResult,
   PlatformBridge,
+  PngSaveResult,
   SaveResult,
   StorageChangeResult,
   StorageInfo,
@@ -234,19 +235,54 @@ export const tauriBridge: PlatformBridge = {
 
   async exportImage(blob: Blob, suggestedFileName: string): Promise<SaveResult> {
     try {
-      // Uses WebView native download/save flow without adding Rust commands or fs/dialog capabilities.
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = suggestedFileName;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-      return { ok: true };
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (typeof reader.result === 'string') {
+            resolve(reader.result);
+          } else {
+            reject(new Error('Invalid PNG data URL'));
+          }
+        };
+        reader.onerror = () => reject(new Error('Failed to read PNG blob'));
+        reader.readAsDataURL(blob);
+      });
+      const res = await this.savePngImage(suggestedFileName, dataUrl);
+      if (res.cancelled) {
+        return { ok: true };
+      }
+      return { ok: res.ok, error: res.error };
     } catch (error) {
       console.error('Failed to export PNG image in desktop webview', error);
       return { ok: false, error: 'Bilddatei konnte nicht gespeichert werden.' };
+    }
+  },
+
+  async savePngImage(defaultFileName: string, pngDataUrl: string): Promise<PngSaveResult> {
+    if (typeof pngDataUrl !== 'string' || !pngDataUrl.startsWith('data:image/png;base64,')) {
+      return { ok: false, error: 'Ungültige PNG-Bilddaten.' };
+    }
+    const safeName =
+      defaultFileName
+        .replace(/[^a-zA-Z0-9._-]/g, '-')
+        .replace(/\.{2,}/g, '.')
+        .slice(0, 100) || 'dart-scorer-export.png';
+    const finalName = safeName.toLowerCase().endsWith('.png') ? safeName : `${safeName}.png`;
+
+    try {
+      const savedPath = await invoke<string | null>('save_png_file', {
+        defaultFileName: finalName,
+        base64Data: pngDataUrl,
+      });
+      if (!savedPath) {
+        return { ok: true, cancelled: true };
+      }
+      return { ok: true, filePath: savedPath };
+    } catch (error) {
+      return {
+        ok: false,
+        error: typeof error === 'string' ? error : 'PNG-Datei konnte nicht gespeichert werden.',
+      };
     }
   },
 

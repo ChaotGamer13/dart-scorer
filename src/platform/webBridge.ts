@@ -16,7 +16,7 @@ import {
   MAX_WEB_COMPETITIONS,
   sanitizeCompetitionRecord,
 } from '../lib/competitions';
-import { PlatformBridge, SaveResult } from './PlatformBridge';
+import { PlatformBridge, PngSaveResult, SaveResult } from './PlatformBridge';
 
 const MAX_WEB_MATCHES = 500;
 
@@ -163,6 +163,39 @@ export const webBridge: PlatformBridge = {
       return { ok: true };
     } catch (error) {
       console.error('Failed to export PNG image', error);
+      return { ok: false, error: 'Bilddatei konnte nicht gespeichert werden.' };
+    }
+  },
+  async savePngImage(defaultFileName: string, pngDataUrl: string): Promise<PngSaveResult> {
+    if (typeof pngDataUrl !== 'string' || !pngDataUrl.startsWith('data:image/png;base64,')) {
+      return { ok: false, error: 'Ungültige PNG-Bilddaten.' };
+    }
+    const safeName =
+      defaultFileName
+        .replace(/[^a-zA-Z0-9._-]/g, '-')
+        .replace(/\.{2,}/g, '.')
+        .slice(0, 100) || 'dart-scorer-export.png';
+    const finalName = safeName.toLowerCase().endsWith('.png') ? safeName : `${safeName}.png`;
+
+    try {
+      const base64 = pngDataUrl.slice('data:image/png;base64,'.length);
+      const binary = atob(base64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      const blob = new Blob([bytes], { type: 'image/png' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = finalName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      return { ok: true, filePath: finalName };
+    } catch (error) {
+      console.error('Failed to save PNG image in web browser', error);
       return { ok: false, error: 'Bilddatei konnte nicht gespeichert werden.' };
     }
   },
