@@ -1,6 +1,6 @@
 # ARCHITECTURE & RULES (Dart Scorer Pro)
 
-Verbindliche technische Leitplanken für den Projektstand **`v0.4.0`** (insbesondere für KI-Agenten und neue Mitwirkende).
+Verbindliche technische Leitplanken für den Projektstand **`v0.5.0`** (insbesondere für KI-Agenten und neue Mitwirkende).
 
 > **Verwandte Dokumente:** Siehe [`ARCHITECTURE.md`](ARCHITECTURE.md) für die Architektur-Übersicht und den Datenfluss, [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) für den Verhaltenskodex, [`DOCS_REVIEW_CHECKLIST.md`](DOCS_REVIEW_CHECKLIST.md) für das verbindliche Release-/Milestone-Doku-Gate, [`ROADMAP.md`](ROADMAP.md) für geplante Milestones und [`README.md`](README.md) für den Schnellstart.
 
@@ -75,36 +75,40 @@ Dart Scorer Pro liefert aus **einer** React 19 / TypeScript (Strict) / Tailwind 
 ## 4. Zentrale Dart-Regel-Engines & Pflicht-Tests
 
 ### Reine TypeScript-Engines (`src/lib/`, ohne React-/DOM-Abhängigkeiten)
-- **Match- & Party-Modi:** `x01Engine.ts`, `checkout.ts`, `botEngine.ts`, `cricketEngine.ts`, `cricketBotEngine.ts`, `aroundTheClockEngine.ts`, `shanghaiEngine.ts`, `killerEngine.ts`, `halveItEngine.ts`
+- **Match- & Party-Modi:** `x01Engine.ts`, `checkout.ts`, `botEngine.ts`, `cricketEngine.ts`, `cricketBotEngine.ts`, `visitHistory.ts`, `aroundTheClockEngine.ts`, `shanghaiEngine.ts`, `killerEngine.ts`, `halveItEngine.ts`
 - **Solo-Training:** `checkoutTrainerEngine.ts`, `bobs27Engine.ts`, `jdcChallengeEngine.ts`, `customSegmentEngine.ts`
 - **Turnier & Liga:** `tournamentEngine.ts`, `leagueEngine.ts`, `playerOrder.ts`
-- **Statistik & Export:** `statsEngine.ts`, `dartboardStats.ts`, `matchCard.ts`, `matchCardCanvas.ts` *(Canvas-Rendering für PNG-Export)*
+- **Statistik & Export:** `statsEngine.ts`, `dartboardStats.ts`, `dartboardGeometry.ts`, `matchCard.ts`, `matchCardCanvas.ts` *(Canvas-Rendering für PNG-Export)*
 - **UX, Audio & System:** `constants.ts`, `keybindings.ts`, `playerProfileMeta.ts`, `scoreboard.ts`, `sounds.ts`, `storage.ts`
 
-### Tests (Stand `v0.4.0`: 22 Vitest-Suiten / 178 Unit-Tests, 4 Playwright-E2E-Specs & 9 Rust/SQLite-Tests)
+### Tests (Stand `v0.5.0`: 26 Vitest-Suiten / 213 Unit-Tests, 4 Playwright-E2E-Specs & 9 Rust/SQLite-Tests)
 - **Frontend (`src/lib/__tests__/`):**
   1. `aroundTheClockEngine.test.ts` (5 Tests)
   2. `bobs27Engine.test.ts` (7 Tests)
   3. `checkoutTrainerEngine.test.ts` (4 Tests)
   4. `cricketBotEngine.test.ts` (5 Tests)
   5. `customSegmentEngine.test.ts` (8 Tests)
-  6. `dartboardStats.test.ts` (6 Tests)
-  7. `engines.test.ts` (29 Tests)
-  8. `halveItEngine.test.ts` (4 Tests)
-  9. `i18n.test.ts` (16 Tests)
-  10. `jdcChallengeEngine.test.ts` (5 Tests)
-  11. `keybindingsAndProfiles.test.ts` (10 Tests)
-  12. `killerEngine.test.ts` (5 Tests)
-  13. `leagueEngine.test.ts` (5 Tests)
-  14. `matchCard.test.ts` (12 Tests)
-  15. `playerOrder.test.ts` (3 Tests)
-  16. `redoStack.test.ts` (13 Tests)
-  17. `scoreboard.test.ts` (14 Tests)
-  18. `shanghaiEngine.test.ts` (5 Tests)
-  19. `statsEngine.test.ts` (8 Tests)
-  20. `storage.test.ts` (5 Tests)
-  21. `tournamentEngine.test.ts` (7 Tests)
-  22. `updater.test.ts` (2 Tests)
+  6. `dartboardGeometry.test.ts` (6 Tests)
+  7. `dartboardStats.test.ts` (6 Tests)
+  8. `engines.test.ts` (29 Tests)
+  9. `halveItEngine.test.ts` (4 Tests)
+  10. `i18n.test.ts` (16 Tests)
+  11. `jdcChallengeEngine.test.ts` (5 Tests)
+  12. `keybindingsAndProfiles.test.ts` (10 Tests)
+  13. `killerEngine.test.ts` (5 Tests)
+  14. `leagueEngine.test.ts` (5 Tests)
+  15. `matchCard.test.ts` (12 Tests)
+  16. `playerOrder.test.ts` (3 Tests)
+  17. `redoStack.test.ts` (13 Tests)
+  18. `scoreboard.test.ts` (14 Tests)
+  19. `shanghaiEngine.test.ts` (5 Tests)
+  20. `statsEngine.test.ts` (8 Tests)
+  21. `storage.test.ts` (5 Tests)
+  22. `teamMode.test.ts` (9 Tests)
+  23. `tournamentEngine.test.ts` (7 Tests)
+  24. `updater.test.ts` (2 Tests)
+  25. `visitHistory.test.ts` (10 Tests)
+  26. `x01Handicap.test.ts` (10 Tests)
 - **Playwright E2E (`e2e/`, Web/PWA Target, isoliert via [`vitest.config.ts`](vitest.config.ts)):**
   - `x01-undo-redo.spec.ts`, `cricket.spec.ts`, `match-resume.spec.ts`, `profiles-settings.spec.ts` (Konfiguration in [`playwright.config.ts`](playwright.config.ts)).
 - **Rust / SQLite:** 9 `#[cfg(test)]`-Tests in [`src-tauri/src/storage.rs`](src-tauri/src/storage.rs) (inkl. Fresh Install `v0.3`, Migration `v0.1 → v0.3`, `v0.2 → v0.3`, Idempotenz & `PRAGMA integrity_check`-Korruptionserkennung).
@@ -129,6 +133,7 @@ Dart Scorer Pro liefert aus **einer** React 19 / TypeScript (Strict) / Tailwind 
 
 | Version | Datum | Änderung |
 | :--- | :--- | :--- |
+| `v0.5.0` | 2026-12-21 | Release-Vorbereitung `v0.5.0`: X01-Handicap (`101–1001`), 2v2-Team-Modus für X01 & Cricket (`A1 → B1 → A2 → B2`), Aufnahme-Verlauf & 1-Runden-Direktkorrektur (`visitHistory.ts`), interaktives SVG-Dartboard (`dartboardGeometry.ts`, `InteractiveDartboard.tsx`, Touch-Zoom-Lupe) sowie 26 Vitest-Suiten (213 Unit-Tests). |
 | `v0.4.0` | 2026-12-21 | Release-Vorbereitung `v0.4.0`: SQLite-Integritätsprüfung (`PRAGMA integrity_check`) & `v0.1→v0.2→v0.3`-Migrationen (9 Rust-Tests), Playwright-E2E-Smoke-Tests (4 Specs), GitHub Actions CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) & automatisierte Release Notes ([`.github/release.yml`](.github/release.yml)). |
 | `v0.3.0` | 2026-12-21 | Synchronisation auf den echten Codebasis-Stand von `v0.3.0`: Dual-Target-Architektur, vollständiger `PlatformBridge`-Vertrag, beide Capability-Dateien (`default.json` & `main-window.json`), aktuelle CSP inkl. Updater-Hosts, alle 18 Screens, No-Scroll-Layout (`100dvh`), Multi-Step-Undo/Redo, Zweitmonitor-TV-Scoreboard-Sync, i18n EN/DE, Web-Audio-Synthesizer sowie alle 22 Vitest-Testsuites (178 Tests). |
 | `v0.2.x` | — | Ursprüngliche Fassung der verbindlichen Leitplanken. |

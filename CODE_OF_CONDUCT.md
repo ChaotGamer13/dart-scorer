@@ -87,5 +87,6 @@ Community Impact Guidelines were inspired by [Mozilla's code of conduct enforcem
 
 | Version | Date | Change |
 | :--- | :--- | :--- |
+| `v0.5.0` | 2026-12-21 | Reviewed for `v0.5.0` release gate — no changes required. |
 | `v0.3.0` | 2026-12-21 | Translated to English (Contributor Covenant v2.1) to match the repository language and added cross-links to `ARCHITECTURE.md`, `ARCHITECTURE_AND_RULES.md`, and `ROADMAP.md`. |
 | `v0.3.0` | 2026-12-20 | Initial `CODE_OF_CONDUCT.md` (Contributor Covenant v2.1, German). |

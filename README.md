@@ -1,4 +1,4 @@
-[![CI](https://github.com/ChaotGamer13/dart-scorer/actions/workflows/ci.yml/badge.svg)](https://github.com/ChaotGamer13/dart-scorer/actions/workflows/ci.yml) ![Version](https://img.shields.io/badge/Version-0.4.0-1F8A4C?style=flat-square) ![React](https://img.shields.io/badge/React-19-149ECA?style=flat-square&logo=react&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6?style=flat-square&logo=typescript&logoColor=white) ![Tauri](https://img.shields.io/badge/Tauri-v2-24C8DB?style=flat-square&logo=tauri&logoColor=white) ![SQLite](https://img.shields.io/badge/SQLite-WAL_Local_First-003B57?style=flat-square&logo=sqlite&logoColor=white) ![PWA](https://img.shields.io/badge/PWA-Offline_Ready-1F8A4C?style=flat-square) ![Tests](https://img.shields.io/badge/Tests-178_unit_+_4_E2E-1F8A4C?style=flat-square)
+[![CI](https://github.com/ChaotGamer13/dart-scorer/actions/workflows/ci.yml/badge.svg)](https://github.com/ChaotGamer13/dart-scorer/actions/workflows/ci.yml) ![Version](https://img.shields.io/badge/Version-0.5.0-1F8A4C?style=flat-square) ![React](https://img.shields.io/badge/React-19-149ECA?style=flat-square&logo=react&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6?style=flat-square&logo=typescript&logoColor=white) ![Tauri](https://img.shields.io/badge/Tauri-v2-24C8DB?style=flat-square&logo=tauri&logoColor=white) ![SQLite](https://img.shields.io/badge/SQLite-WAL_Local_First-003B57?style=flat-square&logo=sqlite&logoColor=white) ![PWA](https://img.shields.io/badge/PWA-Offline_Ready-1F8A4C?style=flat-square) ![Tests](https://img.shields.io/badge/Tests-213_unit_+_4_E2E-1F8A4C?style=flat-square)
 
 # Dart Scorer Pro
 
@@ -17,15 +17,17 @@ All platform interactions go through `PlatformBridge` ([`src/platform/PlatformBr
 
 ---
 
-## Key Features (`v0.4.0`)
+## Key Features (`v0.5.0`)
 
 ### Match & Party Modes
 - **X01 (`101` – `701`):**
   - Single Leg, Best of 3/5/7, plus **Sets & Legs** play with automatic starter rotation.
+  - **Custom Starting Scores / Handicap (`101–1001`):** Optional per-player or per-team starting scores with quick step buttons (`-100`, `-50`, `+50`, `+100`), strict validation, individual leg/set resets, TV scoreboard badges, and PNG match-card badges.
+  - **2v2 Teams / Doubles Mode:** Strict PDC alternating throw rotation (`A1 → B1 → A2 → B2`), shared team score/legs/sets, separate individual averages & First-9 stats, full Bot support, and synced TV scoreboard / PNG match cards.
   - Straight-In or Double-In; Straight-Out, Double-Out, or Master-Out.
   - Mode-aware 1-to-3-dart **Checkout Solver** (`2–180`) with Double-In support.
   - **X01 Training Bot** with configurable target average, Double-In logic, setup leaves, and explicit bust events.
-- **Cricket:** Standard and Cut-Throat (`20`–`15` + `Bull`), accurate MPR (ignoring dead marks), plus a **Cricket Training Bot**.
+- **Cricket:** Standard and Cut-Throat (`20`–`15` + `Bull`), accurate MPR (ignoring dead marks), **2v2 Teams / Doubles Mode** (shared marks & team points, no Cut-Throat double-charging, individual MPR), plus a **Cricket Training Bot**.
 - **Around the Clock:** `All`, `Singles`, `Doubles`, `Triples`, and optional Fast-Track mode.
 - **Shanghai:** `1–7 (Classic)` and `15–20 (High)` with instant Shanghai win detection.
 - **Killer:** `3–6` players, configurable lives (`3` / `5`), random or manual unique target numbers.
@@ -42,7 +44,11 @@ All platform interactions go through `PlatformBridge` ([`src/platform/PlatformBr
 - **Round-Robin League (`3`–`6` players):** Fair circle-method scheduling with optional double round-robin, automatic standings (`Pts`, `W`/`L`, `Legs`, `Diff`), and TV scoreboard support.
 
 ### Controls, TV Scoreboard & UX
-- **Dual Input Modes:** Single-dart keypad (`Single`, `Double`, `Triple`, `Bull`, `Miss` with Triple-Bull lock) and fast 3-dart visit total keypad (`0–180`) with impossible-score validation.
+- **Triple Input Modes:**
+  - Single-dart keypad (`Single`, `Double`, `Triple`, `Bull`, `Miss` with Triple-Bull lock).
+  - Fast 3-dart visit total keypad (`0–180`) with impossible-score validation.
+  - **Interactive SVG Dartboard (`board`):** Exact polar hit-testing (`dartboardGeometry.ts`), live segment highlight, numbered pins for the current 3-dart visit, and a **Touch/Pen Zoom Loupe** (2.4× magnified offset crosshair with live label).
+- **Visit History & 1-Round Safe Correction:** Interactive history drawer for X01 & Cricket (incl. 2v2 teams) showing the current leg's visits, Undo/Redo counts, time-travel jump, and inline visit correction with full re-simulation (strictly locked to max 1 complete round in the active leg).
 - **Multi-Step Undo / Redo:** Snapshot-based Undo & Redo (`MAX_UNDO_HISTORY = 150`) reverting throws, busts, and round/leg transitions cleanly.
 - **Customizable Keyboard Shortcuts:** Rebindable actions (`single`, `double`, `triple`, `bull`, `miss`, `undo`, `redo`) with a built-in **USB Numpad Preset** (`+` Double, `*` Triple, `-` Undo). Default keys: `S`/`D`/`T`/`B`/`M`, `0–9` + `Enter`, `Ctrl+Z` (Undo), `Ctrl+Y` (Redo), `F11` (Fullscreen), `Esc` (Back / close modal).
 - **Second-Monitor TV Scoreboard (Desktop):** Dedicated live window (`/?view=scoreboard`) synchronized via `PlatformBridge` events with runtime payload validation (`validateScoreboardState`).
@@ -61,7 +67,7 @@ All platform interactions go through `PlatformBridge` ([`src/platform/PlatformBr
 | **Database (Desktop)** | **SQLite** via `rusqlite` (bundled, `WAL`, `VACUUM INTO` backups) |
 | **Build Tool** | Vite 6 (Dual-target: Web/PWA & `--mode desktop`) |
 | **Audio** | Native Web Audio API (synthesized tones) |
-| **Testing** | Vitest (`22` suites, `178` unit tests) + Playwright E2E (`4` specs) + Rust/SQLite integrity & migration tests |
+| **Testing** | Vitest (`26` suites, `213` unit tests) + Playwright E2E (`4` specs) + Rust/SQLite integrity & migration tests |
 | **Persistence (Web)** | Browser `localStorage` + JSON Export/Import |
 
 ---
@@ -85,7 +91,7 @@ npm run desktop:dev    # Launch native Tauri v2 desktop app in dev mode
 ### Verification & Production Builds
 ```bash
 npm run typecheck      # Strict TypeScript check (tsc --noEmit)
-npm test               # Run Vitest unit tests (22 suites, 178 tests)
+npm test               # Run Vitest unit tests (26 suites, 213 tests)
 npm run test:e2e       # Run Playwright E2E smoke tests (4 specs, Web/PWA)
 npm run build          # Build Web & offline PWA bundle into dist/
 npm run build:desktop  # Build desktop frontend without Service Worker
@@ -114,7 +120,7 @@ dart-scorer/
 │   ├── hooks/                      # Game, profile, i18n, platform, wake-lock & undo hooks
 │   ├── i18n/                       # Synchronized EN / DE translations
 │   ├── lib/                        # Pure TS engines (match, training, tournament, stats, audio)
-│   │   └── __tests__/              # Vitest unit tests (22 suites, 178 tests)
+│   │   └── __tests__/              # Vitest unit tests (26 suites, 213 tests)
 │   ├── platform/                   # PlatformBridge, tauriBridge, webBridge, runtime
 │   └── screens/                    # 18 screens (menus, setup, match, training, stats, TV)
 ├── src-tauri/
@@ -123,14 +129,14 @@ dart-scorer/
 │   ├── src/
 │   │   ├── main.rs                 # Typed IPC commands & plugins
 │   │   └── storage.rs              # SQLite WAL manager, limits, backups & restore
-│   ├── Cargo.toml                  # Rust dependencies (v0.4.0)
+│   ├── Cargo.toml                  # Rust dependencies (v0.5.0)
 │   └── tauri.conf.json             # Window config, strict CSP & updater config
 ├── ARCHITECTURE.md                 # System architecture, data flow & contributor guide
 ├── ARCHITECTURE_AND_RULES.md       # Binding guardrails, security limits & mandatory checks
 ├── CODE_OF_CONDUCT.md              # Contributor Covenant v2.1 (English)
 ├── DOCS_REVIEW_CHECKLIST.md        # Recurring release/milestone documentation gate
 ├── ROADMAP.md                      # Project roadmap
-├── package.json                    # Scripts & dependencies (v0.4.0)
+├── package.json                    # Scripts & dependencies (v0.5.0)
 ├── playwright.config.ts            # Playwright E2E config (Web/PWA, 1280×800)
 ├── vite.config.ts                  # Dual-target Vite configuration
 └── vitest.config.ts                # Isolated Vitest configuration (excludes e2e/)
