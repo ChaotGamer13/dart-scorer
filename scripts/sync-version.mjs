@@ -11,7 +11,7 @@ export function normalizeAndValidateVersion(raw) {
   }
   const clean = raw.trim().replace(/^v/i, '');
   if (!clean || !SEMVER_REGEX.test(clean)) {
-    throw new Error(`Invalid SemVer version: "${raw}". Expected e.g. 0.6.0 or 0.6.0-beta.1`);
+    throw new Error(`Invalid SemVer version: "${raw}". Expected e.g. 0.6.0 or 0.6.0-1`);
   }
   return clean;
 }
@@ -66,7 +66,7 @@ const isCli =
 if (isCli) {
   const input = process.argv[2];
   if (!input) {
-    console.error('Usage: npm run version:sync -- <version> (e.g. 0.6.0-beta.1)');
+    console.error('Usage: npm run version:sync -- <version> (e.g. 0.6.0-1)');
     process.exit(1);
   }
   try {
