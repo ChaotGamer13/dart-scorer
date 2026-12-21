@@ -164,7 +164,12 @@ cargo test --manifest-path src-tauri/Cargo.toml
 cargo check --manifest-path src-tauri/Cargo.toml
 ```
 
-### CI / Release Pipeline ([`.github/workflows/release.yml`](.github/workflows/release.yml))
+### CI Pipeline ([`.github/workflows/ci.yml`](.github/workflows/ci.yml))
+- Triggered on `push` to `main` / `feat/**` and on `pull_request` to `main` with `concurrency` (`cancel-in-progress: true`).
+- **`frontend-and-e2e` (`ubuntu-latest`):** Runs `npm ci`, `npm run typecheck`, `npm test`, `npm run build:desktop`, `npm run build`, installs Playwright Chromium, executes `npm run test:e2e`, and uploads `playwright-report/` on failure.
+- **`rust-and-sqlite` (`windows-latest`):** Runs `cargo check` and `cargo test` for `src-tauri/Cargo.toml` (including SQLite integrity and migration tests).
+
+### Release Pipeline ([`.github/workflows/release.yml`](.github/workflows/release.yml))
 1. Triggered on pushing a Git tag matching `v*`.
 2. Runs on `windows-latest` with Node.js `22` and Rust `stable` (with `swatinem/rust-cache`).
 3. Installs dependencies via `npm ci`, then runs `npm run typecheck` and `npm test`.
