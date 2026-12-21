@@ -638,4 +638,11 @@ describe('i18n helpers & persistence', () => {
     expect(translate('en', 'profiles.winsShort')).toBe('W');
     expect(translate('de', 'profiles.winsShort')).toBe('S');
   });
+
+  it('provides EN and DE translations for in-match Last Turn and Checkout labels', () => {
+    expect(translate('en', 'game.lastTurn')).toBe('Last Turn');
+    expect(translate('de', 'game.lastTurn')).toBe('Letzter Zug');
+    expect(translate('en', 'game.checkoutRoute')).toBe('Checkout');
+    expect(translate('de', 'game.checkoutRoute')).toBe('Finish-Weg');
+  });
 });

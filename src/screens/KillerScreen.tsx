@@ -119,7 +119,7 @@ const KillerScreen: React.FC<KillerScreenProps> = ({
   }
 
   return (
-    <div className="h-[100dvh] max-h-[100dvh] overflow-hidden flex flex-col bg-canvas text-ink p-2 sm:p-3 gap-2 safe-area">
+    <div className="h-[100dvh] max-h-[100dvh] overflow-hidden flex flex-col bg-canvas text-ink p-3 lg:p-4 gap-3 lg:gap-4 safe-area">
       {/* Compact Header */}
       <header className="flex-none flex items-center justify-between gap-2 border-b border-line pb-2">
         <div className="flex items-center gap-2 min-w-0">

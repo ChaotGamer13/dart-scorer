@@ -196,6 +196,8 @@ export const de: Record<TranslationKey, string> = {
   'game.visit': 'Aufnahme',
   'game.remaining': 'Rest',
   'game.recentVisits': 'Letzte Aufnahmen',
+  'game.lastTurn': 'Letzter Zug',
+  'game.checkoutRoute': 'Finish-Weg',
   'game.noVisitsYet': 'Noch keine Aufnahmen',
   'game.awake': 'Wach',
   'game.awakeTitle': 'Display bleibt aktiv (Screen Wake Lock)',

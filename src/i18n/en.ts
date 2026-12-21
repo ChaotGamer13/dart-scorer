@@ -194,6 +194,8 @@ export const en = {
   'game.visit': 'Visit',
   'game.remaining': 'Remaining',
   'game.recentVisits': 'Recent Visits',
+  'game.lastTurn': 'Last Turn',
+  'game.checkoutRoute': 'Checkout',
   'game.noVisitsYet': 'No visits yet',
   'game.awake': 'Awake',
   'game.awakeTitle': 'Screen stays awake (Screen Wake Lock)',

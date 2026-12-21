@@ -30,6 +30,7 @@ import VisitHistoryDrawer from '../components/VisitHistoryDrawer';
 import DartSlotBar from '../components/ui/DartSlotBar';
 import WakeLockIcon from '../components/ui/WakeLockIcon';
 import { getX01VisitHistory } from '../lib/visitHistory';
+import { formatLastTurnSummary, splitCheckoutPills } from '../lib/visitSummary';
 
 interface GameScreenProps {
   players: SpielerProfil[];
@@ -138,9 +139,15 @@ const GameScreen: React.FC<GameScreenProps> = ({
       ? ((currentPlayer.matchPointsScored / currentPlayer.matchDartsThrown) * 3).toFixed(1)
       : '0.0';
   const otherPlayers = gamePlayers.filter((p) => p.id !== currentPlayer.id);
+  const currentLastTurn = formatLastTurnSummary(
+    currentPlayer.lastVisitDisplay,
+    currentPlayer.lastVisitTotal
+  );
+  const checkoutPills = checkoutSuggestion ? splitCheckoutPills(checkoutSuggestion) : [];
+  const compactRecentVisits = visitHistoryEntries.slice(-3).reverse();
 
   return (
-    <div className="h-[100dvh] max-h-[100dvh] overflow-hidden flex flex-col bg-canvas text-ink p-2 sm:p-3 gap-2 safe-area">
+    <div className="h-[100dvh] max-h-[100dvh] overflow-hidden flex flex-col bg-canvas text-ink p-3 lg:p-4 gap-3 lg:gap-4 safe-area">
       {/* Compact Hardware Header Bar */}
       <header className="flex-none flex items-center justify-between gap-2 border-b border-line pb-2">
         <div className="flex items-center gap-2 min-w-0">
@@ -275,9 +282,9 @@ const GameScreen: React.FC<GameScreenProps> = ({
       </header>
 
       {/* Main Split Workspace (Zero-Scroll Desktop Widescreen + Compact Mobile Portrait/Landscape) */}
-      <div className="flex-grow min-h-0 flex flex-col lg:grid lg:grid-cols-12 gap-2">
-        {/* LEFT COLUMN (Desktop) / TOP STRIP (Mobile): Hero Score + Recent Visits + Live Stats */}
-        <section className="flex-none lg:col-span-5 flex flex-col gap-2 min-h-0">
+      <div className="flex-grow min-h-0 flex flex-col lg:grid lg:grid-cols-12 gap-3 lg:gap-4">
+        {/* LEFT COLUMN (Desktop) / TOP STRIP (Mobile): Hero Score + Opponents + Compact Recent Visits + Live Stats */}
+        <section className="flex-none lg:col-span-5 flex flex-col gap-3 min-h-0">
           {/* Mobile Compact Player Strip */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 lg:hidden">
             {gamePlayers.map((p, idx) => {
@@ -342,11 +349,11 @@ const GameScreen: React.FC<GameScreenProps> = ({
             })}
           </div>
 
-          {/* Desktop Redesigned Left Column: Active Player Hero -> Checkout -> Recent Visits -> Opponents -> Live Stats */}
-          <div className="hidden lg:flex lg:flex-col gap-2.5 flex-1 min-h-0 overflow-y-auto">
+          {/* Desktop Left Column: Active Player Hero (compact) -> Enlarged Opponents (flex-1) -> Compact Recent Visits */}
+          <div className="hidden lg:flex lg:flex-col gap-3 flex-1 min-h-0 overflow-hidden">
             {/* Active Player Hero Card */}
             <div
-              className="terminal-panel rounded-xl p-4 xl:p-5 border-l-4 flex flex-col gap-3 flex-1 min-h-0"
+              className="terminal-panel rounded-xl p-4 xl:p-5 border-l-4 flex flex-col gap-3 flex-none"
               style={{ borderLeftColor: currentAccentHex }}
             >
               {/* 1. Oben: Spielername, AT OCHE, Average & Legs/Sets */}
@@ -408,137 +415,204 @@ const GameScreen: React.FC<GameScreenProps> = ({
                 )}
               </div>
 
-              {/* 2. Mitte: Restpunktzahl (prominent) + Checkout-Weg */}
+              {/* 2. Mitte: Restpunktzahl (prominent) + kontrastreiche Checkout-Pills */}
               <div className="flex-none flex flex-col gap-2.5 border-t border-line pt-3">
-                <div>
-                  <p className="text-[10px] font-bold uppercase tracking-widest text-ink-muted">
-                    {t('game.remaining')}
-                  </p>
-                  <p className="text-[clamp(5rem,8.5vw,8.5rem)] font-black tracking-tight tabular-nums text-ink leading-none mt-0.5">
-                    {liveStats.remainingScore}
-                  </p>
+                <div className="flex items-end justify-between gap-3">
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-widest text-ink-muted">
+                      {t('game.remaining')}
+                    </p>
+                    <p className="text-[clamp(4.2rem,7.2vw,7.25rem)] font-black tracking-tight tabular-nums text-ink leading-none mt-0.5">
+                      {liveStats.remainingScore}
+                    </p>
+                  </div>
+
+                  {/* Prominent Last Turn Total Badge */}
+                  {currentLastTurn && (
+                    <div
+                      className={`shrink-0 rounded-xl border px-3.5 py-2 text-right tabular-nums ${
+                        currentLastTurn.isBust
+                          ? 'bg-board-red/15 border-board-red text-board-red'
+                          : currentLastTurn.isTon180
+                            ? 'bg-board-amber/20 border-board-amber text-board-amber'
+                            : 'bg-surface border-line-strong text-ink'
+                      }`}
+                    >
+                      <p className="text-[10px] font-extrabold uppercase tracking-wider opacity-85">
+                        {t('game.lastTurn')}
+                      </p>
+                      <p className="text-2xl xl:text-3xl font-black leading-none mt-0.5">
+                        {currentLastTurn.totalLabel}
+                      </p>
+                      {currentLastTurn.darts.length > 0 && (
+                        <p className="text-[11px] font-mono font-bold text-ink-muted mt-1">
+                          {currentLastTurn.darts.join(' · ')}
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
-                {checkoutSuggestion && (
-                  <div className="w-full px-4 py-2.5 rounded-lg bg-board-green/15 border-2 border-board-green text-board-green font-black text-lg xl:text-xl tabular-nums tracking-wide text-center">
-                    {checkoutSuggestion}
+
+                {checkoutPills.length > 0 && (
+                  <div className="w-full px-3.5 py-2.5 rounded-xl bg-board-green/15 border-2 border-board-green flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] font-black uppercase tracking-widest text-board-green shrink-0">
+                      {t('game.checkoutRoute')}
+                    </span>
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      {checkoutPills.map((dart, idx) => (
+                        <React.Fragment key={`${idx}-${dart}`}>
+                          {idx > 0 && (
+                            <span className="text-board-green font-black text-base" aria-hidden="true">
+                              ·
+                            </span>
+                          )}
+                          <span className="px-3 py-1 rounded-lg bg-board-green text-sisal font-black text-lg xl:text-xl tabular-nums tracking-wide shadow-sm">
+                            {dart}
+                          </span>
+                        </React.Fragment>
+                      ))}
+                    </div>
                   </div>
                 )}
               </div>
 
-              {/* 3. Unten (flex-1): Klar abgegrenzter Bereich für Recent Visits */}
-              <div className="flex-1 min-h-0 flex flex-col border-t border-line pt-3">
-                <p className="flex-none text-[10px] font-bold uppercase tracking-wider text-ink-muted mb-2">
-                  {t('game.recentVisits')}
-                </p>
-                <div className="flex-1 min-h-0 terminal-surface rounded-lg p-2.5 overflow-y-auto">
-                  {currentPlayer.lastVisitDisplay.length > 0 ? (
-                    <div className="flex flex-wrap content-start gap-2">
-                      {currentPlayer.lastVisitDisplay.map((v, i) => (
-                        <span
-                          key={`${i}-${v}`}
-                          className="px-3 py-1.5 rounded-md bg-panel border border-line font-mono text-sm font-black tabular-nums text-ink"
-                        >
-                          {v}
-                        </span>
-                      ))}
-                    </div>
+              {/* 3. Unten: Kompakte letzte Aufnahmen (2–3 Einträge + Verlaufs-Link) */}
+              <div className="flex-none border-t border-line pt-2.5 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 min-w-0 overflow-hidden">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-ink-muted shrink-0 mr-1">
+                    {t('game.recentVisits')}
+                  </span>
+                  {compactRecentVisits.length > 0 ? (
+                    compactRecentVisits.map((entry) => (
+                      <span
+                        key={entry.visitIndex}
+                        className={`px-2 py-0.5 rounded border font-mono text-[11px] font-black tabular-nums whitespace-nowrap ${
+                          entry.isBust
+                            ? 'bg-board-red/15 border-board-red/60 text-board-red'
+                            : entry.is180
+                              ? 'bg-board-amber/20 border-board-amber/60 text-board-amber'
+                              : 'bg-surface border-line text-ink'
+                        }`}
+                        title={`${entry.playerName}: ${entry.display.join(' · ')}`}
+                      >
+                        {entry.isBust ? 'BUST' : entry.totalScore}
+                      </span>
+                    ))
                   ) : (
-                    <div className="h-full flex items-center justify-center">
-                      <p className="text-xs font-medium text-ink-muted/70">
-                        {t('game.noVisitsYet')}
-                      </p>
-                    </div>
+                    <span className="text-[11px] text-ink-muted/70 truncate">
+                      {t('game.noVisitsYet')}
+                    </span>
                   )}
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setShowHistoryDrawer(true)}
+                  className="text-[10px] font-extrabold uppercase tracking-wider text-accent hover:underline shrink-0 cursor-pointer"
+                >
+                  {t('history.button')} ({visitHistoryEntries.length})
+                </button>
               </div>
             </div>
 
-            {/* Other Players Compact Strip (or Opposing Team in 2v2) */}
+            {/* Other Players Enlarged Cards (gets remaining vertical space for 2–3m readability) */}
             {isTeamMode && otherTeamStats ? (
-              <div className="rounded-lg border border-line bg-panel/70 border-l-2 border-l-accent px-3.5 py-2.5 flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-[10px] font-black uppercase px-1.5 py-0.5 rounded bg-surface border border-line text-ink-muted">
-                      {t('game.teamBadge')}
-                    </span>
-                    <span className="font-bold text-sm text-ink truncate">
-                      {otherTeamStats.teamName}
-                    </span>
-                    {isSetPlay ? (
-                      <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-surface border border-line tabular-nums text-accent shrink-0">
-                        S{otherTeamStats.setsWon} · L{otherTeamStats.legsWon}
+              <div className="flex-1 min-h-0 flex flex-col justify-center">
+                <div className="rounded-xl border border-line-strong/80 bg-panel border-l-4 border-l-accent px-4 xl:px-5 py-4 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] font-black uppercase px-2 py-0.5 rounded bg-surface border border-line text-ink-muted">
+                        {t('game.teamBadge')}
                       </span>
-                    ) : (
-                      config.legsToWin > 1 && (
-                        <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-surface border border-line tabular-nums text-accent">
-                          {otherTeamStats.legsWon}
+                      <span className="font-black text-lg xl:text-xl text-ink truncate">
+                        {otherTeamStats.teamName}
+                      </span>
+                      {isSetPlay ? (
+                        <span className="text-xs font-black px-2 py-0.5 rounded bg-surface border border-line tabular-nums text-accent shrink-0">
+                          S{otherTeamStats.setsWon} · L{otherTeamStats.legsWon}
                         </span>
-                      )
-                    )}
+                      ) : (
+                        config.legsToWin > 1 && (
+                          <span className="text-xs font-black px-2 py-0.5 rounded bg-surface border border-line tabular-nums text-accent">
+                            {otherTeamStats.legsWon}
+                          </span>
+                        )
+                      )}
+                    </div>
+                    <p className="text-xs xl:text-sm font-semibold text-ink-muted tabular-nums mt-1 truncate">
+                      {otherTeamStats.members.map((m) => m.name).join(' & ')} · {t('game.teamAvg')}{' '}
+                      {otherTeamStats.matchAverage.toFixed(1)}
+                      {isHandicapMatch ? ` · ${otherTeamStats.startingScore}` : ''}
+                    </p>
                   </div>
-                  <p className="text-[11px] text-ink-muted tabular-nums mt-0.5 truncate">
-                    {otherTeamStats.members.map((m) => m.name).join(' & ')} · {t('game.teamAvg')}{' '}
-                    {otherTeamStats.matchAverage.toFixed(1)}
-                    {isHandicapMatch ? ` · ${otherTeamStats.startingScore}` : ''}
-                  </p>
+                  <span className="font-black text-4xl xl:text-5xl tabular-nums text-ink leading-none">
+                    {otherTeamStats.score}
+                  </span>
                 </div>
-                <span className="font-black text-3xl tabular-nums text-ink/90 leading-none">
-                  {otherTeamStats.score}
-                </span>
               </div>
             ) : otherPlayers.length > 0 ? (
-              <div className="flex flex-col gap-1.5">
+              <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-y-auto">
                 {otherPlayers.map((p) => {
                   const origIdx = gamePlayers.findIndex((gp) => gp.id === p.id);
-                  const accentHex = PLAYER_ACCENT_COLORS[origIdx % PLAYER_ACCENT_COLORS.length];
+                  const accentHex = getPlayerDisplayColor(p, origIdx >= 0 ? origIdx : p.id);
                   const playerAvg =
                     p.matchDartsThrown > 0
                       ? ((p.matchPointsScored / p.matchDartsThrown) * 3).toFixed(1)
                       : '0.0';
+                  const lastTurn = formatLastTurnSummary(p.lastVisitDisplay, p.lastVisitTotal);
+
                   return (
                     <div
                       key={p.id}
-                      className="rounded-lg border border-line bg-panel/70 border-l-2 px-3.5 py-2.5 flex items-center justify-between gap-2"
+                      className="flex-1 min-h-[76px] max-h-[140px] rounded-xl border border-line-strong/80 bg-panel border-l-4 px-4 xl:px-5 py-3 flex items-center justify-between gap-3"
                       style={{ borderLeftColor: accentHex }}
                     >
                       <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-2">
                           <PlayerAvatar
                             icon={p.avatarIcon}
-                            color={getPlayerDisplayColor(p, p.id)}
-                            size="xs"
+                            color={accentHex}
+                            size="sm"
                           />
-                          <span className="font-bold text-sm text-ink-muted truncate">
+                          <span className="font-black text-lg xl:text-xl text-ink truncate leading-tight">
                             {p.name}
                           </span>
                           {isSetPlay ? (
-                            <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-surface border border-line tabular-nums text-accent shrink-0">
+                            <span className="text-xs font-black px-2 py-0.5 rounded bg-surface border border-line tabular-nums text-accent shrink-0">
                               S{p.setsWon ?? 0} · L{p.legsWon}
                             </span>
                           ) : (
                             config.legsToWin > 1 && (
-                              <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-surface border border-line tabular-nums text-accent">
-                                {p.legsWon}
+                              <span className="text-xs font-black px-2 py-0.5 rounded bg-surface border border-line tabular-nums text-accent">
+                                {t('game.legs')}: {p.legsWon}/{config.legsToWin}
                               </span>
                             )
                           )}
                         </div>
-                        <div className="text-[11px] text-ink-muted tabular-nums flex items-center gap-1.5 mt-0.5">
+                        <div className="text-xs xl:text-sm font-semibold text-ink-muted tabular-nums flex flex-wrap items-center gap-2 mt-1">
                           <span>Ø {playerAvg}</span>
                           <span>· {p.legDartsThrown}D</span>
                           {isHandicapMatch && (
-                            <span className="text-[10px] font-black text-accent">
+                            <span className="text-xs font-black text-accent">
                               · {getPlayerStartingScore(p, config.mode)}
                             </span>
                           )}
-                          {p.lastVisitDisplay.length > 0 && (
-                            <span className="truncate max-w-[140px]">
-                              · {p.lastVisitDisplay.join(' ')}
+                          {lastTurn && (
+                            <span
+                              className={`px-2 py-0.5 rounded font-black text-xs border ${
+                                lastTurn.isBust
+                                  ? 'bg-board-red/15 border-board-red/60 text-board-red'
+                                  : lastTurn.isTon180
+                                    ? 'bg-board-amber/20 border-board-amber/60 text-board-amber'
+                                    : 'bg-surface border-line text-ink'
+                              }`}
+                            >
+                              {lastTurn.totalLabel}
+                              {lastTurn.darts.length > 0 ? ` (${lastTurn.darts.join('·')})` : ''}
                             </span>
                           )}
                         </div>
                       </div>
-                      <span className="font-black text-3xl tabular-nums text-ink/90 leading-none">
+                      <span className="font-black text-4xl xl:text-5xl tabular-nums text-ink leading-none shrink-0">
                         {p.score}
                       </span>
                     </div>
@@ -555,9 +629,9 @@ const GameScreen: React.FC<GameScreenProps> = ({
         </section>
 
         {/* RIGHT COLUMN (Desktop) / MAIN AREA (Mobile): Active Oche Terminal + Keypad */}
-        <section className="flex-grow min-h-0 lg:col-span-7 flex flex-col gap-2">
+        <section className="flex-grow min-h-0 lg:col-span-7 flex flex-col gap-3">
           {/* Active Oche Readout Strip */}
-          <div className="flex-none terminal-panel rounded-lg px-3 py-2 sm:px-4 sm:py-2.5 flex items-center justify-between gap-3">
+          <div className="flex-none terminal-panel rounded-xl px-4 py-2.5 sm:px-5 sm:py-3 flex items-center justify-between gap-3">
             {isBotTurn ? (
               <div className="w-full py-2 flex items-center justify-between">
                 <span className="text-xs font-bold uppercase tracking-wider text-accent">
@@ -580,9 +654,16 @@ const GameScreen: React.FC<GameScreenProps> = ({
                     </p>
                   </div>
 
-                  {checkoutSuggestion && (
-                    <div className="px-2.5 py-1 rounded bg-board-green/15 border border-board-green text-board-green font-black text-xs sm:text-sm tabular-nums whitespace-nowrap">
-                      {checkoutSuggestion}
+                  {checkoutPills.length > 0 && (
+                    <div className="flex items-center gap-1.5">
+                      {checkoutPills.map((dart, idx) => (
+                        <span
+                          key={`strip-${idx}-${dart}`}
+                          className="px-2.5 py-1 rounded-md bg-board-green text-sisal font-black text-sm sm:text-base tabular-nums whitespace-nowrap shadow-sm"
+                        >
+                          {dart}
+                        </span>
+                      ))}
                     </div>
                   )}
                 </div>
