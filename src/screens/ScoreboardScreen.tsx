@@ -100,7 +100,11 @@ const ScoreboardScreen: React.FC = () => {
             <span className="ml-3 text-base font-bold uppercase tracking-wider text-ink-muted tabular-nums">
               {state.tournamentContext ? (
                 <span className="text-accent mr-2">
-                  {state.tournamentContext.tournamentName} · {state.tournamentContext.roundLabel} ·
+                  {state.tournamentContext.tournamentName} · {state.tournamentContext.roundLabel}
+                  {state.tournamentContext.distanceLabel
+                    ? ` (${state.tournamentContext.distanceLabel})`
+                    : ''}{' '}
+                  ·
                 </span>
               ) : null}
               {state.startMode}
@@ -121,7 +125,17 @@ const ScoreboardScreen: React.FC = () => {
           )}
           {state.mode === 'tournament' && (
             <span className="ml-3 text-base font-bold uppercase tracking-wider text-ink-muted tabular-nums">
-              {state.name} · {state.bracketSize} {t('profiles.games') === 'Games' ? 'Players' : 'Spieler'}
+              {state.name} · {state.formatLabel ?? `${state.bracketSize}`}
+              {state.teamMode ? (
+                <span className="ml-2 px-2 py-0.5 rounded bg-accent/20 border border-accent text-accent text-xs font-black tracking-wider align-middle">
+                  2v2
+                </span>
+              ) : null}
+              {state.finalFormatLabel ? (
+                <span className="ml-2 text-xs text-accent">
+                  ({t('tournament.final')}: {state.finalFormatLabel})
+                </span>
+              ) : null}
             </span>
           )}
           {state.mode === 'league' && (
@@ -131,6 +145,15 @@ const ScoreboardScreen: React.FC = () => {
           )}
           {state.mode === 'cricket' && (
             <span className="ml-3 text-base font-bold uppercase tracking-wider text-ink-muted">
+              {state.tournamentContext ? (
+                <span className="text-accent mr-2">
+                  {state.tournamentContext.tournamentName} · {state.tournamentContext.roundLabel}
+                  {state.tournamentContext.distanceLabel
+                    ? ` (${state.tournamentContext.distanceLabel})`
+                    : ''}{' '}
+                  ·
+                </span>
+              ) : null}
               Cricket · {state.variantLabel}
               {state.teamMode ? (
                 <span className="ml-2 px-2 py-0.5 rounded bg-accent/20 border border-accent text-accent text-xs font-black tracking-wider align-middle">
@@ -838,14 +861,42 @@ const ScoreboardScreen: React.FC = () => {
 
       {/* Tournament Bracket TV View */}
       {state.mode === 'tournament' && (
-        <div className="flex-grow min-h-0 flex flex-col gap-5">
+        <div className="flex-grow min-h-0 flex flex-col gap-4">
           {state.championName && (
-            <div className="flex-none rounded-2xl border-2 border-board-green bg-board-green/20 px-8 py-4 text-center">
-              <p className="text-sm font-black uppercase tracking-[0.25em] text-board-green">
-                {t('tournament.champion')}
-              </p>
-              <p className="text-5xl font-black text-ink mt-1">{state.championName}</p>
-            </div>
+            state.podium && (state.podium.secondName || state.podium.thirdName) ? (
+              <div className="flex-none rounded-2xl border-2 border-board-green bg-board-green/15 px-6 py-3">
+                <p className="text-xs font-black uppercase tracking-[0.25em] text-board-green text-center mb-2">
+                  {t('tournament.podium')}
+                </p>
+                <div className="grid grid-cols-3 gap-3 text-center">
+                  <div className="rounded-xl border border-board-amber/60 bg-board-amber/15 px-4 py-2">
+                    <p className="text-[11px] font-black uppercase text-board-amber">
+                      {t('tournament.place1')}
+                    </p>
+                    <p className="text-2xl font-black text-ink truncate">{state.podium.firstName ?? '—'}</p>
+                  </div>
+                  <div className="rounded-xl border border-line bg-panel px-4 py-2">
+                    <p className="text-[11px] font-black uppercase text-ink-muted">
+                      {t('tournament.place2')}
+                    </p>
+                    <p className="text-2xl font-black text-ink truncate">{state.podium.secondName ?? '—'}</p>
+                  </div>
+                  <div className="rounded-xl border border-accent/50 bg-accent/10 px-4 py-2">
+                    <p className="text-[11px] font-black uppercase text-accent">
+                      {t('tournament.place3')}
+                    </p>
+                    <p className="text-2xl font-black text-ink truncate">{state.podium.thirdName ?? '—'}</p>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="flex-none rounded-2xl border-2 border-board-green bg-board-green/20 px-8 py-4 text-center">
+                <p className="text-sm font-black uppercase tracking-[0.25em] text-board-green">
+                  {t('tournament.champion')}
+                </p>
+                <p className="text-5xl font-black text-ink mt-1">{state.championName}</p>
+              </div>
+            )
           )}
           <div
             className="flex-grow min-h-0 grid gap-5"
@@ -853,51 +904,115 @@ const ScoreboardScreen: React.FC = () => {
               gridTemplateColumns: `repeat(${state.rounds.length}, minmax(0, 1fr))`,
             }}
           >
-            {state.rounds.map((r, rIdx) => (
-              <div key={rIdx} className="flex flex-col gap-3 min-h-0">
-                <p className="text-lg font-black uppercase tracking-widest text-accent text-center border-b-2 border-line pb-2">
-                  {t(r.roundLabelKey as Parameters<typeof t>[0])}
-                </p>
-                <div className="flex-1 flex flex-col justify-around gap-3">
-                  {r.matches.map((m) => (
-                    <div
-                      key={m.id}
-                      className={`rounded-xl border-2 p-4 flex flex-col gap-1.5 ${
-                        m.isBye ? 'bg-panel/40 border-line/60 opacity-60' : 'terminal-panel border-line'
-                      }`}
-                    >
+            {state.rounds.map((r, rIdx) => {
+              const isFinalCol = rIdx === state.rounds.length - 1;
+              return (
+                <div key={rIdx} className="flex flex-col gap-3 min-h-0">
+                  <p className="text-lg font-black uppercase tracking-widest text-accent text-center border-b-2 border-line pb-2">
+                    {t(r.roundLabelKey as Parameters<typeof t>[0])}
+                  </p>
+                  <div className="flex-1 flex flex-col justify-around gap-3">
+                    {r.matches.map((m) => (
                       <div
-                        className={`flex items-center justify-between text-xl font-bold ${
-                          m.winnerName && m.winnerName === m.player1Name
-                            ? 'text-board-green font-black'
-                            : 'text-ink'
+                        key={m.id}
+                        className={`rounded-xl border-2 p-4 flex flex-col gap-1.5 ${
+                          m.isBye ? 'bg-panel/40 border-line/60 opacity-60' : 'terminal-panel border-line'
                         }`}
                       >
-                        <span className="truncate">{m.player1Name ?? t('tournament.tbd')}</span>
-                        {m.scoreLabel && m.winnerName === m.player1Name && (
-                          <span className="text-sm tabular-nums">{m.scoreLabel}</span>
-                        )}
+                        <div
+                          className={`flex items-center justify-between gap-2 text-xl font-bold ${
+                            m.winnerName && m.winnerName === m.player1Name
+                              ? 'text-board-green font-black'
+                              : 'text-ink'
+                          }`}
+                        >
+                          <span className="truncate flex items-center gap-1.5">
+                            {m.player1Seed ? (
+                              <span className="text-xs font-black px-1.5 py-0.5 rounded bg-surface border border-line text-ink-muted tabular-nums">
+                                #{m.player1Seed}
+                              </span>
+                            ) : null}
+                            <span className="truncate">{m.player1Name ?? t('tournament.tbd')}</span>
+                          </span>
+                          {m.scoreLabel && m.winnerName === m.player1Name && (
+                            <span className="text-sm tabular-nums">{m.scoreLabel}</span>
+                          )}
+                        </div>
+                        <div className="border-t border-line" />
+                        <div
+                          className={`flex items-center justify-between gap-2 text-xl font-bold ${
+                            m.winnerName && m.winnerName === m.player2Name
+                              ? 'text-board-green font-black'
+                              : 'text-ink'
+                          }`}
+                        >
+                          <span className="truncate flex items-center gap-1.5">
+                            {!m.isBye && m.player2Seed ? (
+                              <span className="text-xs font-black px-1.5 py-0.5 rounded bg-surface border border-line text-ink-muted tabular-nums">
+                                #{m.player2Seed}
+                              </span>
+                            ) : null}
+                            <span className="truncate">
+                              {m.isBye ? t('tournament.bye') : (m.player2Name ?? t('tournament.tbd'))}
+                            </span>
+                          </span>
+                          {m.scoreLabel && m.winnerName === m.player2Name && (
+                            <span className="text-sm tabular-nums">{m.scoreLabel}</span>
+                          )}
+                        </div>
                       </div>
-                      <div className="border-t border-line" />
-                      <div
-                        className={`flex items-center justify-between text-xl font-bold ${
-                          m.winnerName && m.winnerName === m.player2Name
-                            ? 'text-board-green font-black'
-                            : 'text-ink'
-                        }`}
-                      >
-                        <span className="truncate">
-                          {m.isBye ? t('tournament.bye') : (m.player2Name ?? t('tournament.tbd'))}
-                        </span>
-                        {m.scoreLabel && m.winnerName === m.player2Name && (
-                          <span className="text-sm tabular-nums">{m.scoreLabel}</span>
-                        )}
+                    ))}
+
+                    {isFinalCol && state.thirdPlaceMatch && (
+                      <div className="mt-2 pt-2 border-t border-dashed border-line">
+                        <p className="text-xs font-black uppercase tracking-widest text-ink-muted text-center mb-1.5">
+                          {t('tournament.thirdPlace')}
+                        </p>
+                        <div className="rounded-xl border-2 border-accent/50 terminal-panel p-4 flex flex-col gap-1.5">
+                          <div
+                            className={`flex items-center justify-between gap-2 text-xl font-bold ${
+                              state.thirdPlaceMatch.winnerName &&
+                              state.thirdPlaceMatch.winnerName === state.thirdPlaceMatch.player1Name
+                                ? 'text-board-green font-black'
+                                : 'text-ink'
+                            }`}
+                          >
+                            <span className="truncate">
+                              {state.thirdPlaceMatch.player1Name ?? t('tournament.tbd')}
+                            </span>
+                            {state.thirdPlaceMatch.scoreLabel &&
+                              state.thirdPlaceMatch.winnerName === state.thirdPlaceMatch.player1Name && (
+                                <span className="text-sm tabular-nums">
+                                  {state.thirdPlaceMatch.scoreLabel}
+                                </span>
+                              )}
+                          </div>
+                          <div className="border-t border-line" />
+                          <div
+                            className={`flex items-center justify-between gap-2 text-xl font-bold ${
+                              state.thirdPlaceMatch.winnerName &&
+                              state.thirdPlaceMatch.winnerName === state.thirdPlaceMatch.player2Name
+                                ? 'text-board-green font-black'
+                                : 'text-ink'
+                            }`}
+                          >
+                            <span className="truncate">
+                              {state.thirdPlaceMatch.player2Name ?? t('tournament.tbd')}
+                            </span>
+                            {state.thirdPlaceMatch.scoreLabel &&
+                              state.thirdPlaceMatch.winnerName === state.thirdPlaceMatch.player2Name && (
+                                <span className="text-sm tabular-nums">
+                                  {state.thirdPlaceMatch.scoreLabel}
+                                </span>
+                              )}
+                          </div>
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}

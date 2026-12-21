@@ -373,6 +373,67 @@ describe('scoreboard payloads & webBridge fallback', () => {
     expect(validateScoreboardState({ mode: 'tournament', name: 42 })).toBeNull();
   });
 
+  it('syncs extended tournament metadata, 3rd place match, podium, and cricket tournament context', () => {
+    const participants = [
+      { id: 1, name: 'Alice', average: 70 },
+      { id: 2, name: 'Bob', average: 60 },
+      { id: 3, name: 'Charlie', average: 50 },
+      { id: 4, name: 'Dana', average: 40 },
+    ];
+    let state = createTournamentState(
+      'Pro Cup',
+      participants,
+      {
+        mode: 501,
+        discipline: 'x01',
+        legsToWin: 2,
+        setsToWin: 1,
+        outMode: 'double',
+        inMode: 'straight',
+        useCustomFinalDistance: true,
+        finalSetsToWin: 2,
+        finalLegsToWin: 2,
+        seedingMode: 'average',
+        thirdPlaceMatch: true,
+      }
+    )!;
+    state = recordTournamentMatchWinner(state, state.rounds[0].matches[0].id, 1, '2–0');
+    state = recordTournamentMatchWinner(state, state.rounds[0].matches[1].id, 2, '2–1');
+    state = recordTournamentMatchWinner(state, state.thirdPlaceMatch!.id, 3, '1–0');
+    state = recordTournamentMatchWinner(state, state.rounds[1].matches[0].id, 1, '2–1');
+
+    const payload = buildTournamentScoreboardState(state);
+    const validated = validateScoreboardState(JSON.parse(JSON.stringify(payload)));
+    expect(validated?.mode).toBe('tournament');
+    if (validated?.mode === 'tournament') {
+      expect(validated.discipline).toBe('x01');
+      expect(validated.seedingMode).toBe('average');
+      expect(validated.thirdPlaceMatch?.winnerName).toBe('Charlie');
+      expect(validated.podium?.firstName).toBe('Alice');
+      expect(validated.podium?.secondName).toBe('Bob');
+      expect(validated.podium?.thirdName).toBe('Charlie');
+      expect(validated.rounds[0].matches[0].player1Seed).toBe(1);
+    }
+
+    // Cricket scoreboard with tournamentContext
+    const p1 = makePlayer(1, 'Alice');
+    const p2 = makePlayer(2, 'Bob');
+    const cricketCfg = { mode: 'cricket' as const, variant: 'standard' as const };
+    const cricketEngine = createInitialCricketState([p1, p2], cricketCfg);
+    const cricketPayload = buildCricketScoreboardState(cricketEngine, cricketCfg, {
+      tournamentName: 'Pro Cricket Open',
+      roundLabel: 'Final',
+      distanceLabel: 'Bo5 Legs',
+    });
+    const validatedCricket = validateScoreboardState(JSON.parse(JSON.stringify(cricketPayload)));
+    expect(validatedCricket?.mode).toBe('cricket');
+    if (validatedCricket?.mode === 'cricket') {
+      expect(validatedCricket.tournamentContext?.tournamentName).toBe('Pro Cricket Open');
+      expect(validatedCricket.tournamentContext?.roundLabel).toBe('Final');
+      expect(validatedCricket.tournamentContext?.distanceLabel).toBe('Bo5 Legs');
+    }
+  });
+
   it('builds and validates Round-Robin League scoreboard payloads', () => {
     const players = [
       { id: 1, name: 'Alice' },

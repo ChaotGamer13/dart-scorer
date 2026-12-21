@@ -18,7 +18,11 @@ import { createEmptyStats } from './lib/storage';
 import {
   TournamentMatch,
   TournamentState,
-  getRoundLabelKey,
+  buildTournamentMatchConfig,
+  findTournamentMatch,
+  formatTournamentDistanceLabel,
+  getMatchRoundLabelKey,
+  getTournamentMatchDistance,
   recordTournamentMatchWinner,
 } from './lib/tournamentEngine';
 import {
@@ -386,27 +390,48 @@ const App: React.FC = () => {
 
   const handleStartTournamentMatch = (match: TournamentMatch, tournament: TournamentState) => {
     if (!match.player1 || !match.player2) return;
-    const toProfile = (tp: { id: number; name: string }): SpielerProfil => {
+    const toProfile = (tp: { id: number; name: string; isBot?: boolean }): SpielerProfil => {
       const existing = players.find((p) => p.id === tp.id);
       if (existing) return existing;
-      return { id: tp.id, name: tp.name, statistiken: createEmptyStats() };
+      return {
+        id: tp.id,
+        name: tp.name,
+        ...(tp.isBot ? { isBot: true, botTargetAverage: 55, botTargetMpr: 2.0 } : {}),
+        statistiken: createEmptyStats(),
+      };
     };
-    const roundLabelKey = getRoundLabelKey(match.roundIndex, tournament.rounds.length);
+
+    const matchPlayers: SpielerProfil[] =
+      tournament.config.teamMode && match.player1.members && match.player2.members
+        ? [
+            toProfile(match.player1.members[0]),
+            toProfile(match.player2.members[0]),
+            toProfile(match.player1.members[1]),
+            toProfile(match.player2.members[1]),
+          ]
+        : [toProfile(match.player1), toProfile(match.player2)];
+
+    const matchConfig = buildTournamentMatchConfig(tournament, match);
+    const roundLabelKey = getMatchRoundLabelKey(tournament, match);
+    const distance = getTournamentMatchDistance(tournament, match);
+    const distanceLabel =
+      tournament.config.discipline === 'cricket'
+        ? tournament.config.cricketVariant === 'cutthroat'
+          ? 'Cut-Throat'
+          : 'Standard'
+        : formatTournamentDistanceLabel(distance.legsToWin, distance.setsToWin);
+
     activeMatchEpochRef.current += 1;
     setResumableMatch(null);
     updateSetting('activeTournament', { ...tournament, activeMatchId: match.id });
     setGameState({
-      players: [toProfile(match.player1), toProfile(match.player2)],
-      config: {
-        mode: tournament.config.mode,
-        legsToWin: tournament.config.legsToWin,
-        outMode: tournament.config.outMode,
-        inMode: tournament.config.inMode,
-      },
+      players: matchPlayers,
+      config: matchConfig,
       tournamentMatchId: match.id,
       tournamentContext: {
         tournamentName: tournament.name,
         roundLabel: t(roundLabelKey),
+        distanceLabel,
       },
     });
     setCurrentScreen('game');
@@ -459,14 +484,47 @@ const App: React.FC = () => {
     }
 
     if (active?.tournamentMatchId && settings.activeTournament) {
-      const winner = summary.find((s) => s.id === winnerId);
-      const loser = summary.find((s) => s.id !== winnerId);
-      const scoreLabel =
-        winner && loser ? `${winner.legsWon}–${loser.legsWon}` : undefined;
+      const tournament = settings.activeTournament;
+      const match = findTournamentMatch(tournament, active.tournamentMatchId);
+      const isTeam = Boolean(tournament.config.teamMode && match?.player1 && match?.player2);
+
+      let tournamentWinnerId = winnerId;
+      let scoreLabel: string | undefined;
+
+      if (isTeam && match?.player1 && match?.player2) {
+        const winningSummary = summary.find((s) => s.id === winnerId);
+        const losingSummary = summary.find((s) => s.teamIndex !== winningSummary?.teamIndex);
+        tournamentWinnerId =
+          winningSummary?.teamIndex === 1 ? match.player2.id : match.player1.id;
+        if (winningSummary && losingSummary) {
+          const isSetPlay = Boolean(
+            typeof active.config.mode === 'number' &&
+              active.config.setsToWin &&
+              active.config.setsToWin > 1
+          );
+          scoreLabel = isSetPlay
+            ? `${winningSummary.setsWon ?? 0}–${losingSummary.setsWon ?? 0} S`
+            : `${winningSummary.legsWon}–${losingSummary.legsWon}`;
+        }
+      } else {
+        const winner = summary.find((s) => s.id === winnerId);
+        const loser = summary.find((s) => s.id !== winnerId);
+        if (winner && loser) {
+          const isSetPlay = Boolean(
+            typeof active.config.mode === 'number' &&
+              active.config.setsToWin &&
+              active.config.setsToWin > 1
+          );
+          scoreLabel = isSetPlay
+            ? `${winner.setsWon ?? 0}–${loser.setsWon ?? 0} S`
+            : `${winner.legsWon}–${loser.legsWon}`;
+        }
+      }
+
       const nextTournament = recordTournamentMatchWinner(
-        settings.activeTournament,
+        tournament,
         active.tournamentMatchId,
-        winnerId,
+        tournamentWinnerId,
         scoreLabel
       );
       updateSetting('activeTournament', nextTournament);
@@ -512,7 +570,45 @@ const App: React.FC = () => {
   );
 
   const handleGameEndCricket = (winnerId: number, summary: CricketMatchPlayerSummary[]) => {
+    const active = gameStateRef.current;
     handleRecordCricketMatch(winnerId, summary);
+
+    if (active?.tournamentMatchId && settings.activeTournament) {
+      const tournament = settings.activeTournament;
+      const match = findTournamentMatch(tournament, active.tournamentMatchId);
+      const isTeam = Boolean(tournament.config.teamMode && match?.player1 && match?.player2);
+
+      let tournamentWinnerId = winnerId;
+      let scoreLabel: string | undefined;
+
+      if (isTeam && match?.player1 && match?.player2) {
+        const winningSummary = summary.find((s) => s.id === winnerId);
+        const losingSummary = summary.find((s) => s.teamIndex !== winningSummary?.teamIndex);
+        tournamentWinnerId =
+          winningSummary?.teamIndex === 1 ? match.player2.id : match.player1.id;
+        if (winningSummary && losingSummary) {
+          scoreLabel = `${winningSummary.score}–${losingSummary.score}`;
+        }
+      } else {
+        const winner = summary.find((s) => s.id === winnerId);
+        const loser = summary.find((s) => s.id !== winnerId);
+        if (winner && loser) {
+          scoreLabel = `${winner.score}–${loser.score}`;
+        }
+      }
+
+      const nextTournament = recordTournamentMatchWinner(
+        tournament,
+        active.tournamentMatchId,
+        tournamentWinnerId,
+        scoreLabel
+      );
+      updateSetting('activeTournament', nextTournament);
+      setGameState(null);
+      setCurrentScreen('tournament');
+      return;
+    }
+
     setGameState(null);
     setCurrentScreen('main');
   };
@@ -688,6 +784,7 @@ const App: React.FC = () => {
             <CricketScreen
               players={gameState.players}
               config={gameState.config}
+              tournamentContext={gameState.tournamentContext}
               initialEngineState={(gameState.initialEngineState as CricketEngineState) ?? null}
               onEngineChange={handleEngineChange}
               onRecordMatch={handleRecordCricketMatch}

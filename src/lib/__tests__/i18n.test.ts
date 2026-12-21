@@ -411,4 +411,60 @@ describe('i18n helpers & persistence', () => {
     expect(translate('en', 'settings.keybindings')).toBe('Keyboard & Numpad Bindings');
     expect(translate('de', 'settings.keybindingsConflict', { key: 'T', action: 'Triple' })).toContain('T');
   });
+
+  it('provides EN and DE translations for extended K.O. tournament options', () => {
+    const keys = [
+      'tournament.discipline',
+      'tournament.disciplineX01',
+      'tournament.disciplineCricket',
+      'tournament.format',
+      'tournament.format1v1',
+      'tournament.format2v2',
+      'tournament.teams',
+      'tournament.minTeams',
+      'tournament.addTeam',
+      'tournament.teamNamePlaceholder',
+      'tournament.teamMember1',
+      'tournament.teamMember2',
+      'tournament.teamIncomplete',
+      'tournament.distance',
+      'tournament.distanceLegs',
+      'tournament.distanceSets',
+      'tournament.setsToWin',
+      'tournament.legsPerSet',
+      'tournament.customFinalDistance',
+      'tournament.customFinalDistanceDesc',
+      'tournament.finalDistance',
+      'tournament.seeding',
+      'tournament.seedShuffle',
+      'tournament.seedManual',
+      'tournament.seedAverage',
+      'tournament.seedUp',
+      'tournament.seedDown',
+      'tournament.seedHintManual',
+      'tournament.seedHintAverage',
+      'tournament.thirdPlaceToggle',
+      'tournament.thirdPlace',
+      'tournament.thirdPlaceShort',
+      'tournament.podium',
+      'tournament.place1',
+      'tournament.place2',
+      'tournament.place3',
+      'tournament.bestOfLegs',
+      'tournament.bestOfSets',
+      'tournament.createAndStart',
+      'tournament.botTag',
+      'tournament.guestTag',
+    ] as const;
+
+    for (const key of keys) {
+      expect(translate('en', key)).not.toBe(key);
+      expect(translate('de', key)).not.toBe(key);
+    }
+
+    expect(translate('en', 'tournament.thirdPlace')).toBe('3rd Place Match');
+    expect(translate('de', 'tournament.thirdPlace')).toBe('Spiel um Platz 3');
+    expect(translate('en', 'tournament.bestOfSets', { sets: 3, legs: 3 })).toBe('Bo3 Sets · Bo3 Legs');
+    expect(translate('de', 'tournament.bestOfLegs', { count: 5 })).toBe('Best of 5 Legs');
+  });
 });

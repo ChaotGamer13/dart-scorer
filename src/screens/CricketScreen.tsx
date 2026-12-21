@@ -3,7 +3,7 @@ import { CricketConfig, CricketMatchPlayerSummary, SpielerProfil } from '../type
 import { CRICKET_TARGETS } from '../lib/constants';
 import { CricketEngineState, getCricketTeams, isCricketTeamMode } from '../lib/cricketEngine';
 import { buildMatchCardFromCricket } from '../lib/matchCard';
-import { buildCricketScoreboardState } from '../lib/scoreboard';
+import { ScoreboardX01TournamentContext, buildCricketScoreboardState } from '../lib/scoreboard';
 import { getPlatformBridge } from '../platform';
 import { useCricketGame } from '../hooks/useCricketGame';
 import { useSettings } from '../hooks/useSettings';
@@ -25,6 +25,7 @@ import { getCricketVisitHistory } from '../lib/visitHistory';
 interface CricketScreenProps {
   players: SpielerProfil[];
   config: CricketConfig;
+  tournamentContext?: ScoreboardX01TournamentContext;
   initialEngineState?: CricketEngineState | null;
   onEngineChange?: (state: CricketEngineState) => void;
   onRecordMatch: (winnerId: number, summary: CricketMatchPlayerSummary[]) => void;
@@ -35,6 +36,7 @@ interface CricketScreenProps {
 const CricketScreen: React.FC<CricketScreenProps> = ({
   players,
   config,
+  tournamentContext,
   initialEngineState,
   onEngineChange,
   onRecordMatch,
@@ -85,8 +87,8 @@ const CricketScreen: React.FC<CricketScreenProps> = ({
   useEffect(() => {
     const bridge = getPlatformBridge();
     if (!bridge.supportsScoreboard || !bridge.emitGameState) return;
-    void bridge.emitGameState(buildCricketScoreboardState(engine, config));
-  }, [engine, config]);
+    void bridge.emitGameState(buildCricketScoreboardState(engine, config, tournamentContext));
+  }, [engine, config, tournamentContext]);
 
   if (!currentPlayer) {
     return (
@@ -112,6 +114,11 @@ const CricketScreen: React.FC<CricketScreenProps> = ({
             </svg>
           </button>
           <span className="text-xs font-bold uppercase tracking-wider text-ink-muted flex items-center gap-1.5">
+            {tournamentContext && (
+              <span className="text-accent font-black">
+                {tournamentContext.tournamentName} · {tournamentContext.roundLabel} ·
+              </span>
+            )}
             <strong className="text-ink">CRICKET</strong> ·{' '}
             {config.variant === 'cutthroat' ? t('common.cutthroat') : t('common.standard')}
             {isTeamMode && (
