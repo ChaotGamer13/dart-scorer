@@ -11,6 +11,10 @@ src-tauri/target/
 npm-debug.log*
 *.log
 
+# Playwright E2E artifacts
+playwright-report/
+test-results/
+
 # Local env
 .env
 .env.local
