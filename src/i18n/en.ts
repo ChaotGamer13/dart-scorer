@@ -42,6 +42,7 @@ export const en = {
 
   // Shortcuts footer
   'footer.menu': 'Menu',
+  'footer.training': 'Training',
   'footer.resume': 'Resume',
   'footer.back': 'Back',
   'footer.fullscreen': 'Fullscreen',
@@ -70,11 +71,19 @@ export const en = {
   // Main menu
   'menu.dashboardTag': 'Tournament Control Center',
   'menu.dashboardTitle': 'Ready to throw.',
-  'menu.dashboardSubtitle': 'Select a mode with your mouse or keys 1–7.',
+  'menu.dashboardSubtitle': 'Select a mode with your mouse or keys 1–5.',
   'menu.resumeLabel': 'Active Match Found',
   'menu.play.tag': 'Match',
   'menu.play.title': 'Start Match',
+  'menu.play.shortLabel': 'X01 · Cricket',
   'menu.play.subtitle': 'X01 (101–701), Legs, Double/Master-Out & Cricket',
+  'menu.training.tag': 'Practice',
+  'menu.training.title': 'Training',
+  'menu.training.shortLabel': '5 Modes',
+  'menu.training.subtitle': 'Bot Training, Checkout Trainer, Bob’s 27, JDC & Custom Segment',
+  'training.eyebrow': 'Solo Practice Hub',
+  'training.title': 'Training',
+  'training.subtitle': 'Select a practice mode with your mouse or keys 1–5.',
   'menu.bot.tag': 'Solo',
   'menu.bot.title': 'Bot Training',
   'menu.bot.subtitle': 'Match against AI opponent with target average (Ø 25–110)',
@@ -89,9 +98,11 @@ export const en = {
   'menu.jdc.subtitle': '57-dart course: Shanghai 10–15, Doubles & Shanghai 15–20',
   'menu.profiles.tag': 'Data',
   'menu.profiles.title': 'Profiles & Stats',
+  'menu.profiles.shortLabel': 'Stats · History',
   'menu.profiles.subtitle': 'Players, 3-Dart Avg, Cricket MPR & match history',
   'menu.settings.tag': 'System',
   'menu.settings.title': 'Settings & Storage',
+  'menu.settings.shortLabel': 'Storage · Audio',
   'menu.settings.subtitleDesktop': 'SQLite folder, backups, language, theme & audio',
   'menu.settings.subtitleWeb': 'Language, theme, input mode, audio & JSON backup',
 
@@ -575,6 +586,7 @@ export const en = {
   // Knockout Tournament
   'menu.tournament.tag': 'Tournament',
   'menu.tournament.title': 'K.O. Bracket',
+  'menu.tournament.shortLabel': 'K.O. · League',
   'menu.tournament.subtitle': 'Local 4–16 player knockout bracket with automatic byes and X01 matches.',
   'tournament.title': 'K.O. Tournament',
   'tournament.nameLabel': 'Tournament Name',

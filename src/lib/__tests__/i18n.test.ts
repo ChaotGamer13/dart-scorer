@@ -573,4 +573,34 @@ describe('i18n helpers & persistence', () => {
     expect(translate('en', 'comp.exportPng')).toBe('Export PNG');
     expect(translate('de', 'comp.savedToPath', { path: 'C:\\a.png' })).toContain('C:\\a.png');
   });
+
+  it('provides EN and DE translations for the restructured Main Menu and Training submenu', () => {
+    const keys = [
+      'footer.training',
+      'menu.dashboardSubtitle',
+      'menu.play.shortLabel',
+      'menu.tournament.shortLabel',
+      'menu.training.tag',
+      'menu.training.title',
+      'menu.training.shortLabel',
+      'menu.training.subtitle',
+      'menu.profiles.shortLabel',
+      'menu.settings.shortLabel',
+      'training.eyebrow',
+      'training.title',
+      'training.subtitle',
+    ] as const;
+
+    for (const key of keys) {
+      expect(translate('en', key)).not.toBe(key);
+      expect(translate('de', key)).not.toBe(key);
+    }
+
+    expect(translate('en', 'menu.dashboardSubtitle')).toContain('1–5');
+    expect(translate('de', 'menu.dashboardSubtitle')).toContain('1–5');
+    expect(translate('en', 'training.subtitle')).toContain('1–5');
+    expect(translate('de', 'training.subtitle')).toContain('1–5');
+    expect(translate('en', 'menu.training.title')).toBe('Training');
+    expect(translate('de', 'menu.training.title')).toBe('Training');
+  });
 });

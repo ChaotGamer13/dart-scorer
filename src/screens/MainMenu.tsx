@@ -2,66 +2,58 @@ import React, { useEffect } from 'react';
 import { useSettings } from '../hooks/useSettings';
 import { useIsDesktop } from '../hooks/usePlatform';
 import { useI18n } from '../hooks/useI18n';
-import { BotIcon, GameIcon, ProfileIcon, SettingsIcon, TargetIcon } from '../components/MenuIcons';
+import {
+  MainMenuTarget,
+  resolveMainMenuShortcut,
+} from '../lib/menuNavigation';
+import {
+  GameIcon,
+  ProfileIcon,
+  SettingsIcon,
+  TargetIcon,
+  TrophyIcon,
+} from '../components/MenuIcons';
 
 interface MainMenuProps {
-  onNavigate: (
-    screen:
-      | 'setup'
-      | 'bot-setup'
-      | 'checkout-trainer'
-      | 'bobs27'
-      | 'jdc'
-      | 'custom-segment'
-      | 'tournament'
-      | 'profiles'
-      | 'settings'
-  ) => void;
+  onNavigate: (screen: MainMenuTarget) => void;
   resumableMatchLabel?: string | null;
   onResumeMatch?: () => void;
   onDiscardMatch?: () => void;
 }
 
-const MenuTile: React.FC<{
+const MainMenuTile: React.FC<{
   onClick: () => void;
   title: string;
-  subtitle: string;
+  shortLabel: string;
   tag: string;
   shortcut?: string;
-  featured?: boolean;
   icon: React.ReactNode;
-}> = ({ onClick, title, subtitle, tag, shortcut, featured = false, icon }) => (
+  className?: string;
+}> = ({ onClick, title, shortLabel, tag, shortcut, icon, className = '' }) => (
   <button
     type="button"
     onClick={onClick}
-    className={`w-full ${
-      featured ? 'min-h-[168px] lg:min-h-[210px] p-6 lg:p-7' : 'min-h-[132px] lg:min-h-[168px] p-5 lg:p-6'
-    } terminal-panel hover:border-accent hover:bg-surface active:scale-[0.99] rounded-xl text-left flex flex-col justify-between gap-4 transition-all duration-150 group focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent`}
+    className={`w-full min-h-[164px] lg:min-h-[208px] xl:min-h-[238px] 2xl:min-h-[272px] p-6 lg:p-8 xl:p-9 terminal-panel hover:border-accent hover:bg-surface active:scale-[0.985] rounded-2xl text-left flex flex-col justify-between gap-6 transition-all duration-150 group focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/40 cursor-pointer ${className}`}
   >
-    <div className="flex items-center justify-between w-full">
-      <div
-        className={`${
-          featured ? 'w-11 h-11' : 'w-9 h-9'
-        } text-accent transition-transform duration-150 group-hover:scale-110`}
-      >
+    <div className="flex items-start justify-between w-full gap-3">
+      <div className="w-12 h-12 lg:w-14 lg:h-14 xl:w-16 xl:h-16 text-accent transition-transform duration-150 group-hover:scale-110 shrink-0">
         {icon}
       </div>
-      <div className="flex items-center gap-1.5">
-        <span className="text-[10px] font-bold uppercase tracking-widest text-ink-muted border border-line bg-surface px-2 py-0.5 rounded">
+      <div className="flex items-center gap-2 shrink-0">
+        <span className="text-[11px] font-bold uppercase tracking-widest text-ink-muted border border-line bg-surface px-2.5 py-1 rounded-md">
           {tag}
         </span>
-        {shortcut && <span className="kbd-badge">{shortcut}</span>}
+        {shortcut && <span className="kbd-badge text-xs px-2 py-0.5">{shortcut}</span>}
       </div>
     </div>
-    <div>
-      <p
-        className={`${
-          featured ? 'text-xl' : 'text-lg'
-        } font-black text-ink group-hover:text-accent transition-colors`}
-      >
+
+    <div className="min-w-0">
+      <p className="text-2xl lg:text-[26px] xl:text-3xl font-black tracking-tight text-ink group-hover:text-accent transition-colors leading-tight">
         {title}
       </p>
-      <p className="text-xs sm:text-sm text-ink-muted mt-1 leading-relaxed">{subtitle}</p>
+      <p className="text-xs lg:text-sm font-semibold uppercase tracking-wider text-ink-muted mt-2">
+        {shortLabel}
+      </p>
     </div>
   </button>
 );
@@ -76,18 +68,7 @@ const MainMenu: React.FC<MainMenuProps> = ({
   const isDesktop = useIsDesktop();
   const { t } = useI18n();
 
-  const handleNavigation = (
-    screen:
-      | 'setup'
-      | 'bot-setup'
-      | 'checkout-trainer'
-      | 'bobs27'
-      | 'jdc'
-      | 'custom-segment'
-      | 'tournament'
-      | 'profiles'
-      | 'settings'
-  ) => {
+  const handleNavigation = (screen: MainMenuTarget) => {
     playSound('click', 'ui');
     onNavigate(screen);
   };
@@ -99,42 +80,11 @@ const MainMenu: React.FC<MainMenuProps> = ({
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
 
-      if (e.key === '1') {
+      const target = resolveMainMenuShortcut(e.key);
+      if (target) {
         e.preventDefault();
         playSound('click', 'ui');
-        onNavigate('setup');
-      } else if (e.key === '2') {
-        e.preventDefault();
-        playSound('click', 'ui');
-        onNavigate('bot-setup');
-      } else if (e.key === '3') {
-        e.preventDefault();
-        playSound('click', 'ui');
-        onNavigate('checkout-trainer');
-      } else if (e.key === '4') {
-        e.preventDefault();
-        playSound('click', 'ui');
-        onNavigate('bobs27');
-      } else if (e.key === '5') {
-        e.preventDefault();
-        playSound('click', 'ui');
-        onNavigate('jdc');
-      } else if (e.key === '6') {
-        e.preventDefault();
-        playSound('click', 'ui');
-        onNavigate('profiles');
-      } else if (e.key === '7') {
-        e.preventDefault();
-        playSound('click', 'ui');
-        onNavigate('settings');
-      } else if (e.key === '8') {
-        e.preventDefault();
-        playSound('click', 'ui');
-        onNavigate('custom-segment');
-      } else if (e.key === '9') {
-        e.preventDefault();
-        playSound('click', 'ui');
-        onNavigate('tournament');
+        onNavigate(target);
       } else if (e.key === 'Enter' && resumableMatchLabel && onResumeMatch) {
         e.preventDefault();
         playSound('click', 'ui');
@@ -146,17 +96,19 @@ const MainMenu: React.FC<MainMenuProps> = ({
   }, [isDesktop, onNavigate, onResumeMatch, playSound, resumableMatchLabel]);
 
   return (
-    <div className="flex-1 flex flex-col justify-center w-full max-w-7xl mx-auto gap-5 lg:gap-6 animate-panel-enter py-2 lg:py-4">
-      {/* Dashboard intro header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 border-b border-line pb-4">
+    <div className="flex-1 flex flex-col justify-center w-full max-w-[1440px] mx-auto gap-6 lg:gap-8 xl:gap-10 animate-panel-enter py-2 lg:py-4">
+      {/* Compact dashboard header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 border-b border-line pb-4 lg:pb-5">
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-widest text-accent">
+          <p className="text-[11px] lg:text-xs font-bold uppercase tracking-widest text-accent">
             {t('menu.dashboardTag')}
           </p>
-          <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-ink mt-0.5">
+          <h2 className="text-3xl sm:text-4xl xl:text-5xl font-black tracking-tight text-ink mt-1">
             {t('menu.dashboardTitle')}
           </h2>
-          <p className="text-xs sm:text-sm text-ink-muted mt-1">{t('menu.dashboardSubtitle')}</p>
+          <p className="text-xs sm:text-sm lg:text-base text-ink-muted mt-1.5">
+            {t('menu.dashboardSubtitle')}
+          </p>
         </div>
       </div>
 
@@ -194,86 +146,55 @@ const MainMenu: React.FC<MainMenuProps> = ({
         </div>
       )}
 
-      {/* Primary play & training row */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <MenuTile
-          featured
+      {/* 5-tile pyramid / brick grid: 3 on row 1, 2 centered offset under gaps on row 2 */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4 lg:gap-6 xl:gap-7">
+        {/* Row 1 */}
+        <MainMenuTile
+          className="lg:col-span-2"
           onClick={() => handleNavigation('setup')}
           icon={<GameIcon />}
           tag={t('menu.play.tag')}
           shortcut={isDesktop ? '1' : undefined}
           title={t('menu.play.title')}
-          subtitle={t('menu.play.subtitle')}
+          shortLabel={t('menu.play.shortLabel')}
         />
-        <MenuTile
-          featured
-          onClick={() => handleNavigation('bot-setup')}
-          icon={<BotIcon />}
-          tag={t('menu.bot.tag')}
-          shortcut={isDesktop ? '2' : undefined}
-          title={t('menu.bot.title')}
-          subtitle={t('menu.bot.subtitle')}
-        />
-        <MenuTile
-          featured
-          onClick={() => handleNavigation('checkout-trainer')}
-          icon={<TargetIcon />}
-          tag={t('menu.trainer.tag')}
-          shortcut={isDesktop ? '3' : undefined}
-          title={t('menu.trainer.title')}
-          subtitle={t('menu.trainer.subtitle')}
-        />
-      </div>
-
-      {/* Secondary training, data & system row */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        <MenuTile
-          onClick={() => handleNavigation('bobs27')}
-          icon={<TargetIcon />}
-          tag={t('menu.bobs27.tag')}
-          shortcut={isDesktop ? '4' : undefined}
-          title={t('menu.bobs27.title')}
-          subtitle={t('menu.bobs27.subtitle')}
-        />
-        <MenuTile
-          onClick={() => handleNavigation('jdc')}
-          icon={<TargetIcon />}
-          tag={t('menu.jdc.tag')}
-          shortcut={isDesktop ? '5' : undefined}
-          title={t('menu.jdc.title')}
-          subtitle={t('menu.jdc.subtitle')}
-        />
-        <MenuTile
-          onClick={() => handleNavigation('custom-segment')}
-          icon={<TargetIcon />}
-          tag={t('menu.customSegment.tag')}
-          shortcut={isDesktop ? '8' : undefined}
-          title={t('menu.customSegment.title')}
-          subtitle={t('menu.customSegment.subtitle')}
-        />
-        <MenuTile
+        <MainMenuTile
+          className="lg:col-span-2"
           onClick={() => handleNavigation('tournament')}
-          icon={<GameIcon />}
+          icon={<TrophyIcon />}
           tag={t('menu.tournament.tag')}
-          shortcut={isDesktop ? '9' : undefined}
+          shortcut={isDesktop ? '2' : undefined}
           title={t('menu.tournament.title')}
-          subtitle={t('menu.tournament.subtitle')}
+          shortLabel={t('menu.tournament.shortLabel')}
         />
-        <MenuTile
+        <MainMenuTile
+          className="lg:col-span-2"
+          onClick={() => handleNavigation('training')}
+          icon={<TargetIcon />}
+          tag={t('menu.training.tag')}
+          shortcut={isDesktop ? '3' : undefined}
+          title={t('menu.training.title')}
+          shortLabel={t('menu.training.shortLabel')}
+        />
+
+        {/* Row 2 — brick/pyramid offset centered under the gaps of Row 1 */}
+        <MainMenuTile
+          className="lg:col-start-2 lg:col-span-2"
           onClick={() => handleNavigation('profiles')}
           icon={<ProfileIcon />}
           tag={t('menu.profiles.tag')}
-          shortcut={isDesktop ? '6' : undefined}
+          shortcut={isDesktop ? '4' : undefined}
           title={t('menu.profiles.title')}
-          subtitle={t('menu.profiles.subtitle')}
+          shortLabel={t('menu.profiles.shortLabel')}
         />
-        <MenuTile
+        <MainMenuTile
+          className="sm:col-span-2 sm:max-w-[calc(50%-0.5rem)] sm:mx-auto lg:max-w-none lg:mx-0 lg:col-start-4 lg:col-span-2"
           onClick={() => handleNavigation('settings')}
           icon={<SettingsIcon />}
           tag={t('menu.settings.tag')}
-          shortcut={isDesktop ? '7' : undefined}
+          shortcut={isDesktop ? '5' : undefined}
           title={t('menu.settings.title')}
-          subtitle={isDesktop ? t('menu.settings.subtitleDesktop') : t('menu.settings.subtitleWeb')}
+          shortLabel={t('menu.settings.shortLabel')}
         />
       </div>
     </div>

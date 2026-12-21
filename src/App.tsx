@@ -36,7 +36,9 @@ import {
 } from './lib/competitions';
 import { ScoreboardX01TournamentContext } from './lib/scoreboard';
 import { getVersionDisplayInfo } from './lib/version';
+import { AppScreen, getEscapeTargetScreen } from './lib/menuNavigation';
 import MainMenu from './screens/MainMenu';
+import TrainingMenu from './screens/TrainingMenu';
 import ProfileManager from './screens/ProfileManager';
 import GameSetup from './screens/GameSetup';
 import SettingsScreen from './screens/SettingsScreen';
@@ -58,21 +60,6 @@ import { useSettings } from './hooks/useSettings';
 import { useProfiles } from './hooks/useProfiles';
 import { useFullscreenToggle, useIsDesktop } from './hooks/usePlatform';
 import { useI18n } from './hooks/useI18n';
-
-type Screen =
-  | 'welcome'
-  | 'main'
-  | 'profiles'
-  | 'settings'
-  | 'setup'
-  | 'bot-setup'
-  | 'checkout-trainer'
-  | 'bobs27'
-  | 'jdc'
-  | 'custom-segment'
-  | 'tournament'
-  | 'game'
-  | 'stats';
 
 interface ActiveGameState {
   players: SpielerProfil[];
@@ -121,7 +108,7 @@ const App: React.FC = () => {
   const bridge = getPlatformBridge();
   const isDesktop = useIsDesktop();
   const toggleFullscreen = useFullscreenToggle();
-  const [currentScreen, setCurrentScreen] = useState<Screen>(() =>
+  const [currentScreen, setCurrentScreen] = useState<AppScreen>(() =>
     players.length === 0 ? 'welcome' : 'main'
   );
   const [gameState, setGameState] = useState<ActiveGameState | null>(null);
@@ -203,22 +190,10 @@ const App: React.FC = () => {
         !document.querySelector('[role="dialog"]') &&
         !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)
       ) {
-        if (currentScreen === 'stats') {
+        const escapeTarget = getEscapeTargetScreen(currentScreen);
+        if (escapeTarget) {
           e.preventDefault();
-          setCurrentScreen('profiles');
-        } else if (
-          currentScreen === 'setup' ||
-          currentScreen === 'bot-setup' ||
-          currentScreen === 'checkout-trainer' ||
-          currentScreen === 'bobs27' ||
-          currentScreen === 'jdc' ||
-          currentScreen === 'custom-segment' ||
-          currentScreen === 'tournament' ||
-          currentScreen === 'profiles' ||
-          currentScreen === 'settings'
-        ) {
-          e.preventDefault();
-          setCurrentScreen('main');
+          setCurrentScreen(escapeTarget);
         }
       }
     };
@@ -755,6 +730,13 @@ const App: React.FC = () => {
             onBack={() => setCurrentScreen('main')}
           />
         );
+      case 'training':
+        return (
+          <TrainingMenu
+            onNavigate={setCurrentScreen}
+            onBack={() => setCurrentScreen('main')}
+          />
+        );
       case 'setup':
       case 'bot-setup':
         return (
@@ -762,17 +744,17 @@ const App: React.FC = () => {
             allPlayers={players}
             initialBotEnabled={currentScreen === 'bot-setup'}
             onStartGame={handleStartGame}
-            onBack={() => setCurrentScreen('main')}
+            onBack={() => setCurrentScreen(currentScreen === 'bot-setup' ? 'training' : 'main')}
           />
         );
       case 'checkout-trainer':
-        return <CheckoutTrainerScreen onBack={() => setCurrentScreen('main')} />;
+        return <CheckoutTrainerScreen onBack={() => setCurrentScreen('training')} />;
       case 'bobs27':
-        return <Bobs27Screen onBack={() => setCurrentScreen('main')} />;
+        return <Bobs27Screen onBack={() => setCurrentScreen('training')} />;
       case 'jdc':
-        return <JdcChallengeScreen onBack={() => setCurrentScreen('main')} />;
+        return <JdcChallengeScreen onBack={() => setCurrentScreen('training')} />;
       case 'custom-segment':
-        return <CustomSegmentScreen onBack={() => setCurrentScreen('main')} />;
+        return <CustomSegmentScreen onBack={() => setCurrentScreen('training')} />;
       case 'tournament':
         return (
           <TournamentScreen
@@ -901,10 +883,19 @@ const App: React.FC = () => {
     if (currentScreen === 'main') {
       return (
         <>
-          <span className="inline-flex items-center gap-1"><span className="kbd-badge">1–9</span> {t('footer.menu')}</span>
+          <span className="inline-flex items-center gap-1"><span className="kbd-badge">1–5</span> {t('footer.menu')}</span>
           {resumableMatch && (
             <span className="inline-flex items-center gap-1"><span className="kbd-badge">↵</span> {t('footer.resume')}</span>
           )}
+          <span className="inline-flex items-center gap-1"><span className="kbd-badge">F11</span> {t('footer.fullscreen')}</span>
+        </>
+      );
+    }
+    if (currentScreen === 'training') {
+      return (
+        <>
+          <span className="inline-flex items-center gap-1"><span className="kbd-badge">1–5</span> {t('footer.training')}</span>
+          <span className="inline-flex items-center gap-1"><span className="kbd-badge">Esc</span> {t('footer.back')}</span>
           <span className="inline-flex items-center gap-1"><span className="kbd-badge">F11</span> {t('footer.fullscreen')}</span>
         </>
       );

@@ -44,6 +44,7 @@ export const de: Record<TranslationKey, string> = {
 
   // Shortcuts footer
   'footer.menu': 'Menü',
+  'footer.training': 'Training',
   'footer.resume': 'Fortsetzen',
   'footer.back': 'Zurück',
   'footer.fullscreen': 'Vollbild',
@@ -72,11 +73,19 @@ export const de: Record<TranslationKey, string> = {
   // Main menu
   'menu.dashboardTag': 'Turnier-Zentrale',
   'menu.dashboardTitle': 'Bereit zum Anwurf.',
-  'menu.dashboardSubtitle': 'Wähle einen Modus per Maus oder direkt mit den Tasten 1–7.',
+  'menu.dashboardSubtitle': 'Wähle einen Modus per Maus oder direkt mit den Tasten 1–5.',
   'menu.resumeLabel': 'Laufendes Match gefunden',
   'menu.play.tag': 'Match',
   'menu.play.title': 'Spiel starten',
+  'menu.play.shortLabel': 'X01 · Cricket',
   'menu.play.subtitle': 'X01 (101–701), Legs, Double/Master-Out & Cricket',
+  'menu.training.tag': 'Training',
+  'menu.training.title': 'Training',
+  'menu.training.shortLabel': '5 Modi',
+  'menu.training.subtitle': 'Bot-Training, Checkout-Trainer, Bob’s 27, JDC & Custom Segment',
+  'training.eyebrow': 'Solo-Trainingszentrale',
+  'training.title': 'Training',
+  'training.subtitle': 'Wähle einen Trainingsmodus per Maus oder mit den Tasten 1–5.',
   'menu.bot.tag': 'Solo',
   'menu.bot.title': 'Bot-Training',
   'menu.bot.subtitle': 'Match gegen KI-Gegner mit Ziel-Average (Ø 25–110)',
@@ -91,9 +100,11 @@ export const de: Record<TranslationKey, string> = {
   'menu.jdc.subtitle': '57-Dart-Parcours: Shanghai 10–15, Doubles & Shanghai 15–20',
   'menu.profiles.tag': 'Daten',
   'menu.profiles.title': 'Profile & Statistiken',
+  'menu.profiles.shortLabel': 'Stats · Historie',
   'menu.profiles.subtitle': 'Spieler, 3-Dart-Avg, Cricket-MPR & Match-Historie',
   'menu.settings.tag': 'System',
   'menu.settings.title': 'Einstellungen & Speicher',
+  'menu.settings.shortLabel': 'Speicher · Audio',
   'menu.settings.subtitleDesktop': 'SQLite-Ordner, Backups, Sprache, Theme & Audio',
   'menu.settings.subtitleWeb': 'Sprache, Theme, Eingabemodus, Audio & JSON-Backup',
 
@@ -577,6 +588,7 @@ export const de: Record<TranslationKey, string> = {
   // Knockout Tournament
   'menu.tournament.tag': 'Turnier',
   'menu.tournament.title': 'K.O.-Turnier',
+  'menu.tournament.shortLabel': 'K.O. · Liga',
   'menu.tournament.subtitle': 'Lokaler Turnierbaum für 4–16 Spieler mit Freilosen und X01-Matches.',
   'tournament.title': 'K.O.-Turnier',
   'tournament.nameLabel': 'Turniername',
