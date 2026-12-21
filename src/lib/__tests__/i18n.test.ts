@@ -467,4 +467,34 @@ describe('i18n helpers & persistence', () => {
     expect(translate('en', 'tournament.bestOfSets', { sets: 3, legs: 3 })).toBe('Bo3 Sets · Bo3 Legs');
     expect(translate('de', 'tournament.bestOfLegs', { count: 5 })).toBe('Best of 5 Legs');
   });
+
+  it('provides EN and DE translations for extended League options', () => {
+    const keys = [
+      'league.title',
+      'league.singleRound',
+      'league.doubleRound',
+      'league.participants',
+      'league.minPlayers',
+      'league.sets',
+      'league.avg',
+      'league.mpr',
+      'league.round',
+      'league.firstLeg',
+      'league.returnLeg',
+      'league.bye',
+      'league.byeHint',
+    ] as const;
+
+    for (const key of keys) {
+      expect(translate('en', key)).not.toBe(key);
+      expect(translate('de', key)).not.toBe(key);
+    }
+
+    expect(translate('de', 'league.round', { n: 3 })).toBe('Spieltag 3');
+    expect(translate('en', 'league.round', { n: 3 })).toBe('Matchday 3');
+    expect(translate('de', 'league.firstLeg')).toBe('Hinrunde');
+    expect(translate('en', 'league.firstLeg')).toBe('First Leg');
+    expect(translate('de', 'league.bye')).toBe('Spielfrei');
+    expect(translate('en', 'league.bye')).toBe('BYE');
+  });
 });

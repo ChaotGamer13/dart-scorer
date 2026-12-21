@@ -72,7 +72,12 @@ import {
   getRoundLabelKey,
   getTournamentPodium,
 } from './tournamentEngine';
-import { LeagueState, getLeagueStandings, isLeagueCompleted } from './leagueEngine';
+import {
+  LeagueState,
+  getLeagueStandings,
+  getLeagueTotalRounds,
+  isLeagueCompleted,
+} from './leagueEngine';
 import { CRICKET_TARGETS } from './constants';
 import { PlayerAvatarIcon } from './playerProfileMeta';
 
@@ -338,16 +343,26 @@ export interface ScoreboardLeagueStandingRow {
   played: number;
   wins: number;
   losses: number;
+  setsWon?: number;
+  setsLost?: number;
+  setDiff?: number;
   legsWon: number;
   legsLost: number;
   legDiff: number;
   points: number;
+  average?: number;
 }
 
 export interface ScoreboardLeagueState {
   mode: 'league';
   name: string;
   completed: boolean;
+  discipline?: TournamentDiscipline;
+  formatLabel?: string;
+  doubleRoundRobin?: boolean;
+  totalRounds?: number;
+  currentRoundNumber?: number;
+  isReturnLeg?: boolean;
   standings: ScoreboardLeagueStandingRow[];
 }
 
@@ -509,20 +524,45 @@ export function buildJdcScoreboardState(engine: JdcEngineState): ScoreboardJdcSt
 
 export function buildLeagueScoreboardState(state: LeagueState): ScoreboardLeagueState {
   const standings = getLeagueStandings(state);
+  const discipline: TournamentDiscipline = state.config.discipline === 'cricket' ? 'cricket' : 'x01';
+  const formatLabel =
+    discipline === 'cricket'
+      ? `Cricket · ${state.config.cricketVariant === 'cutthroat' ? 'Cut-Throat' : 'Standard'}`
+      : `${state.config.mode} · ${formatTournamentDistanceLabel(
+          state.config.legsToWin,
+          state.config.setsToWin ?? 1
+        )}`;
+  const useSets = Boolean(state.config.setsToWin && state.config.setsToWin > 1);
+  const nextOpen = state.matches.find((m) => m.winnerId === null);
+
   return {
     mode: 'league',
     name: state.name.slice(0, 40),
     completed: isLeagueCompleted(state),
+    discipline,
+    formatLabel: formatLabel.slice(0, 48),
+    doubleRoundRobin: state.config.doubleRoundRobin,
+    totalRounds: getLeagueTotalRounds(state),
+    ...(nextOpen
+      ? {
+          currentRoundNumber: nextOpen.roundNumber,
+          isReturnLeg: nextOpen.isReturnLeg,
+        }
+      : {}),
     standings: standings.map((row) => ({
       rank: row.rank,
       name: row.player.name.slice(0, 30),
       played: row.played,
       wins: row.wins,
       losses: row.losses,
+      ...(useSets
+        ? { setsWon: row.setsWon, setsLost: row.setsLost, setDiff: row.setDiff }
+        : {}),
       legsWon: row.legsWon,
       legsLost: row.legsLost,
       legDiff: row.legDiff,
       points: row.points,
+      ...(row.average > 0 ? { average: row.average } : {}),
     })),
   };
 }
@@ -1053,7 +1093,7 @@ export function validateScoreboardState(raw: unknown): ScoreboardStatePayload | 
     const safeInt = (val: unknown) =>
       typeof val === 'number' && Number.isFinite(val) ? Math.round(val) : 0;
     const standings: ScoreboardLeagueStandingRow[] = [];
-    for (const entry of obj.standings.slice(0, 6)) {
+    for (const entry of obj.standings.slice(0, 16)) {
       if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return null;
       const r = entry as Record<string, unknown>;
       if (typeof r.name !== 'string') return null;
@@ -1063,16 +1103,44 @@ export function validateScoreboardState(raw: unknown): ScoreboardStatePayload | 
         played: Math.max(0, safeInt(r.played)),
         wins: Math.max(0, safeInt(r.wins)),
         losses: Math.max(0, safeInt(r.losses)),
+        ...(typeof r.setsWon === 'number' && Number.isFinite(r.setsWon)
+          ? { setsWon: Math.max(0, safeInt(r.setsWon)) }
+          : {}),
+        ...(typeof r.setsLost === 'number' && Number.isFinite(r.setsLost)
+          ? { setsLost: Math.max(0, safeInt(r.setsLost)) }
+          : {}),
+        ...(typeof r.setDiff === 'number' && Number.isFinite(r.setDiff)
+          ? { setDiff: safeInt(r.setDiff) }
+          : {}),
         legsWon: Math.max(0, safeInt(r.legsWon)),
         legsLost: Math.max(0, safeInt(r.legsLost)),
         legDiff: safeInt(r.legDiff),
         points: Math.max(0, safeInt(r.points)),
+        ...(typeof r.average === 'number' && Number.isFinite(r.average) && r.average >= 0
+          ? { average: Number(r.average.toFixed(2)) }
+          : {}),
       });
     }
     return {
       mode: 'league',
       name: obj.name.slice(0, 40),
       completed: obj.completed === true,
+      ...(obj.discipline === 'x01' || obj.discipline === 'cricket'
+        ? { discipline: obj.discipline }
+        : {}),
+      ...(typeof obj.formatLabel === 'string' ? { formatLabel: obj.formatLabel.slice(0, 48) } : {}),
+      ...(typeof obj.doubleRoundRobin === 'boolean'
+        ? { doubleRoundRobin: obj.doubleRoundRobin }
+        : {}),
+      ...(typeof obj.totalRounds === 'number' && Number.isFinite(obj.totalRounds) && obj.totalRounds >= 1
+        ? { totalRounds: Math.round(obj.totalRounds) }
+        : {}),
+      ...(typeof obj.currentRoundNumber === 'number' &&
+      Number.isFinite(obj.currentRoundNumber) &&
+      obj.currentRoundNumber >= 1
+        ? { currentRoundNumber: Math.round(obj.currentRoundNumber) }
+        : {}),
+      ...(typeof obj.isReturnLeg === 'boolean' ? { isReturnLeg: obj.isReturnLeg } : {}),
       standings,
     };
   }

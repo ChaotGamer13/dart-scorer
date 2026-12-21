@@ -438,26 +438,53 @@ const App: React.FC = () => {
   };
 
   const handleStartLeagueMatch = (match: LeagueMatch, league: LeagueState) => {
-    const toProfile = (tp: { id: number; name: string }): SpielerProfil => {
+    const toProfile = (tp: { id: number; name: string; isBot?: boolean }): SpielerProfil => {
       const existing = players.find((p) => p.id === tp.id);
       if (existing) return existing;
-      return { id: tp.id, name: tp.name, statistiken: createEmptyStats() };
+      return {
+        id: tp.id,
+        name: tp.name,
+        ...(tp.isBot ? { isBot: true, botTargetAverage: 55, botTargetMpr: 2.0 } : {}),
+        statistiken: createEmptyStats(),
+      };
     };
+
+    const isCricket = league.config.discipline === 'cricket';
+    const matchConfig: GameConfig = isCricket
+      ? {
+          mode: 'cricket',
+          variant: league.config.cricketVariant === 'cutthroat' ? 'cutthroat' : 'standard',
+        }
+      : {
+          mode: league.config.mode,
+          legsToWin: league.config.legsToWin,
+          ...(league.config.setsToWin && league.config.setsToWin > 1
+            ? { setsToWin: league.config.setsToWin }
+            : {}),
+          outMode: league.config.outMode,
+          inMode: league.config.inMode,
+        };
+
+    const legLabel = league.config.doubleRoundRobin
+      ? ` · ${match.isReturnLeg ? t('league.returnLeg') : t('league.firstLeg')}`
+      : '';
+    const distanceLabel = isCricket
+      ? league.config.cricketVariant === 'cutthroat'
+        ? 'Cut-Throat'
+        : 'Standard'
+      : formatTournamentDistanceLabel(league.config.legsToWin, league.config.setsToWin ?? 1);
+
     activeMatchEpochRef.current += 1;
     setResumableMatch(null);
     updateSetting('activeLeague', { ...league, activeMatchId: match.id });
     setGameState({
       players: [toProfile(match.player1), toProfile(match.player2)],
-      config: {
-        mode: league.config.mode,
-        legsToWin: league.config.legsToWin,
-        outMode: league.config.outMode,
-        inMode: league.config.inMode,
-      },
+      config: matchConfig,
       leagueMatchId: match.id,
       tournamentContext: {
         tournamentName: league.name,
-        roundLabel: t('league.round', { n: match.roundNumber }),
+        roundLabel: `${t('league.round', { n: match.roundNumber })}${legLabel}`,
+        distanceLabel,
       },
     });
     setCurrentScreen('game');
@@ -470,12 +497,22 @@ const App: React.FC = () => {
     if (active?.leagueMatchId && settings.activeLeague) {
       const winner = summary.find((s) => s.id === winnerId);
       const loser = summary.find((s) => s.id !== winnerId);
+      const isSetPlay = Boolean(
+        typeof active.config.mode === 'number' &&
+          active.config.setsToWin &&
+          active.config.setsToWin > 1
+      );
       const nextLeague = recordLeagueMatchResult(
         settings.activeLeague,
         active.leagueMatchId,
         winnerId,
-        winner?.legsWon ?? 0,
-        loser?.legsWon ?? 0
+        isSetPlay ? (winner?.totalLegsWon ?? winner?.legsWon ?? 0) : (winner?.legsWon ?? 0),
+        isSetPlay ? (loser?.totalLegsWon ?? loser?.legsWon ?? 0) : (loser?.legsWon ?? 0),
+        {
+          ...(isSetPlay ? { winnerSets: winner?.setsWon ?? 0, loserSets: loser?.setsWon ?? 0 } : {}),
+          winnerAverage: winner?.matchAverage ?? 0,
+          loserAverage: loser?.matchAverage ?? 0,
+        }
       );
       updateSetting('activeLeague', nextLeague);
       setGameState(null);
@@ -572,6 +609,26 @@ const App: React.FC = () => {
   const handleGameEndCricket = (winnerId: number, summary: CricketMatchPlayerSummary[]) => {
     const active = gameStateRef.current;
     handleRecordCricketMatch(winnerId, summary);
+
+    if (active?.leagueMatchId && settings.activeLeague) {
+      const winner = summary.find((s) => s.id === winnerId);
+      const loser = summary.find((s) => s.id !== winnerId);
+      const nextLeague = recordLeagueMatchResult(
+        settings.activeLeague,
+        active.leagueMatchId,
+        winnerId,
+        1,
+        0,
+        {
+          winnerAverage: winner?.mpr ?? 0,
+          loserAverage: loser?.mpr ?? 0,
+        }
+      );
+      updateSetting('activeLeague', nextLeague);
+      setGameState(null);
+      setCurrentScreen('tournament');
+      return;
+    }
 
     if (active?.tournamentMatchId && settings.activeTournament) {
       const tournament = settings.activeTournament;

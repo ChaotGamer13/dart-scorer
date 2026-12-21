@@ -464,4 +464,28 @@ describe('scoreboard payloads & webBridge fallback', () => {
 
     expect(validateScoreboardState({ mode: 'league', name: 'X', standings: [] })).toBeNull();
   });
+
+  it('validates extended League scoreboard payloads up to 16 players with metadata', () => {
+    const players = Array.from({ length: 12 }, (_, i) => ({
+      id: i + 1,
+      name: `Player ${i + 1}`,
+    }));
+    const state = createLeagueState('Pro League', players, {
+      mode: 501,
+      legsToWin: 2,
+      setsToWin: 2,
+      outMode: 'double',
+      inMode: 'straight',
+      doubleRoundRobin: true,
+    })!;
+    const payload = buildLeagueScoreboardState(state);
+    const validated = validateScoreboardState(JSON.parse(JSON.stringify(payload)));
+    expect(validated?.mode).toBe('league');
+    if (validated?.mode === 'league') {
+      expect(validated.standings).toHaveLength(12);
+      expect(validated.doubleRoundRobin).toBe(true);
+      expect(validated.totalRounds).toBe(22);
+      expect(validated.formatLabel).toContain('501');
+    }
+  });
 });

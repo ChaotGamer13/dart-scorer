@@ -28,6 +28,7 @@ import {
   LeagueState,
   createLeagueState,
   getLeagueStandings,
+  getLeagueTotalRounds,
   isLeagueCompleted,
 } from '../lib/leagueEngine';
 import {
@@ -226,8 +227,11 @@ const TournamentScreen: React.FC<TournamentScreenProps> = ({
       }
       const created = createLeagueState(name || t('league.title'), participants, {
         mode,
-        legsToWin: Math.min(3, legsToWin),
-        outMode: outMode === 'master' ? 'double' : outMode,
+        discipline,
+        cricketVariant,
+        legsToWin,
+        setsToWin: discipline === 'x01' && useSetPlay ? setsToWin : 1,
+        outMode,
         inMode,
         doubleRoundRobin,
       });
@@ -300,19 +304,34 @@ const TournamentScreen: React.FC<TournamentScreenProps> = ({
     const standings = getLeagueStandings(league);
     const completed = isLeagueCompleted(league);
     const podium = standings.slice(0, 3);
+    const totalRounds = getLeagueTotalRounds(league);
+    const useSets = Boolean(league.config.setsToWin && league.config.setsToWin > 1);
+    const isCricket = league.config.discipline === 'cricket';
+    const leagueHeaderSummary = isCricket
+      ? `Cricket · ${league.config.cricketVariant === 'cutthroat' ? 'Cut-Throat' : 'Standard'}`
+      : `${league.config.mode} · ${formatTournamentDistanceLabel(
+          league.config.legsToWin,
+          league.config.setsToWin ?? 1
+        )}`;
+
+    const rounds = Array.from({ length: totalRounds }, (_, idx) => {
+      const roundNumber = idx + 1;
+      const roundMatches = league.matches.filter((m) => m.roundNumber === roundNumber);
+      const roundByes = (league.byes ?? []).filter((b) => b.roundNumber === roundNumber);
+      const isReturnLeg = roundMatches[0]?.isReturnLeg ?? roundByes[0]?.isReturnLeg ?? false;
+      return { roundNumber, isReturnLeg, matches: roundMatches, byes: roundByes };
+    });
 
     return (
-      <div className="flex-1 flex flex-col lg:justify-center w-full py-1 lg:py-2 min-h-0">
-        <div className="terminal-panel rounded-xl p-4 sm:p-5 lg:p-6 max-w-7xl mx-auto flex flex-col w-full gap-4 max-h-full overflow-hidden">
+      <div className="flex-1 flex flex-col w-full py-1 min-h-0 overflow-hidden">
+        <div className="terminal-panel rounded-xl p-3 sm:p-4 lg:p-5 max-w-7xl mx-auto flex flex-col w-full gap-3 flex-1 min-h-0 overflow-hidden">
           <ScreenHeader
             backLabel={t('common.menu')}
             onBack={onBack}
             title={
               <>
                 {league.name} ·{' '}
-                <span className="text-accent tabular-nums">
-                  {league.config.mode} ({legLabel(league.config.legsToWin)})
-                </span>
+                <span className="text-accent tabular-nums">{leagueHeaderSummary}</span>
               </>
             }
             rightSlot={
@@ -327,19 +346,19 @@ const TournamentScreen: React.FC<TournamentScreenProps> = ({
           />
 
           {completed && podium.length > 0 && (
-            <div className="rounded-xl border-2 border-board-green bg-board-green/10 p-3 flex flex-col gap-2 animate-panel-enter">
-              <p className="text-xs font-black uppercase tracking-[0.2em] text-board-green text-center">
+            <div className="flex-none rounded-xl border-2 border-board-green bg-board-green/10 p-2.5 flex flex-col gap-2 animate-panel-enter">
+              <p className="text-[10px] font-black uppercase tracking-[0.2em] text-board-green text-center">
                 {t('league.podium')}
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-center tabular-nums">
                 {podium.map((entry) => (
                   <div
                     key={entry.player.id}
-                    className={`rounded-lg border p-2.5 ${
-                      entry.rank === 1 ? 'bg-accent/15 border-accent' : 'bg-panel border-line'
+                    className={`rounded-lg border p-2 ${
+                      entry.rank === 1 ? 'bg-board-amber/15 border-board-amber/60' : 'bg-panel border-line'
                     }`}
                   >
-                    <p className="text-xs font-black uppercase text-ink-muted">#{entry.rank}</p>
+                    <p className="text-[10px] font-black uppercase text-ink-muted">#{entry.rank}</p>
                     <p className="text-base font-black text-ink truncate mt-0.5">{entry.player.name}</p>
                     <p className="text-xs font-bold text-accent mt-0.5">
                       {entry.points} {t('league.points')} · {entry.legsWon}:{entry.legsLost}
@@ -350,23 +369,24 @@ const TournamentScreen: React.FC<TournamentScreenProps> = ({
             </div>
           )}
 
-          <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch overflow-hidden">
-            <div className="lg:col-span-7 terminal-surface rounded-lg p-4 flex flex-col gap-2 min-h-0 overflow-y-auto">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted border-b border-line pb-1.5">
+          <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch overflow-hidden">
+            <div className="lg:col-span-7 terminal-surface rounded-lg p-3 flex flex-col gap-2 min-h-0 overflow-hidden">
+              <p className="flex-none text-[10px] font-bold uppercase tracking-wider text-ink-muted border-b border-line pb-1.5">
                 {t('league.standings')}
               </p>
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm tabular-nums border-collapse">
-                  <thead>
-                    <tr className="text-[11px] font-bold uppercase tracking-wider text-ink-muted border-b border-line">
-                      <th className="py-2 px-1.5 text-left">{t('league.rank')}</th>
-                      <th className="py-2 px-2 text-left">{t('league.player')}</th>
-                      <th className="py-2 px-1.5 text-center">{t('league.played')}</th>
-                      <th className="py-2 px-1.5 text-center">{t('league.wins')}</th>
-                      <th className="py-2 px-1.5 text-center">{t('league.losses')}</th>
-                      <th className="py-2 px-2 text-center">{t('league.legs')}</th>
-                      <th className="py-2 px-1.5 text-center">{t('league.diff')}</th>
-                      <th className="py-2 px-2 text-right">{t('league.points')}</th>
+              <div className="flex-1 min-h-0 overflow-y-auto overflow-x-auto pr-1">
+                <table className="w-full text-xs sm:text-sm tabular-nums border-collapse">
+                  <thead className="sticky top-0 bg-surface z-10">
+                    <tr className="text-[10px] font-bold uppercase tracking-wider text-ink-muted border-b border-line">
+                      <th className="py-1.5 px-1 text-left">{t('league.rank')}</th>
+                      <th className="py-1.5 px-1.5 text-left">{t('league.player')}</th>
+                      <th className="py-1.5 px-1 text-center">{t('league.played')}</th>
+                      <th className="py-1.5 px-1 text-center">{t('league.wins')}</th>
+                      <th className="py-1.5 px-1 text-center">{t('league.losses')}</th>
+                      {useSets && <th className="py-1.5 px-1 text-center">{t('league.sets')}</th>}
+                      <th className="py-1.5 px-1.5 text-center">{t('league.legs')}</th>
+                      <th className="py-1.5 px-1 text-center">{t('league.diff')}</th>
+                      <th className="py-1.5 px-1.5 text-right">{t('league.points')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -377,20 +397,31 @@ const TournamentScreen: React.FC<TournamentScreenProps> = ({
                           row.rank === 1 && completed ? 'bg-board-green/10' : ''
                         }`}
                       >
-                        <td className="py-2.5 px-1.5 font-black text-ink-muted">{row.rank}</td>
-                        <td className="py-2.5 px-2 font-bold text-ink truncate max-w-[160px]">
+                        <td className="py-1.5 px-1 font-black text-ink-muted">{row.rank}</td>
+                        <td className="py-1.5 px-1.5 font-bold text-ink truncate max-w-[160px]">
                           {row.player.name}
+                          {row.average > 0 && (
+                            <span className="ml-1.5 text-[10px] font-semibold text-ink-muted tabular-nums">
+                              ({isCricket ? `${t('league.mpr')} ` : 'Ø '}
+                              {row.average.toFixed(1)})
+                            </span>
+                          )}
                         </td>
-                        <td className="py-2.5 px-1.5 text-center text-ink-muted">{row.played}</td>
-                        <td className="py-2.5 px-1.5 text-center font-bold text-board-green">
+                        <td className="py-1.5 px-1 text-center text-ink-muted">{row.played}</td>
+                        <td className="py-1.5 px-1 text-center font-bold text-board-green">
                           {row.wins}
                         </td>
-                        <td className="py-2.5 px-1.5 text-center text-ink-muted">{row.losses}</td>
-                        <td className="py-2.5 px-2 text-center text-ink">
+                        <td className="py-1.5 px-1 text-center text-ink-muted">{row.losses}</td>
+                        {useSets && (
+                          <td className="py-1.5 px-1 text-center text-ink">
+                            {row.setsWon}:{row.setsLost}
+                          </td>
+                        )}
+                        <td className="py-1.5 px-1.5 text-center text-ink">
                           {row.legsWon}:{row.legsLost}
                         </td>
                         <td
-                          className={`py-2.5 px-1.5 text-center font-bold ${
+                          className={`py-1.5 px-1 text-center font-bold ${
                             row.legDiff > 0
                               ? 'text-board-green'
                               : row.legDiff < 0
@@ -400,7 +431,7 @@ const TournamentScreen: React.FC<TournamentScreenProps> = ({
                         >
                           {row.legDiff > 0 ? `+${row.legDiff}` : row.legDiff}
                         </td>
-                        <td className="py-2.5 px-2 text-right font-black text-accent text-base">
+                        <td className="py-1.5 px-1.5 text-right font-black text-accent text-sm sm:text-base">
                           {row.points}
                         </td>
                       </tr>
@@ -410,60 +441,83 @@ const TournamentScreen: React.FC<TournamentScreenProps> = ({
               </div>
             </div>
 
-            <div className="lg:col-span-5 terminal-surface rounded-lg p-4 flex flex-col gap-2 min-h-0 overflow-hidden">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted border-b border-line pb-1.5">
+            <div className="lg:col-span-5 terminal-surface rounded-lg p-3 flex flex-col gap-2 min-h-0 overflow-hidden">
+              <p className="flex-none text-[10px] font-bold uppercase tracking-wider text-ink-muted border-b border-line pb-1.5">
                 {t('league.schedule')}
               </p>
-              <div className="flex-1 min-h-0 overflow-y-auto space-y-1.5 pr-1">
-                {league.matches.map((match) => {
-                  const finished = match.winnerId !== null;
-                  const p1Won = finished && match.winnerId === match.player1.id;
-                  const p2Won = finished && match.winnerId === match.player2.id;
-                  return (
-                    <button
-                      key={match.id}
-                      type="button"
-                      disabled={finished}
-                      onClick={() => {
-                        if (finished) return;
-                        playSound('click', 'ui');
-                        onStartLeagueMatch(match, league);
-                      }}
-                      className={`w-full rounded-md border px-3 py-2 flex items-center justify-between gap-2 text-left transition-colors ${
-                        finished
-                          ? 'bg-panel/60 border-line opacity-80 cursor-default'
-                          : 'bg-panel border-accent/60 hover:border-accent hover:bg-accent/10 cursor-pointer'
-                      }`}
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-ink-muted mb-0.5">
-                          <span>{t('league.round', { n: match.roundNumber })}</span>
-                          {match.isReturnLeg && (
-                            <span className="text-accent">· {t('league.returnLeg')}</span>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-1.5 text-xs sm:text-sm truncate">
-                          <span className={p1Won ? 'font-black text-board-green' : 'font-bold text-ink'}>
-                            {match.player1.name}
-                          </span>
-                          <span className="text-ink-muted text-[11px]">vs</span>
-                          <span className={p2Won ? 'font-black text-board-green' : 'font-bold text-ink'}>
-                            {match.player2.name}
-                          </span>
-                        </div>
-                      </div>
-                      {finished ? (
-                        <span className="text-xs font-black tabular-nums text-board-green shrink-0">
-                          {match.player1Legs}–{match.player2Legs}
-                        </span>
-                      ) : (
-                        <span className="px-2 py-0.5 rounded bg-accent text-sisal text-[10px] font-black uppercase shrink-0">
-                          {t('tournament.playMatch')} ▶
+              <div className="flex-1 min-h-0 overflow-y-auto space-y-2.5 pr-1">
+                {rounds.map((r) => (
+                  <div key={r.roundNumber} className="space-y-1">
+                    <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-accent px-1">
+                      <span>{t('league.round', { n: r.roundNumber })}</span>
+                      {league.config.doubleRoundRobin && (
+                        <span className="text-ink-muted">
+                          {r.isReturnLeg ? t('league.returnLeg') : t('league.firstLeg')}
                         </span>
                       )}
-                    </button>
-                  );
-                })}
+                    </div>
+
+                    {r.matches.map((match) => {
+                      const finished = match.winnerId !== null;
+                      const p1Won = finished && match.winnerId === match.player1.id;
+                      const p2Won = finished && match.winnerId === match.player2.id;
+                      const scoreText = useSets
+                        ? `${match.player1Sets ?? 0}–${match.player2Sets ?? 0} S (${match.player1Legs}:${match.player2Legs})`
+                        : isCricket
+                          ? '✓'
+                          : `${match.player1Legs}–${match.player2Legs}`;
+
+                      return (
+                        <button
+                          key={match.id}
+                          type="button"
+                          disabled={finished}
+                          onClick={() => {
+                            if (finished) return;
+                            playSound('click', 'ui');
+                            onStartLeagueMatch(match, league);
+                          }}
+                          className={`w-full rounded-md border px-2.5 py-1.5 flex items-center justify-between gap-2 text-left transition-colors ${
+                            finished
+                              ? 'bg-panel/60 border-line opacity-80 cursor-default'
+                              : 'bg-panel border-accent/60 hover:border-accent hover:bg-accent/10 cursor-pointer'
+                          }`}
+                        >
+                          <div className="min-w-0 flex-1 flex items-center gap-1.5 text-xs truncate">
+                            <span className={p1Won ? 'font-black text-board-green truncate' : 'font-bold text-ink truncate'}>
+                              {match.player1.name}
+                            </span>
+                            <span className="text-ink-muted text-[10px] shrink-0">vs</span>
+                            <span className={p2Won ? 'font-black text-board-green truncate' : 'font-bold text-ink truncate'}>
+                              {match.player2.name}
+                            </span>
+                          </div>
+                          {finished ? (
+                            <span className="text-[11px] font-black tabular-nums text-board-green shrink-0">
+                              {scoreText}
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 rounded bg-accent text-sisal text-[10px] font-black uppercase shrink-0">
+                              {t('tournament.playMatch')} ▶
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+
+                    {r.byes.map((bye) => (
+                      <div
+                        key={`bye-${r.roundNumber}-${bye.player.id}`}
+                        className="rounded-md border border-dashed border-line bg-panel/40 px-2.5 py-1 flex items-center justify-between text-[11px] text-ink-muted"
+                      >
+                        <span className="font-semibold truncate">{bye.player.name}</span>
+                        <span className="text-[10px] font-black uppercase tracking-wider text-board-amber shrink-0">
+                          {t('league.bye')}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                ))}
               </div>
             </div>
           </div>
@@ -551,29 +605,29 @@ const TournamentScreen: React.FC<TournamentScreenProps> = ({
                   />
                 </div>
 
-                {setupFormat === 'knockout' && (
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <div>
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-ink-muted mb-1">
-                        {t('tournament.discipline')}
-                      </p>
-                      <div className="grid grid-cols-2 gap-1">
-                        <button
-                          type="button"
-                          onClick={() => setDiscipline('x01')}
-                          className={segBtn(discipline === 'x01')}
-                        >
-                          {t('tournament.disciplineX01')}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDiscipline('cricket')}
-                          className={segBtn(discipline === 'cricket')}
-                        >
-                          {t('tournament.disciplineCricket')}
-                        </button>
-                      </div>
+                <div className={`grid ${setupFormat === 'knockout' ? 'grid-cols-2' : 'grid-cols-1'} gap-2.5`}>
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-ink-muted mb-1">
+                      {t('tournament.discipline')}
+                    </p>
+                    <div className="grid grid-cols-2 gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setDiscipline('x01')}
+                        className={segBtn(discipline === 'x01')}
+                      >
+                        {t('tournament.disciplineX01')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDiscipline('cricket')}
+                        className={segBtn(discipline === 'cricket')}
+                      >
+                        {t('tournament.disciplineCricket')}
+                      </button>
                     </div>
+                  </div>
+                  {setupFormat === 'knockout' && (
                     <div>
                       <p className="text-[10px] font-bold uppercase tracking-wider text-ink-muted mb-1">
                         {t('tournament.format')}
@@ -595,8 +649,8 @@ const TournamentScreen: React.FC<TournamentScreenProps> = ({
                         </button>
                       </div>
                     </div>
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
 
               {/* Match Rules */}
@@ -605,7 +659,7 @@ const TournamentScreen: React.FC<TournamentScreenProps> = ({
                   {t('tournament.rules')}
                 </p>
 
-                {setupFormat === 'knockout' && discipline === 'cricket' ? (
+                {discipline === 'cricket' ? (
                   <div className="grid grid-cols-2 gap-1.5">
                     <button
                       type="button"
@@ -681,27 +735,25 @@ const TournamentScreen: React.FC<TournamentScreenProps> = ({
                         <span className="text-[10px] font-bold uppercase tracking-wider text-ink-muted">
                           {t('tournament.distance')}
                         </span>
-                        {setupFormat === 'knockout' && (
-                          <div className="grid grid-cols-2 gap-1">
-                            <button
-                              type="button"
-                              onClick={() => setUseSetPlay(false)}
-                              className={segBtn(!useSetPlay)}
-                            >
-                              {t('tournament.distanceLegs')}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setUseSetPlay(true)}
-                              className={segBtn(useSetPlay)}
-                            >
-                              {t('tournament.distanceSets')}
-                            </button>
-                          </div>
-                        )}
+                        <div className="grid grid-cols-2 gap-1">
+                          <button
+                            type="button"
+                            onClick={() => setUseSetPlay(false)}
+                            className={segBtn(!useSetPlay)}
+                          >
+                            {t('tournament.distanceLegs')}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setUseSetPlay(true)}
+                            className={segBtn(useSetPlay)}
+                          >
+                            {t('tournament.distanceSets')}
+                          </button>
+                        </div>
                       </div>
 
-                      {setupFormat === 'knockout' && useSetPlay ? (
+                      {useSetPlay ? (
                         <div className="grid grid-cols-2 gap-2">
                           <div>
                             <p className="text-[10px] font-semibold text-ink-muted mb-1">
@@ -740,18 +792,16 @@ const TournamentScreen: React.FC<TournamentScreenProps> = ({
                         </div>
                       ) : (
                         <div className="grid grid-cols-5 gap-1">
-                          {(setupFormat === 'league' ? [1, 2, 3] : TOURNAMENT_LEG_WIN_OPTIONS).map(
-                            (l) => (
-                              <button
-                                key={l}
-                                type="button"
-                                onClick={() => setLegsToWin(l)}
-                                className={`${segBtn(legsToWin === l)} tabular-nums`}
-                              >
-                                {legLabel(l)}
-                              </button>
-                            )
-                          )}
+                          {TOURNAMENT_LEG_WIN_OPTIONS.map((l) => (
+                            <button
+                              key={l}
+                              type="button"
+                              onClick={() => setLegsToWin(l)}
+                              className={`${segBtn(legsToWin === l)} tabular-nums`}
+                            >
+                              {legLabel(l)}
+                            </button>
+                          ))}
                         </div>
                       )}
                     </div>
@@ -1060,6 +1110,13 @@ const TournamentScreen: React.FC<TournamentScreenProps> = ({
                       {t('tournament.byesHint', { count: byeCount })}
                     </span>
                   )}
+                  {setupFormat === 'league' &&
+                    participants.length >= LEAGUE_MIN_PLAYERS &&
+                    participants.length % 2 === 1 && (
+                      <span className="text-[10px] font-bold text-board-amber">
+                        {t('league.byeHint')}
+                      </span>
+                    )}
                 </div>
 
                 <div className="flex-1 min-h-0 overflow-y-auto space-y-1 pr-1">

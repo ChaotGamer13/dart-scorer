@@ -139,8 +139,16 @@ const ScoreboardScreen: React.FC = () => {
             </span>
           )}
           {state.mode === 'league' && (
-            <span className="ml-3 text-base font-bold uppercase tracking-wider text-ink-muted">
-              {state.name} · {t('league.standings')}
+            <span className="ml-3 text-base font-bold uppercase tracking-wider text-ink-muted tabular-nums">
+              {state.name} · {state.formatLabel ?? t('league.standings')}
+              {!state.completed && state.currentRoundNumber && (
+                <span className="ml-2 text-accent">
+                  · {t('league.round', { n: state.currentRoundNumber })}
+                  {state.doubleRoundRobin
+                    ? ` (${state.isReturnLeg ? t('league.returnLeg') : t('league.firstLeg')})`
+                    : ''}
+                </span>
+              )}
             </span>
           )}
           {state.mode === 'cricket' && (
@@ -797,67 +805,91 @@ const ScoreboardScreen: React.FC = () => {
       )}
 
       {/* Round-Robin League TV View */}
-      {state.mode === 'league' && (
-        <div className="flex-grow min-h-0 flex flex-col gap-5">
-          {state.completed && state.standings[0] && (
-            <div className="flex-none rounded-2xl border-2 border-board-green bg-board-green/20 px-8 py-4 text-center">
-              <p className="text-sm font-black uppercase tracking-[0.25em] text-board-green">
-                {t('league.podium')}
-              </p>
-              <p className="text-5xl font-black text-ink mt-1">{state.standings[0].name}</p>
-            </div>
-          )}
-          <div className="flex-grow min-h-0 terminal-panel rounded-2xl overflow-hidden flex flex-col p-6">
-            <table className="w-full h-full text-xl tabular-nums border-collapse">
-              <thead>
-                <tr className="border-b-2 border-line text-sm font-black uppercase tracking-widest text-ink-muted">
-                  <th className="py-3 px-3 text-left">{t('league.rank')}</th>
-                  <th className="py-3 px-3 text-left">{t('league.player')}</th>
-                  <th className="py-3 px-3 text-center">{t('league.played')}</th>
-                  <th className="py-3 px-3 text-center">{t('league.wins')}</th>
-                  <th className="py-3 px-3 text-center">{t('league.losses')}</th>
-                  <th className="py-3 px-3 text-center">{t('league.legs')}</th>
-                  <th className="py-3 px-3 text-center">{t('league.diff')}</th>
-                  <th className="py-3 px-3 text-right">{t('league.points')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {state.standings.map((row) => (
-                  <tr
-                    key={`${row.rank}-${row.name}`}
-                    className={`border-b border-line last:border-b-0 ${
-                      row.rank === 1 && state.completed ? 'bg-board-green/15' : ''
-                    }`}
-                  >
-                    <td className="py-3 px-3 font-black text-2xl text-ink-muted">{row.rank}</td>
-                    <td className="py-3 px-3 font-black text-3xl text-ink">{row.name}</td>
-                    <td className="py-3 px-3 text-center text-ink-muted">{row.played}</td>
-                    <td className="py-3 px-3 text-center font-bold text-board-green">{row.wins}</td>
-                    <td className="py-3 px-3 text-center text-ink-muted">{row.losses}</td>
-                    <td className="py-3 px-3 text-center text-ink">
-                      {row.legsWon}:{row.legsLost}
-                    </td>
-                    <td
-                      className={`py-3 px-3 text-center font-bold ${
-                        row.legDiff > 0
-                          ? 'text-board-green'
-                          : row.legDiff < 0
-                            ? 'text-board-red'
-                            : 'text-ink-muted'
+      {state.mode === 'league' && (() => {
+        const dense = state.standings.length > 8;
+        const hasSets = state.standings.some((r) => r.setsWon !== undefined);
+        return (
+          <div className="flex-grow min-h-0 flex flex-col gap-3">
+            {state.completed && state.standings[0] && (
+              <div className="flex-none rounded-2xl border-2 border-board-green bg-board-green/20 px-8 py-3 text-center">
+                <p className="text-xs font-black uppercase tracking-[0.25em] text-board-green">
+                  {t('league.podium')}
+                </p>
+                <p className="text-4xl font-black text-ink mt-0.5">{state.standings[0].name}</p>
+              </div>
+            )}
+            <div className="flex-grow min-h-0 terminal-panel rounded-2xl overflow-hidden flex flex-col p-4">
+              <table
+                className={`w-full h-full tabular-nums border-collapse ${
+                  dense ? 'text-base' : 'text-xl'
+                }`}
+              >
+                <thead>
+                  <tr className="border-b-2 border-line text-xs font-black uppercase tracking-widest text-ink-muted">
+                    <th className="py-2 px-2 text-left">{t('league.rank')}</th>
+                    <th className="py-2 px-2 text-left">{t('league.player')}</th>
+                    <th className="py-2 px-2 text-center">{t('league.played')}</th>
+                    <th className="py-2 px-2 text-center">{t('league.wins')}</th>
+                    <th className="py-2 px-2 text-center">{t('league.losses')}</th>
+                    {hasSets && <th className="py-2 px-2 text-center">{t('league.sets')}</th>}
+                    <th className="py-2 px-2 text-center">{t('league.legs')}</th>
+                    <th className="py-2 px-2 text-center">{t('league.diff')}</th>
+                    <th className="py-2 px-2 text-right">{t('league.points')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {state.standings.map((row) => (
+                    <tr
+                      key={`${row.rank}-${row.name}`}
+                      className={`border-b border-line last:border-b-0 ${
+                        row.rank === 1 && state.completed ? 'bg-board-green/15' : ''
                       }`}
                     >
-                      {row.legDiff > 0 ? `+${row.legDiff}` : row.legDiff}
-                    </td>
-                    <td className="py-3 px-3 text-right font-black text-4xl text-accent">
-                      {row.points}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                      <td className={`${dense ? 'py-1 px-2 text-base' : 'py-2.5 px-3 text-2xl'} font-black text-ink-muted`}>
+                        {row.rank}
+                      </td>
+                      <td className={`${dense ? 'py-1 px-2 text-lg' : 'py-2.5 px-3 text-3xl'} font-black text-ink truncate max-w-[280px]`}>
+                        {row.name}
+                      </td>
+                      <td className={`${dense ? 'py-1 px-2' : 'py-2.5 px-3'} text-center text-ink-muted`}>
+                        {row.played}
+                      </td>
+                      <td className={`${dense ? 'py-1 px-2' : 'py-2.5 px-3'} text-center font-bold text-board-green`}>
+                        {row.wins}
+                      </td>
+                      <td className={`${dense ? 'py-1 px-2' : 'py-2.5 px-3'} text-center text-ink-muted`}>
+                        {row.losses}
+                      </td>
+                      {hasSets && (
+                        <td className={`${dense ? 'py-1 px-2' : 'py-2.5 px-3'} text-center text-ink`}>
+                          {row.setsWon ?? 0}:{row.setsLost ?? 0}
+                        </td>
+                      )}
+                      <td className={`${dense ? 'py-1 px-2' : 'py-2.5 px-3'} text-center text-ink`}>
+                        {row.legsWon}:{row.legsLost}
+                      </td>
+                      <td
+                        className={`${dense ? 'py-1 px-2' : 'py-2.5 px-3'} text-center font-bold ${
+                          row.legDiff > 0
+                            ? 'text-board-green'
+                            : row.legDiff < 0
+                              ? 'text-board-red'
+                              : 'text-ink-muted'
+                        }`}
+                      >
+                        {row.legDiff > 0 ? `+${row.legDiff}` : row.legDiff}
+                      </td>
+                      <td className={`${dense ? 'py-1 px-2 text-xl' : 'py-2.5 px-3 text-4xl'} text-right font-black text-accent`}>
+                        {row.points}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Tournament Bracket TV View */}
       {state.mode === 'tournament' && (
