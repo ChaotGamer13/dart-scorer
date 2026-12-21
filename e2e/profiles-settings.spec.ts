@@ -44,4 +44,18 @@ test.describe('Profiles & Settings Persistence', () => {
     await expect(page.getByRole('heading', { name: 'Alicia' })).toBeVisible();
     await expect(page.getByText(/The Ace/)).toBeVisible();
   });
+
+  test('navigates Main Menu -> Training submenu -> back to Main Menu', async ({ page }) => {
+    await page.getByPlaceholder('Enter player name').fill('Alice');
+    await page.getByRole('button', { name: /Create Profile/i }).click();
+    await expect(page.getByRole('heading', { name: 'Ready to throw.' })).toBeVisible();
+
+    await page.getByRole('button', { name: /Training/i }).click();
+    await expect(page.getByRole('heading', { name: 'Training' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Bot Training/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Checkout Trainer/i })).toBeVisible();
+
+    await page.getByRole('button', { name: /Menu/i }).click();
+    await expect(page.getByRole('heading', { name: 'Ready to throw.' })).toBeVisible();
+  });
 });

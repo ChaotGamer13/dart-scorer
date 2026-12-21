@@ -1,6 +1,6 @@
 # ARCHITECTURE & RULES (Dart Scorer Pro)
 
-Verbindliche technische Leitplanken für den Projektstand **`v0.6.0`** (insbesondere für KI-Agenten und neue Mitwirkende).
+Verbindliche technische Leitplanken für den Projektstand **`v0.6.5`** (insbesondere für KI-Agenten und neue Mitwirkende).
 
 > **Verwandte Dokumente:** Siehe [`ARCHITECTURE.md`](ARCHITECTURE.md) für die Architektur-Übersicht und den Datenfluss, [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) für den Verhaltenskodex, [`DOCS_REVIEW_CHECKLIST.md`](DOCS_REVIEW_CHECKLIST.md) für das verbindliche Release-/Milestone-Doku-Gate, [`ROADMAP.md`](ROADMAP.md) für geplante Milestones und [`README.md`](README.md) für den Schnellstart.
 
@@ -50,8 +50,8 @@ Dart Scorer Pro liefert aus **einer** React 19 / TypeScript (Strict) / Tailwind 
 
 ## 3. UI-, Layout-, Sync-, Audio- & i18n-Leitplanken (`v0.3.0`)
 
-- **Alle 18 Screens** ([`src/screens/`](src/screens/)):
-  - Navigation & System: `WelcomeScreen.tsx`, `MainMenu.tsx`, `GameSetup.tsx`, `ProfileManager.tsx`, `SettingsScreen.tsx`, `StatisticsScreen.tsx`, `TournamentScreen.tsx`, `ScoreboardScreen.tsx`
+- **Alle 19 Screens** ([`src/screens/`](src/screens/)):
+  - Navigation & System: `WelcomeScreen.tsx`, `MainMenu.tsx`, `TrainingMenu.tsx`, `GameSetup.tsx`, `ProfileManager.tsx`, `SettingsScreen.tsx`, `StatisticsScreen.tsx`, `TournamentScreen.tsx`, `ScoreboardScreen.tsx`
   - Match- & Party-Modi: `GameScreen.tsx` (X01), `CricketScreen.tsx`, `AroundTheClockScreen.tsx`, `ShanghaiScreen.tsx`, `KillerScreen.tsx`, `HalveItScreen.tsx`
   - Solo-Training: `CheckoutTrainerScreen.tsx`, `Bobs27Screen.tsx`, `JdcChallengeScreen.tsx`, `CustomSegmentScreen.tsx`
 - **No-Scroll-Desktop-Layout (`100dvh`):**
@@ -79,9 +79,9 @@ Dart Scorer Pro liefert aus **einer** React 19 / TypeScript (Strict) / Tailwind 
 - **Solo-Training:** `checkoutTrainerEngine.ts`, `bobs27Engine.ts`, `jdcChallengeEngine.ts`, `customSegmentEngine.ts`
 - **Turnier & Liga:** `tournamentEngine.ts`, `leagueEngine.ts`, `competitions.ts`, `playerOrder.ts`
 - **Statistik & Export:** `statsEngine.ts`, `dartboardStats.ts`, `dartboardGeometry.ts`, `matchCard.ts`, `matchCardCanvas.ts`, `competitionCard.ts`, `competitionCardCanvas.ts` *(Canvas-Rendering für PNG-Export)*
-- **UX, Audio & System:** `constants.ts`, `keybindings.ts`, `playerProfileMeta.ts`, `scoreboard.ts`, `sounds.ts`, `storage.ts`, `version.ts`
+- **UX, Audio & System:** `constants.ts`, `keybindings.ts`, `menuNavigation.ts`, `playerProfileMeta.ts`, `scoreboard.ts`, `sounds.ts`, `storage.ts`, `version.ts`, `visitSummary.ts`
 
-### Tests (Stand `v0.6.0`: 29 Vitest-Suiten / 240 Unit-Tests, 4 Playwright-E2E-Specs & 10 Rust/SQLite-Tests)
+### Tests (Stand `v0.6.5`: 34 Vitest-Suiten / 262 Unit-Tests, 4 Playwright-E2E-Specs & 10 Rust/SQLite-Tests)
 - **Frontend (`src/lib/__tests__/`):**
   1. `aroundTheClockEngine.test.ts` (5 Tests)
   2. `bobs27Engine.test.ts` (7 Tests)
@@ -112,6 +112,11 @@ Dart Scorer Pro liefert aus **einer** React 19 / TypeScript (Strict) / Tailwind 
   27. `competitions.test.ts` (3 Tests)
   28. `competitionCard.test.ts` (4 Tests)
   29. `version.test.ts` (3 Tests)
+  30. `menuNavigation.test.ts` (5 Tests)
+  31. `setupScreens.test.tsx` (2 Tests)
+  32. `profilesScreen.test.tsx` (1 Test)
+  33. `visitSummary.test.ts` (5 Tests)
+  34. `gameScreenPolish.test.tsx` (3 Tests)
 - **Playwright E2E (`e2e/`, Web/PWA Target, isoliert via [`vitest.config.ts`](vitest.config.ts)):**
   - `x01-undo-redo.spec.ts`, `cricket.spec.ts`, `match-resume.spec.ts`, `profiles-settings.spec.ts` (Konfiguration in [`playwright.config.ts`](playwright.config.ts)).
 - **Rust / SQLite:** 10 `#[cfg(test)]`-Tests in [`src-tauri/src/storage.rs`](src-tauri/src/storage.rs) (inkl. Fresh Install `v4`, Migration `v0.1 → v4`, `v0.2 → v4`, `v0.5.0 (v3) → v4` mit `competitions`-Tabelle, Idempotenz & `PRAGMA integrity_check`-Korruptionserkennung).
@@ -136,6 +141,7 @@ Dart Scorer Pro liefert aus **einer** React 19 / TypeScript (Strict) / Tailwind 
 
 | Version | Datum | Änderung |
 | :--- | :--- | :--- |
+| `v0.6.5` | 2026-12-22 | Release-Vorbereitung `v0.6.5`: 5-Kachel-Pyramiden-Hauptmenü (`3+2`-Layout) & eigener `TrainingMenu`-Screen (19 Screens gesamt), fluid-responsive WQHD-Skalierung (`100dvh`) mit Klartext-Labels in allen Setup-Screens, farblich differenzierte 3-Zonen-Profilkarten (`PLAYER_CARD_ACCENT_PALETTE`), ergonomischer In-Match-Scoreboard-Feinschliff (Außenränder, größere Mitspieler-Karten, prominente 3-Dart-Aufnahme-Summe, Checkout-Routen-Pills) sowie 34 Vitest-Suiten (262 Unit-Tests), 4 Playwright-E2E-Specs & 10 Rust-Tests. |
 | `v0.6.0` | 2026-12-21 | Release-Vorbereitung `v0.6.0`: Pro-K.O.-Turniere (X01/Cricket, 2v2, Sets & Legs, Custom Final-Distanz, Seeding, Platz 3 & Podium), erweiterte Ligen (3–16 Spieler, Hin-/Rückrunde, Circle-Method-Byes, H2H-Tiebreaker), SQLite-Schema `v4` (`competitions`) & Archiv/Fortsetzen über `PlatformBridge`, TV-Scoreboard Broadcast/„Next Up“-Modus, Offline `1600×900` Broadcast-PNG-Export inkl. `save_png_file`, Version-Sync (`scripts/sync-version.mjs`) sowie 29 Vitest-Suiten (240 Unit-Tests) & 10 Rust-Tests. |
 | `v0.5.0` | 2026-12-21 | Release-Vorbereitung `v0.5.0`: X01-Handicap (`101–1001`), 2v2-Team-Modus für X01 & Cricket (`A1 → B1 → A2 → B2`), Aufnahme-Verlauf & 1-Runden-Direktkorrektur (`visitHistory.ts`), interaktives SVG-Dartboard (`dartboardGeometry.ts`, `InteractiveDartboard.tsx`, Touch-Zoom-Lupe) sowie 26 Vitest-Suiten (213 Unit-Tests). |
 | `v0.4.0` | 2026-12-21 | Release-Vorbereitung `v0.4.0`: SQLite-Integritätsprüfung (`PRAGMA integrity_check`) & `v0.1→v0.2→v0.3`-Migrationen (9 Rust-Tests), Playwright-E2E-Smoke-Tests (4 Specs), GitHub Actions CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) & automatisierte Release Notes ([`.github/release.yml`](.github/release.yml)). |

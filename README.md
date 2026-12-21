@@ -1,4 +1,4 @@
-[![CI](https://github.com/ChaotGamer13/dart-scorer/actions/workflows/ci.yml/badge.svg)](https://github.com/ChaotGamer13/dart-scorer/actions/workflows/ci.yml) ![Version](https://img.shields.io/badge/Version-0.6.0-1F8A4C?style=flat-square) ![React](https://img.shields.io/badge/React-19-149ECA?style=flat-square&logo=react&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6?style=flat-square&logo=typescript&logoColor=white) ![Tauri](https://img.shields.io/badge/Tauri-v2-24C8DB?style=flat-square&logo=tauri&logoColor=white) ![SQLite](https://img.shields.io/badge/SQLite-WAL_Local_First-003B57?style=flat-square&logo=sqlite&logoColor=white) ![PWA](https://img.shields.io/badge/PWA-Offline_Ready-1F8A4C?style=flat-square) ![Tests](https://img.shields.io/badge/Tests-240_unit_+_4_E2E-1F8A4C?style=flat-square)
+[![CI](https://github.com/ChaotGamer13/dart-scorer/actions/workflows/ci.yml/badge.svg)](https://github.com/ChaotGamer13/dart-scorer/actions/workflows/ci.yml) ![Version](https://img.shields.io/badge/Version-0.6.5-1F8A4C?style=flat-square) ![React](https://img.shields.io/badge/React-19-149ECA?style=flat-square&logo=react&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6?style=flat-square&logo=typescript&logoColor=white) ![Tauri](https://img.shields.io/badge/Tauri-v2-24C8DB?style=flat-square&logo=tauri&logoColor=white) ![SQLite](https://img.shields.io/badge/SQLite-WAL_Local_First-003B57?style=flat-square&logo=sqlite&logoColor=white) ![PWA](https://img.shields.io/badge/PWA-Offline_Ready-1F8A4C?style=flat-square) ![Tests](https://img.shields.io/badge/Tests-262_unit_+_4_E2E-1F8A4C?style=flat-square)
 
 # Dart Scorer Pro
 
@@ -17,7 +17,13 @@ All platform interactions go through `PlatformBridge` ([`src/platform/PlatformBr
 
 ---
 
-## Key Features (`v0.6.0`)
+## Key Features (`v0.6.5`)
+
+### Navigation & Ergonomic UX (`v0.6.5`)
+- **Pyramid Main Menu (`3+2` Brick Layout) & Dedicated `Training` Submenu:** 5 streamlined main-menu tiles (`Start Match`, `K.O. Bracket`, `Training`, `Profiles & Stats`, `Settings & Storage`) with keyboard shortcuts `1–5`, plus a dedicated `TrainingMenu` screen bundling all 5 solo training modes (`Bot Training`, `Checkout Trainer`, `Bob's 27`, `JDC Challenge`, `Custom Segment`) with `← Menu` and `Esc` back-navigation.
+- **Fluid WQHD Configuration Scaling (`100dvh`):** Responsive `w-[92vw] max-w-[1440px]` containers (`.setup-shell`), `clamp()` typography, stronger Dark/Light mode contrast cards (`.setup-card`), and unambiguous plain-text labels (`Around the Clock`, `Shanghai`, `Killer`, `Halve-It`, `Double-Out`, `Straight-Out`, `Master-Out`, `Straight-In`, `Double-In`).
+- **Color-Coded Player Profile Cards:** Deterministic 8-color accent palette (`PLAYER_CARD_ACCENT_PALETTE`), colored top accent bar & avatar/initials ring, three-zone layout (header with match/win pill, 3-box KPI grid for `3-Dart Avg` / `Checkout %` / `180s`, footer actions), and internal grid scroll inside `100dvh`.
+- **In-Match Scoreboard Polish:** Uniform outer breathing room (`p-3 lg:p-4 gap-3 lg:gap-4`) across all active match screens, compact recent-visits strip giving vertical priority to larger waiting-opponent cards, prominent `Last Turn` 3-dart totals (`85`, `180`, `BUST`), and bold high-contrast Checkout Route Dart Pills.
 
 ### Match & Party Modes
 - **X01 (`101` – `701`):**
@@ -69,7 +75,7 @@ All platform interactions go through `PlatformBridge` ([`src/platform/PlatformBr
 | **Database (Desktop)** | **SQLite** via `rusqlite` (bundled, `WAL`, `VACUUM INTO` backups) |
 | **Build Tool** | Vite 6 (Dual-target: Web/PWA & `--mode desktop`) |
 | **Audio** | Native Web Audio API (synthesized tones) |
-| **Testing** | Vitest (`29` suites, `240` unit tests) + Playwright E2E (`4` specs) + Rust/SQLite integrity & migration tests (`10` tests) |
+| **Testing** | Vitest (`34` suites, `262` unit tests) + Playwright E2E (`4` specs) + Rust/SQLite integrity & migration tests (`10` tests) |
 | **Persistence (Web)** | Browser `localStorage` + JSON Export/Import |
 
 ---
@@ -93,12 +99,12 @@ npm run desktop:dev    # Launch native Tauri v2 desktop app in dev mode
 ### Verification & Production Builds
 ```bash
 npm run typecheck      # Strict TypeScript check (tsc --noEmit)
-npm test               # Run Vitest unit tests (29 suites, 240 tests)
+npm test               # Run Vitest unit tests (34 suites, 262 tests)
 npm run test:e2e       # Run Playwright E2E smoke tests (4 specs, Web/PWA)
 npm run build          # Build Web & offline PWA bundle into dist/
 npm run build:desktop  # Build desktop frontend without Service Worker
 npm run desktop:build  # Build native Tauri v2 desktop installer
-npm run version:sync -- 0.6.0  # Synchronize SemVer across manifests
+npm run version:sync -- 0.6.5  # Synchronize SemVer across manifests
 cargo test --manifest-path src-tauri/Cargo.toml
 ```
 
@@ -123,23 +129,23 @@ dart-scorer/
 │   ├── hooks/                      # Game, profile, i18n, platform, wake-lock & undo hooks
 │   ├── i18n/                       # Synchronized EN / DE translations
 │   ├── lib/                        # Pure TS engines (match, training, tournament, stats, audio)
-│   │   └── __tests__/              # Vitest unit tests (29 suites, 240 tests)
+│   │   └── __tests__/              # Vitest unit tests (34 suites, 262 tests)
 │   ├── platform/                   # PlatformBridge, tauriBridge, webBridge, runtime
-│   └── screens/                    # 18 screens (menus, setup, match, training, stats, TV)
+│   └── screens/                    # 19 screens (menus, training hub, setup, match, stats, TV)
 ├── src-tauri/
 │   ├── capabilities/               # Minimal Tauri v2 permissions (default & main-window)
 │   ├── icons/                      # Desktop & mobile app icons
 │   ├── src/
 │   │   ├── main.rs                 # Typed IPC commands & plugins
 │   │   └── storage.rs              # SQLite WAL manager, limits, backups & restore
-│   ├── Cargo.toml                  # Rust dependencies (v0.6.0)
+│   ├── Cargo.toml                  # Rust dependencies (v0.6.5)
 │   └── tauri.conf.json             # Window config, strict CSP & updater config
 ├── ARCHITECTURE.md                 # System architecture, data flow & contributor guide
 ├── ARCHITECTURE_AND_RULES.md       # Binding guardrails, security limits & mandatory checks
 ├── CODE_OF_CONDUCT.md              # Contributor Covenant v2.1 (English)
 ├── DOCS_REVIEW_CHECKLIST.md        # Recurring release/milestone documentation gate
 ├── ROADMAP.md                      # Project roadmap
-├── package.json                    # Scripts & dependencies (v0.6.0)
+├── package.json                    # Scripts & dependencies (v0.6.5)
 ├── playwright.config.ts            # Playwright E2E config (Web/PWA, 1280×800)
 ├── vite.config.ts                  # Dual-target Vite configuration
 └── vitest.config.ts                # Isolated Vitest configuration (excludes e2e/)
