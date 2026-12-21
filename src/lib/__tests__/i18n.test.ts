@@ -627,4 +627,15 @@ describe('i18n helpers & persistence', () => {
       expect(translate('de', key)).toBe(expected);
     }
   });
+
+  it('provides EN and DE translations for redesigned Profile KPI and win badges', () => {
+    expect(translate('en', 'profiles.kpiAvg')).toBe('3-Dart Avg');
+    expect(translate('de', 'profiles.kpiAvg')).toBe('3-Dart Avg');
+    expect(translate('en', 'profiles.kpiCheckout')).toBe('Checkout %');
+    expect(translate('de', 'profiles.kpiCheckout')).toBe('Checkout %');
+    expect(translate('en', 'profiles.kpi180s')).toBe('180s');
+    expect(translate('de', 'profiles.kpi180s')).toBe('180er');
+    expect(translate('en', 'profiles.winsShort')).toBe('W');
+    expect(translate('de', 'profiles.winsShort')).toBe('S');
+  });
 });

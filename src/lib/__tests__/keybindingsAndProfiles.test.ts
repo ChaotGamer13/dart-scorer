@@ -11,7 +11,10 @@ import {
 import {
   MAX_PLAYER_NICKNAME_LENGTH,
   PLAYER_AVATAR_ICONS,
+  PLAYER_CARD_ACCENT_PALETTE,
+  getPlayerCardAccent,
   getPlayerDisplayColor,
+  getPlayerInitials,
   sanitizeAvatarIcon,
   sanitizeNickname,
   sanitizePlayerColor,
@@ -138,5 +141,33 @@ describe('Player Profile Metadata (Nickname, Avatar Icon, Color)', () => {
     expect(modern?.nickname).toBe('Mighty Mike');
     expect(modern?.avatarIcon).toBe('bolt');
     expect(modern?.accentColor).toBe('#3b82f6');
+  });
+
+  it('assigns deterministic, distinct card accents from the curated 8-color palette', () => {
+    expect(PLAYER_CARD_ACCENT_PALETTE).toHaveLength(8);
+    expect(new Set(PLAYER_CARD_ACCENT_PALETTE).size).toBe(8);
+
+    const assigned = Array.from({ length: 8 }, (_, idx) =>
+      getPlayerCardAccent({ id: idx + 1 }, idx)
+    );
+    expect(new Set(assigned).size).toBe(8);
+    for (const color of assigned) {
+      expect(color).toMatch(/^#[0-9a-f]{6}$/);
+    }
+
+    // Same input always yields same color
+    expect(getPlayerCardAccent({ id: 42 }, 3)).toBe(getPlayerCardAccent({ id: 42 }, 3));
+    // Explicit valid color overrides palette
+    expect(getPlayerCardAccent({ id: 1, accentColor: '#E11D48' }, 0)).toBe('#e11d48');
+    // Invalid color falls back cleanly
+    expect(getPlayerCardAccent({ id: 1, accentColor: 'not-a-hex' }, 2)).toBe(
+      PLAYER_CARD_ACCENT_PALETTE[2]
+    );
+  });
+
+  it('computes safe uppercase initials for player avatars', () => {
+    expect(getPlayerInitials('Phil Taylor')).toBe('PT');
+    expect(getPlayerInitials('Alice')).toBe('AL');
+    expect(getPlayerInitials('  ')).toBe('?');
   });
 });

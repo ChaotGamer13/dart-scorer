@@ -29,7 +29,7 @@ const AddPlayerForm: React.FC<AddPlayerFormProps> = ({ onAddPlayer }) => {
   };
 
   return (
-    <div className="terminal-panel p-4 rounded-lg">
+    <div className="setup-card p-4 xl:p-5 rounded-xl flex-none">
       <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
         <input
           type="text"
