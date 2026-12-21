@@ -1,31 +1,31 @@
-# Architektur — Dart Scorer Pro
+# Architecture — Dart Scorer Pro
 
-Lebendes Architektur-Dokument für den aktuellen Projektstand (**`v0.3.0`**).
-Die verbindlichen technischen Leitplanken, Sicherheitsgrenzen und Pflicht-Checks stehen in [`ARCHITECTURE_AND_RULES.md`](ARCHITECTURE_AND_RULES.md).
+Overview of the **`v0.3.0`** system architecture for external developers and contributors.
+For binding engineering guardrails, security limits, and mandatory checks, see [`ARCHITECTURE_AND_RULES.md`](ARCHITECTURE_AND_RULES.md). For community guidelines, see [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md).
 
-> **Pflege-Hinweis:** Dieses Dokument wird bei jedem Milestone/Release gemäß [`ROADMAP.md`](ROADMAP.md) überprüft und aktualisiert.
-
----
-
-## 1. Überblick & Systemziele
-
-**Dart Scorer Pro** ist ein **Offline-First Dart Scorer & Training Terminal**, das aus einer gemeinsamen React/TypeScript-Codebasis zwei Laufzeitziele bedient:
-
-1. **Desktop-App (Tauri v2 + Rust + SQLite):** Native App mit lokalem SQLite-Speicher (`WAL`-Modus), automatischen Backups, Multi-Monitor-TV-Scoreboard, Fensterstatus-Persistenz und signiertem Auto-Updater.
-2. **Web / Android PWA:** Offline-fähige Progressive Web App (`vite-plugin-pwa`) mit `localStorage`-Adapter und Screen Wake Lock API — vollständig frei von Tauri-Laufzeitcode.
+> **Maintenance Note:** Keep this document synchronized with [`ROADMAP.md`](ROADMAP.md) and [`ARCHITECTURE_AND_RULES.md`](ARCHITECTURE_AND_RULES.md) at every milestone and release.
 
 ---
 
-## 2. Schichtenmodell
+## 1. System Overview & Dual-Target Design
+
+**Dart Scorer Pro** is an offline-first **Dart Scorer & Training Terminal** built from a single **React 19 + TypeScript (Strict) + Tailwind CSS v4 + Vite 6** codebase targeting two runtimes:
+
+1. **Desktop App (Tauri v2 + Rust + SQLite):** Native application with bundled SQLite (`WAL` mode), automatic rolling backups, window-state persistence, a dedicated second-monitor TV scoreboard window, and signed auto-updates.
+2. **Web / Android PWA:** Offline-ready Progressive Web App (`vite-plugin-pwa`) using `localStorage` via `webBridge` and the Screen Wake Lock API — completely free of Tauri runtime code.
+
+---
+
+## 2. Layered Architecture & Data Flow
 
 ```mermaid
 flowchart TD
-    UI["Screens & Components (React 19, Tailwind v4)"]
-    Hooks["Hooks & Context (SettingsContext, useProfiles, useX01Game, ...)"]
-    Engines["Pure TS Engines (src/lib/*.ts — keine React/DOM-Abhängigkeiten)"]
+    UI["Screens & Components (React 19, Tailwind v4, 18 Screens)"]
+    Hooks["Hooks & Context (SettingsContext, useProfiles, useX01Game, useCricketGame, useI18n, ...)"]
+    Engines["Pure TS Engines (src/lib/*.ts — zero React/DOM dependencies)"]
     Bridge["PlatformBridge (src/platform/PlatformBridge.ts)"]
-    Web["webBridge (localStorage + JSON Backup)"]
-    Tauri["tauriBridge (dynamisch geladen)"]
+    Web["webBridge (localStorage + JSON Export/Import)"]
+    Tauri["tauriBridge (dynamically loaded in main.tsx)"]
     Rust["Tauri v2 Rust Backend (src-tauri/src/main.rs)"]
     SQLite["SQLite (rusqlite bundled, WAL, VACUUM INTO)"]
 
@@ -38,93 +38,143 @@ flowchart TD
     Rust --> SQLite
 ```
 
-### Trennungsprinzipien
-- **UI & Screens (`src/screens/`, `src/components/`):** Darstellung, Eingabe-Handling (Single-Dart-Keypad, Visit-Keypad, Tastatur-Shortcuts) und i18n (`src/i18n/en.ts`, `src/i18n/de.ts`).
-- **Hooks & Context (`src/hooks/`, `src/context/`):** Zustand, Plattform-Erkennung (`useIsDesktop`), Undo/Redo-Anbindung, Wake Lock und Auto-Save.
-- **Reine Engines (`src/lib/`):** Vollständig testbare Spiellogik ohne React-/DOM-Abhängigkeiten.
-- **Plattform-Adapter (`src/platform/`):** Einzige Brücke zu Speicher, Dateidialogen, Backup/Restore, Vollbild und TV-Scoreboard-Fenster. `tauriBridge.ts` wird ausschließlich dynamisch in `src/main.tsx` geladen.
+### Key Boundaries
+- **Screens & Components ([`src/screens/`](src/screens/), [`src/components/`](src/components/)):** Rendering, touch/keyboard input (single-dart keypad, visit keypad, custom keybindings), no-scroll `100dvh` layouts for active games, and EN/DE localization. Zero direct `@tauri-apps/*` imports.
+- **Hooks & Context ([`src/hooks/`](src/hooks/), [`src/context/`](src/context/)):** Game session orchestration, profile CRUD, platform detection (`useIsDesktop`), undo/redo keyboard shortcuts (`useUndoShortcut`), Wake Lock, and auto-save snapshots.
+- **Pure Domain Engines ([`src/lib/`](src/lib/)):** Deterministic, isolated TypeScript game rules and stat calculators tested directly with Vitest. No React or DOM imports.
+- **Platform Abstraction ([`src/platform/`](src/platform/)):** Single entry point via `getPlatformBridge()` ([`src/platform/index.ts`](src/platform/index.ts)). [`src/platform/runtime.ts`](src/platform/runtime.ts) provides an import-free `isTauriRuntime()` check, and [`src/main.tsx`](src/main.tsx) dynamically imports [`src/platform/tauriBridge.ts`](src/platform/tauriBridge.ts) only when running inside Tauri so the Web/PWA bundle stays lean.
 
 ---
 
-## 3. Verzeichnisstruktur (Stand `v0.3.0`)
+## 3. Repository Structure (`v0.3.0`)
 
 ```text
 dart-scorer/
-├── .github/workflows/release.yml   # Release-Build & Signierung (Windows, Tag v*)
-├── public/                         # PWA-Manifest-Icons
+├── .github/workflows/release.yml       # Tag-triggered (v*) Windows release & signing pipeline
+├── public/                             # PWA manifest icons (192px, 512px, maskable, SVG)
+├── scripts/sync-github-roadmap.ps1     # Helper script to sync roadmap items with GitHub
 ├── src/
-│   ├── components/                 # Keypads, Scoreboards, Charts, Heatmap, Modals
-│   │   └── ui/                     # Basiskomponenten (BaseModal, ErrorBoundary, PlayerAvatar, ...)
-│   ├── context/                    # SettingsContext
-│   ├── hooks/                      # Spielfluss-, Profil-, Plattform- & Shortcut-Hooks
-│   ├── i18n/                       # Synchronisierte EN / DE Übersetzungen
-│   ├── lib/                        # Reine TS-Engines & Hilfsmodule
-│   │   └── __tests__/              # Vitest Unit-Tests (22 Suiten, 178 Tests)
-│   ├── platform/                   # PlatformBridge, tauriBridge, webBridge, runtime
-│   ├── screens/                    # 18 Screens (Menü, Setup, Matches, Training, Turnier, Stats, TV)
-│   ├── App.tsx                     # Root-Navigation & globale Koordination
-│   └── main.tsx                    # Einstiegspunkt & dynamisches Laden der Bridge
+│   ├── components/                     # Keypads, scoreboards, charts, heatmap, modals
+│   │   └── ui/                         # BaseModal, DartSlotBar, ErrorBoundary, PlayerAvatar, ...
+│   ├── context/                        # SettingsContext (theme, audio, language, input mode)
+│   ├── hooks/                          # Game, profile, i18n, platform, wake-lock & undo hooks
+│   ├── i18n/                           # Synchronized EN / DE dictionaries (default: EN)
+│   ├── lib/                            # Pure TS rule engines & helpers
+│   │   └── __tests__/                  # 22 Vitest test suites (178 passing tests)
+│   ├── platform/                       # PlatformBridge, index, runtime, tauriBridge, webBridge
+│   ├── screens/                        # 18 screens (menus, setup, match, training, stats, TV)
+│   ├── App.tsx                         # Root navigation & active match/tournament orchestration
+│   ├── index.css                       # Tailwind v4 tokens, dark/light themes, 100dvh utilities
+│   ├── main.tsx                        # Bootstrap, dynamic bridge load, scoreboard route switch
+│   └── types.ts                        # Shared TypeScript interfaces
 ├── src-tauri/
-│   ├── capabilities/default.json   # Minimale Tauri-v2-Rechte
-│   ├── icons/                      # App-Icons
+│   ├── capabilities/
+│   │   ├── default.json                # Minimal perms for main & scoreboard windows
+│   │   └── main-window.json            # Window creation, updater, restart & window-state (main)
+│   ├── icons/                          # Desktop & mobile icon assets
 │   ├── src/
-│   │   ├── main.rs                 # Typsichere IPC-Commands & Plugins
-│   │   └── storage.rs              # SQLite-Manager, Limits, Backups & Restore
-│   ├── Cargo.toml                  # Rust-Abhängigkeiten & Plugins
-│   └── tauri.conf.json             # Fensterkonfiguration, CSP, Updater-Endpoints
-├── ARCHITECTURE.md                 # Diese Architektur-Übersicht (lebendes Dokument)
-├── ARCHITECTURE_AND_RULES.md       # Verbindliche Leitplanken & Sicherheitsregeln
-├── CODE_OF_CONDUCT.md              # Verhaltenskodex
-└── ROADMAP.md                      # Roadmap v0.3.0 → v1.0.0
+│   │   ├── main.rs                     # Typed IPC commands & Tauri plugins
+│   │   └── storage.rs                  # SQLite WAL manager, limits, backups & restore
+│   ├── Cargo.toml                      # Rust dependencies (rusqlite, tauri plugins, ...)
+│   └── tauri.conf.json                 # Window config, strict CSP, updater endpoint & pubkey
+├── ARCHITECTURE.md                     # This contributor architecture guide
+├── ARCHITECTURE_AND_RULES.md           # Binding guardrails, security limits & mandatory checks
+├── CODE_OF_CONDUCT.md                  # Contributor Covenant v2.1 (English)
+├── README.md                           # Project overview & quickstart
+├── ROADMAP.md                          # Milestone roadmap
+├── package.json                        # Scripts & dependencies (v0.3.0)
+└── vite.config.ts                      # Dual-target Vite config (PWA vs. --mode desktop)
 ```
 
 ---
 
-## 4. Domänen-Engines (`src/lib/`)
+## 4. Domain Engines (`src/lib/`)
 
-| Bereich | Module |
+| Category | Modules |
 | :--- | :--- |
-| **Match-Modi** | `x01Engine.ts`, `checkout.ts`, `botEngine.ts`, `cricketEngine.ts`, `cricketBotEngine.ts`, `aroundTheClockEngine.ts`, `shanghaiEngine.ts`, `killerEngine.ts`, `halveItEngine.ts` |
-| **Solo-Training** | `checkoutTrainerEngine.ts`, `bobs27Engine.ts`, `jdcChallengeEngine.ts`, `customSegmentEngine.ts` |
-| **Turnier & Liga** | `tournamentEngine.ts`, `leagueEngine.ts`, `playerOrder.ts` |
-| **Statistik & Export** | `statsEngine.ts`, `dartboardStats.ts`, `matchCard.ts`, `matchCardCanvas.ts` |
-| **UX, Audio & System** | `keybindings.ts`, `playerProfileMeta.ts`, `scoreboard.ts`, `sounds.ts`, `storage.ts`, `constants.ts` |
+| **Match & Party Modes** | `x01Engine.ts`, `checkout.ts`, `botEngine.ts`, `cricketEngine.ts`, `cricketBotEngine.ts`, `aroundTheClockEngine.ts`, `shanghaiEngine.ts`, `killerEngine.ts`, `halveItEngine.ts` |
+| **Solo Training** | `checkoutTrainerEngine.ts`, `bobs27Engine.ts`, `jdcChallengeEngine.ts`, `customSegmentEngine.ts` |
+| **Tournament & League** | `tournamentEngine.ts`, `leagueEngine.ts`, `playerOrder.ts` |
+| **Stats & Export** | `statsEngine.ts`, `dartboardStats.ts`, `matchCard.ts`, `matchCardCanvas.ts` |
+| **Audio, UX & System** | `constants.ts`, `keybindings.ts`, `playerProfileMeta.ts`, `scoreboard.ts`, `sounds.ts`, `storage.ts` |
+
+- **Multi-Step Undo/Redo:** Engines maintain immutable snapshot stacks capped at `MAX_UNDO_HISTORY = 150` ([`src/lib/constants.ts`](src/lib/constants.ts)) alongside `redoStack` arrays, cleared automatically whenever a new action is recorded.
+- **Audio Synthesis:** [`src/lib/sounds.ts`](src/lib/sounds.ts) generates low-latency feedback (`click`, `hit`, `bust`, `win`) using the native Web Audio API with no external copyrighted audio assets.
+- **Localization:** [`src/i18n/en.ts`](src/i18n/en.ts) and [`src/i18n/de.ts`](src/i18n/de.ts) are kept in parity via [`src/lib/__tests__/i18n.test.ts`](src/lib/__tests__/i18n.test.ts).
 
 ---
 
-## 5. Persistenz & Backup-Konzept
+## 5. Persistence: SQLite (Desktop) vs. `localStorage` (Web/PWA)
 
-- **Desktop (SQLite):** `Documents/DartScorerPro/dart-scorer.db` (`WAL`-Modus, `rusqlite` bundled). Speicherort ist über `storage-location.json` anpassbar (`VACUUM INTO`).
-- **Automatische Backups:** Rollierende Backups im Unterordner `backups/` (maximal `10` Dateien). Vor jedem Restore wird ein `pre-restore`-Snapshot erzeugt.
-- **Web / PWA:** `localStorage` über `webBridge.ts` mit denselben Runtime-Validatoren (`normalizePlayer`, `sanitizeSettings`, `normalizeMatchRecord`, `normalizeActiveMatch`).
-- **Validierungsgrenzen (Auszug):** `MAX_PLAYERS = 200`, `MAX_PLAYER_NAME_LEN = 50`, `MAX_BACKUP_BYTES = 2 MB`, strikte Pfad-/Dateinamenprüfung gegen Path-Traversal und Symlinks in Rust.
-
----
-
-## 6. Sicherheit & Tauri-v2-Grenzen
-
-- **Capabilities (`src-tauri/capabilities/default.json`):** Minimal gehalten; keine Frontend-Rechte für `fs`, `http`, `shell` oder `dialog`.
-- **Content Security Policy (`src-tauri/tauri.conf.json`):** Striktes `script-src 'self'`; `connect-src` erlaubt nur `self`, `ipc:`, `http://ipc.localhost` sowie die Updater-Endpunkte (`https://github.com`, `https://objects.githubusercontent.com`).
-- **Updater:** Signierte Releases über `tauri-plugin-updater` und `tauri-plugin-process` (`latest.json` aus GitHub Releases).
-- **Fensterstatus:** Persistenz über `tauri-plugin-window-state`.
+| Concern | Desktop (`tauriBridge` → Rust) | Web / PWA (`webBridge`) |
+| :--- | :--- | :--- |
+| **Storage Engine** | Bundled SQLite (`rusqlite`) in `WAL` mode | Browser `localStorage` |
+| **Default Location** | `Documents/DartScorerPro/dart-scorer.db` (relocatable via `storage-location.json` using `VACUUM INTO`) | Browser origin storage |
+| **Match History Limit** | SQLite table queried with `limit` (default `100`) | Capped at `MAX_WEB_MATCHES = 500` |
+| **Backups & Restore** | Daily rolling backups in `backups/` (`MAX_BACKUPS = 10`), manual backup & restore with `pre-restore` snapshot | Manual JSON backup export/import |
+| **Validation** | Shared TS sanitizers in [`src/lib/storage.ts`](src/lib/storage.ts) **plus** strict Rust limits & path checks in [`src-tauri/src/storage.rs`](src-tauri/src/storage.rs) | Shared TS sanitizers in [`src/lib/storage.ts`](src/lib/storage.ts) |
+| **Image Export** | Native WebView download link (`Blob` → PNG) | Browser download link (`Blob` → PNG) |
 
 ---
 
-## 7. Build, Tests & Qualitätssicherung
+## 6. Second-Monitor TV Scoreboard Synchronization
 
-```bash
-npm run typecheck      # Strikte TypeScript-Prüfung
-npm test               # Vitest (aktuell 22 Testdateien, 178 Tests)
-npm run build          # Web/PWA-Build (dist/)
-npm run build:desktop  # Desktop-Frontend ohne Service Worker
-npm run desktop:build  # Native Tauri-v2-Installer
-cargo test --manifest-path src-tauri/Cargo.toml
+On Desktop, users can open a dedicated secondary window (`label: "scoreboard"`, URL `/?view=scoreboard`) that renders [`src/screens/ScoreboardScreen.tsx`](src/screens/ScoreboardScreen.tsx) directly from [`src/main.tsx`](src/main.tsx).
+
+```mermaid
+sequenceDiagram
+    participant Main as Main Window (App / Match Screen)
+    participant Bridge as tauriBridge (PlatformBridge)
+    participant TV as Scoreboard Window (/?view=scoreboard)
+
+    Main->>Bridge: openScoreboardWindow()
+    Bridge->>TV: new WebviewWindow('scoreboard', '/?view=scoreboard')
+    TV->>Bridge: subscribeGameState(cb)
+    TV-->>Bridge: emit('dart-scorer:scoreboard-ready')
+    Bridge-->>TV: emit('dart-scorer:scoreboard-state', lastEmittedState)
+    Note over Main,TV: On every throw, undo/redo, or screen change
+    Main->>Bridge: emitGameState(payload)
+    Bridge-->>TV: emit('dart-scorer:scoreboard-state', payload)
+    TV->>TV: validateScoreboardState(event.payload)
 ```
 
+On Web/PWA, `webBridge.supportsScoreboard` is `false` and all scoreboard methods safely no-op.
+
 ---
 
-## 8. Revisionshistorie
+## 7. Security Boundaries (Tauri v2)
 
-| Version | Datum | Änderung |
+- **Capabilities:** Split across [`src-tauri/capabilities/default.json`](src-tauri/capabilities/default.json) (`main`, `scoreboard`) and [`src-tauri/capabilities/main-window.json`](src-tauri/capabilities/main-window.json) (`main` only). No frontend `fs`, `http`, `shell`, or `dialog` permissions are granted.
+- **Content Security Policy:** Defined in [`src-tauri/tauri.conf.json`](src-tauri/tauri.conf.json) with strict `script-src 'self'`; `connect-src` allows only `'self'`, `ipc:`, `http://ipc.localhost`, `https://github.com`, and `https://objects.githubusercontent.com` (for the updater).
+- **Updater & Window State:** Signed updates via `tauri-plugin-updater` + `tauri-plugin-process` pointing at `latest.json` in GitHub Releases; window geometry persisted via `tauri-plugin-window-state`.
+
+---
+
+## 8. Build, Verification & Release Pipeline
+
+### Local Commands
+```bash
+npm run typecheck      # Strict TypeScript check (tsc --noEmit)
+npm test               # Run all 22 Vitest suites (178 unit tests)
+npm run build          # Build Web & offline PWA bundle into dist/
+npm run build:desktop  # Build desktop frontend without Service Worker
+npm run desktop:dev    # Start native Tauri v2 desktop app in dev mode
+npm run desktop:build  # Build native Tauri v2 installer
+cargo test --manifest-path src-tauri/Cargo.toml
+cargo check --manifest-path src-tauri/Cargo.toml
+```
+
+### CI / Release Pipeline ([`.github/workflows/release.yml`](.github/workflows/release.yml))
+1. Triggered on pushing a Git tag matching `v*`.
+2. Runs on `windows-latest` with Node.js `22` and Rust `stable` (with `swatinem/rust-cache`).
+3. Installs dependencies via `npm ci`, then runs `npm run typecheck` and `npm test`.
+4. Invokes `tauri-apps/tauri-action@v0` using `TAURI_SIGNING_PRIVATE_KEY` to build, sign, and publish the Windows release and updater artifacts (`latest.json`).
+
+---
+
+## 9. Revision History
+
+| Version | Date | Change |
 | :--- | :--- | :--- |
-| `v0.3.0` | 2026-12-20 | Erstfassung von `ARCHITECTURE.md` passend zum Stand v0.3.0 (Multi-Step Redo, Custom Keybindings, Player Avatars, Window State, Turnier/Liga, Match-Card PNG). |
+| `v0.3.0` | 2026-12-21 | Expanded contributor architecture guide with data flow, SQLite vs. `localStorage` comparison, TV scoreboard sequence diagram, capability split, and release pipeline details; cross-linked `ARCHITECTURE_AND_RULES.md`, `CODE_OF_CONDUCT.md`, and `ROADMAP.md`. |
+| `v0.3.0` | 2026-12-20 | Initial `ARCHITECTURE.md` aligned to `v0.3.0`. |

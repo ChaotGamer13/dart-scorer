@@ -1,66 +1,91 @@
-# Verhaltenskodex (Code of Conduct)
+# Contributor Covenant Code of Conduct
 
-*Basierend auf dem Contributor Covenant v2.1.*
+> **Related Documentation:** See [`ARCHITECTURE.md`](ARCHITECTURE.md) for the system overview, [`ARCHITECTURE_AND_RULES.md`](ARCHITECTURE_AND_RULES.md) for binding engineering guardrails, and [`ROADMAP.md`](ROADMAP.md) for project milestones.
 
-> **Pflege-Hinweis:** Dieses Dokument wird im Rahmen jedes Milestones gemäß [`ROADMAP.md`](ROADMAP.md) überprüft und bei Bedarf (z. B. Kontaktwege, Community-Wachstum, neue Moderationsregeln) aktualisiert.
+## Our Pledge
+
+We as members, contributors, and leaders pledge to make participation in **Dart Scorer Pro** a harassment-free experience for everyone, regardless of age, body size, visible or invisible disability, ethnicity, sex characteristics, gender identity and expression, level of experience, education, socio-economic status, nationality, personal appearance, race, caste, color, religion, or sexual identity and orientation.
+
+We pledge to act and interact in ways that contribute to an open, welcoming, diverse, inclusive, and healthy community.
+
+## Our Standards
+
+Examples of behavior that contributes to a positive environment for our community include:
+
+- Demonstrating empathy and kindness toward other people
+- Being respectful of differing opinions, viewpoints, and experiences
+- Giving and gracefully accepting constructive feedback
+- Accepting responsibility and apologizing to those affected by our mistakes, and learning from the experience
+- Focusing on what is best not just for us as individuals, but for the overall community
+
+Examples of unacceptable behavior include:
+
+- The use of sexualized language or imagery, and sexual attention or advances of any kind
+- Trolling, insulting or derogatory comments, and personal or political attacks
+- Public or private harassment
+- Publishing others' private information, such as a physical or email address, without their explicit permission
+- Other conduct which could reasonably be considered inappropriate in a professional setting
+
+## Enforcement Responsibilities
+
+Community leaders are responsible for clarifying and enforcing our standards of acceptable behavior and will take appropriate and fair corrective action in response to any behavior that they deem inappropriate, threatening, offensive, or harmful.
+
+Community leaders have the right and responsibility to remove, edit, or reject comments, commits, code, wiki edits, issues, and other contributions that are not aligned to this Code of Conduct, and will communicate reasons for moderation decisions when appropriate.
+
+## Scope
+
+This Code of Conduct applies within all community spaces, and also applies when an individual is officially representing the community in public spaces. Examples of representing our community include using an official email address, posting via an official social media account, or acting as an appointed representative at an online or offline event.
+
+## Enforcement
+
+Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the project maintainers responsible for enforcement via the repository at [github.com/ChaotGamer13/dart-scorer](https://github.com/ChaotGamer13/dart-scorer).
+
+All complaints will be reviewed and investigated promptly and fairly.
+
+All community leaders are obligated to respect the privacy and security of the reporter of any incident.
+
+## Enforcement Guidelines
+
+Community leaders will follow these Community Impact Guidelines in determining the consequences for any action they deem in violation of this Code of Conduct:
+
+### 1. Correction
+
+**Community Impact**: Use of inappropriate language or other behavior deemed unprofessional or unwelcome in the community.
+
+**Consequence**: A private, written warning from community leaders, providing clarity around the nature of the violation and an explanation of why the behavior was inappropriate. A public apology may be requested.
+
+### 2. Warning
+
+**Community Impact**: A violation through a single incident or series of actions.
+
+**Consequence**: A warning with consequences for continued behavior. No interaction with the people involved, including unsolicited interaction with those enforcing the Code of Conduct, for a specified period of time. This includes avoiding interactions in community spaces as well as external channels like social media. Violating these terms may lead to a temporary or permanent ban.
+
+### 3. Temporary Ban
+
+**Community Impact**: A serious violation of community standards, including sustained inappropriate behavior.
+
+**Consequence**: A temporary ban from any sort of interaction or public communication with the community for a specified period of time. No public or private interaction with the people involved, including unsolicited interaction with those enforcing the Code of Conduct, is allowed during this period. Violating these terms may lead to a permanent ban.
+
+### 4. Permanent Ban
+
+**Community Impact**: Demonstrating a pattern of violation of community standards, including sustained inappropriate behavior, harassment, or aggression toward others, or an individual incident of severe abuse.
+
+**Consequence**: A permanent ban from any sort of public interaction within the community.
+
+## Attribution
+
+This Code of Conduct is adapted from the [Contributor Covenant][homepage], version 2.1, available at [https://www.contributor-covenant.org/version/2/1/code_of_conduct.html](https://www.contributor-covenant.org/version/2/1/code_of_conduct.html).
+
+Community Impact Guidelines were inspired by [Mozilla's code of conduct enforcement ladder][mozilla].
+
+[homepage]: https://www.contributor-covenant.org
+[mozilla]: https://github.com/mozilla/diversity
 
 ---
 
-## Unser Versprechen
+## Revision History
 
-Wir als Mitglieder, Beitragende und Maintainer verpflichten uns, die Teilnahme an **Dart Scorer Pro** für alle zu einer belästigungsfreien Erfahrung zu machen — unabhängig von Alter, Körpergröße, sichtbarer oder unsichtbarer Behinderung, ethnischer Herkunft, Geschlechtsmerkmalen, Geschlechtsidentität und -ausdruck, Erfahrungsgrad, Bildung, sozioökonomischem Status, Nationalität, persönlicher Erscheinung, Hautfarbe, Kaste, Religion oder sexueller Identität und Orientierung.
-
-Wir verpflichten uns, in einer Weise zu handeln und zu interagieren, die zu einer offenen, einladenden, vielfältigen, inklusiven und gesunden Community beiträgt.
-
-## Unsere Standards
-
-Beispiele für Verhalten, das zu einem positiven Umfeld beiträgt:
-
-- Empathie und Freundlichkeit gegenüber anderen Menschen zeigen
-- Unterschiedliche Meinungen, Standpunkte und Erfahrungen respektieren
-- Konstruktives Feedback geben und dankbar annehmen
-- Verantwortung übernehmen, uns bei Fehlern entschuldigen und daraus lernen
-- Auf das achten, was nicht nur für uns persönlich, sondern für die gesamte Community am besten ist
-
-Beispiele für inakzeptables Verhalten:
-
-- Verwendung sexualisierter Sprache oder Bilder sowie unerwünschte sexuelle Aufmerksamkeit oder Annäherungsversuche
-- Trolling, beleidigende oder abwertende Kommentare sowie persönliche oder politische Angriffe
-- Öffentliche oder private Belästigung
-- Veröffentlichung privater Informationen anderer (z. B. Wohn- oder E-Mail-Adresse) ohne ausdrückliche Erlaubnis
-- Sonstiges Verhalten, das in einem professionellen Umfeld als unangemessen gilt
-
-## Verantwortlichkeiten der Maintainer
-
-Die Projekt-Maintainer sind dafür verantwortlich, diese Standards zu klären und durchzusetzen, und ergreifen angemessene und faire Korrekturmaßnahmen bei Verhalten, das sie als unangemessen, bedrohlich, beleidigend oder schädlich einstufen.
-
-Maintainer haben das Recht und die Pflicht, Kommentare, Commits, Code, Issues und andere Beiträge, die nicht mit diesem Verhaltenskodex übereinstimmen, zu entfernen, zu bearbeiten oder abzulehnen, und Gründe für Moderationsentscheidungen transparent zu benennen.
-
-## Geltungsbereich
-
-Dieser Verhaltenskodex gilt in allen Projektbereichen sowie dann, wenn eine Person das Projekt oder seine Community offiziell in öffentlichen Bereichen vertritt (z. B. GitHub Issues, Pull Requests, Discussions, Releases).
-
-## Durchsetzung & Meldung
-
-Fälle von beleidigendem, belästigendem oder anderweitig inakzeptablem Verhalten können über ein vertrauliches Thema/Issue oder direkt bei den Projekt-Maintainern über das Repository (`https://github.com/ChaotGamer13/dart-scorer`) gemeldet werden.
-
-Alle Beschwerden werden zeitnah, fair und vertraulich geprüft und beantwortet. Maintainer sind verpflichtet, die Privatsphäre der meldenden Person zu schützen.
-
-## Richtlinien zur Durchsetzung
-
-1. **Korrektur:** Eine private, schriftliche Warnung mit klarer Begründung.
-2. **Verwarnung:** Formale Verwarnung mit Konsequenzen bei Fortsetzung des Verhaltens.
-3. **Vorübergehender Ausschluss:** Zeitlich begrenzte Sperre von Interaktionen oder Beiträgen.
-4. **Dauerhafter Ausschluss:** Permanenter Ausschluss aus allen öffentlichen Bereichen des Projekts.
-
-## Namensnennung
-
-Dieser Verhaltenskodex ist eine deutsche Adaption des [Contributor Covenant](https://www.contributor-covenant.org), Version 2.1.
-
----
-
-## Revisionshistorie
-
-| Version | Datum | Änderung |
+| Version | Date | Change |
 | :--- | :--- | :--- |
-| `v0.3.0` | 2026-12-20 | Erstfassung des `CODE_OF_CONDUCT.md` (Contributor Covenant v2.1). |
+| `v0.3.0` | 2026-12-21 | Translated to English (Contributor Covenant v2.1) to match the repository language and added cross-links to `ARCHITECTURE.md`, `ARCHITECTURE_AND_RULES.md`, and `ROADMAP.md`. |
+| `v0.3.0` | 2026-12-20 | Initial `CODE_OF_CONDUCT.md` (Contributor Covenant v2.1, German). |

@@ -1,44 +1,130 @@
 # ARCHITECTURE & RULES (Dart Scorer Pro)
 
-Verbindliche Leitplanken für alle zukünftigen Änderungen (insbesondere durch KI-Agenten).
+Verbindliche technische Leitplanken für den Projektstand **`v0.3.0`** (insbesondere für KI-Agenten und neue Mitwirkende).
 
-## 1. Plattform-Adapter (Desktop / Tauri v2 vs. Web / PWA)
-- **Zentrale Schnittstelle:** Alle Speicher-, Datei-, Match-Historien-, Backup- und Vollbild-Aufrufe MÜSSEN über `getPlatformBridge()` (`src/platform/PlatformBridge.ts`) laufen.
-- **Verbot direkter Tauri-Imports:** UI-Komponenten, Screens, Contexts und Hooks dürfen **niemals** `@tauri-apps/*`, `window.__TAURI__` oder `window.__TAURI_INTERNALS__` direkt importieren oder aufrufen.
+> **Verwandte Dokumente:** Siehe [`ARCHITECTURE.md`](ARCHITECTURE.md) für die Architektur-Übersicht und den Datenfluss, [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) für den Verhaltenskodex, [`ROADMAP.md`](ROADMAP.md) für geplante Milestones und [`README.md`](README.md) für den Schnellstart.
+
+---
+
+## 1. Dual-Target-Architektur & Plattform-Adapter (`PlatformBridge`)
+
+Dart Scorer Pro liefert aus **einer** React 19 / TypeScript (Strict) / Tailwind CSS v4 / Vite 6 Codebasis zwei Laufzeitziele:
+- **Desktop-App (Tauri v2 + Rust + SQLite):** Build via `npm run build:desktop` (`--mode desktop`, ohne Service Worker), gebündelt über `npm run desktop:build`.
+- **Web / Android PWA:** Build via `npm run build` mit `vite-plugin-pwa` (Offline-Service-Worker), vollständig frei von Tauri-Laufzeitcode.
+
+### Verbindliche Bridge-Regeln
+- **Zentrale Schnittstelle:** Alle Speicher-, Datei-, Match-Historien-, Active-Match-, Backup-, Bildexport-, Vollbild-, Zweitmonitor-TV-Scoreboard- und Auto-Updater-Aufrufe MÜSSEN über `getPlatformBridge()` ([`src/platform/index.ts`](src/platform/index.ts), Vertrag in [`src/platform/PlatformBridge.ts`](src/platform/PlatformBridge.ts)) laufen.
+- **Verbot direkter Tauri-Imports:** UI-Komponenten, Screens, Contexts und Hooks dürfen **niemals** `@tauri-apps/*`, `window.__TAURI__` oder `window.__TAURI_INTERNALS__` direkt importieren oder aufrufen. Der einzige erlaubte Ort für `@tauri-apps/*`-Imports ist [`src/platform/tauriBridge.ts`](src/platform/tauriBridge.ts).
 - **Runtime-Trennung:**
-  - `src/platform/runtime.ts` enthält das importfreie `isTauriRuntime()`.
-  - `src/platform/tauriBridge.ts` darf ausschließlich **dynamisch** (`await import('./platform/tauriBridge')`) in `src/main.tsx` geladen werden, damit das Web-/PWA-Bundle frei von Tauri-Laufzeitcode bleibt.
-  - `src/platform/webBridge.ts` nutzt `localStorage` mit denselben Runtime-Validatoren (`normalizePlayer`, `sanitizeSettings`, `normalizeMatchRecord`, `normalizeActiveMatch` aus `src/lib/storage.ts`).
-- **UI-Verhalten:** Desktop-spezifische Tastatur-Badges/Shortcuts mit `useIsDesktop()` (`src/hooks/usePlatform.ts`) von der mobilen Touch-Oberfläche trennen.
-- **Fehlerbehandlung:** Keine leeren `catch {}`-Blöcke und keine ungeschützten `.unwrap()`/`.expect()` in Commands; Fehler müssen über `SaveResult` (`{ ok, error }`) oder `console.error(...)` + sicheren Fallback behandelt werden.
+  - [`src/platform/runtime.ts`](src/platform/runtime.ts) enthält das importfreie `isTauriRuntime()`.
+  - [`src/platform/tauriBridge.ts`](src/platform/tauriBridge.ts) darf ausschließlich **dynamisch** (`await import('./platform/tauriBridge')`) in [`src/main.tsx`](src/main.tsx) geladen werden, damit das Web-/PWA-Bundle frei von Tauri-Laufzeitcode bleibt.
+  - [`src/platform/webBridge.ts`](src/platform/webBridge.ts) nutzt `localStorage` (`MAX_WEB_MATCHES = 500`) mit denselben Runtime-Validatoren (`normalizePlayer`, `sanitizeSettings`, `normalizeMatchRecord`, `normalizeActiveMatch` aus [`src/lib/storage.ts`](src/lib/storage.ts)). Scoreboard- und Auto-Update-Aufrufe sind dort sichere No-Ops (`supportsScoreboard: false`, `supportsAutoUpdate: false`).
+- **UI-Verhalten:** Desktop-spezifische Tastatur-Badges/Shortcuts mit `useIsDesktop()` ([`src/hooks/usePlatform.ts`](src/hooks/usePlatform.ts)) von der mobilen Touch-Oberfläche trennen.
+- **Fehlerbehandlung:** Keine leeren `catch {}`-Blöcke und keine ungeschützten `.unwrap()`/`.expect()` in Tauri-Commands; Fehler müssen über `SaveResult` (`{ ok, error }`) oder `console.error(...)` / `console.warn(...)` + sicheren Fallback behandelt werden.
+
+---
 
 ## 2. Tauri-Sicherheit, Capabilities & CSP (NICHT ohne Rückfrage aufweichen!)
-- **Aktive Capabilities** (`src-tauri/capabilities/default.json`, nur Fenster `main`):
-  - `core:default`
-  - `core:window:allow-set-fullscreen`
-  - `core:window:allow-is-fullscreen`
-  - **Keine** `fs`-, `http`-, `shell`- oder `dialog`-Frontend-Permissions aktivieren. Datei-Dialoge und SQLite laufen ausschließlich über typsichere Rust-Commands in `src-tauri/src/main.rs`.
-- **Strikte CSP** (`src-tauri/tauri.conf.json`):
-  - `default-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' ipc: http://ipc.localhost`
-  - Niemals auf `null` setzen; niemals `'unsafe-eval'` oder `'unsafe-inline'` in `script-src` erlauben.
-- **Rust-Validierung** (`src-tauri/src/storage.rs` & `src-tauri/src/main.rs`):
-  - Bestehende Limits (`MAX_PLAYERS = 200`, `MAX_PLAYER_NAME_LEN = 50`, JSON-Größenlimits, `mode`-Allowlist `"x01" | "cricket"`, `is_safe_filename` / `is_safe_prefix`, `canonicalize()` + `starts_with()` gegen Symlinks/Path-Traversal) sowie Read-Only-Backup-Checks und `pre-restore`-Snapshots dürfen nicht entfernt werden.
 
-## 3. Zentrale Dart-Regel-Engines & Pflicht-Tests
-- **Reine TypeScript-Engines** (keine React-/DOM-Abhängigkeiten):
-  - `src/lib/x01Engine.ts` (X01-Regeln, Bust = 3 Darts nach PDC-Standard, `MAX_UNDO_HISTORY = 150`, `undoLastHumanX01Action`)
-  - `src/lib/checkout.ts` (Checkout-Solver für Double/Master/Straight-Out & Double-In)
-  - `src/lib/botEngine.ts` (Bot-KI, Setup-Ziele, Double-In, explizite Bust-Events)
-  - `src/lib/cricketEngine.ts` (Standard & Cut-Throat, MPR ohne tote Marks)
-  - `src/lib/statsEngine.ts` (Profil-CRUD & Match-Aggregation)
-  - `src/lib/storage.ts` (Validierung, Sanitizing, `MAX_BACKUP_BYTES = 2 MB`)
-- **Unit-Tests:**
-  - Frontend (Vitest): `src/lib/__tests__/engines.test.ts`, `statsEngine.test.ts`, `storage.test.ts`
-  - Rust/SQLite: `#[cfg(test)] mod tests` in `src-tauri/src/storage.rs`
-- **Änderungspflicht:** Bei jeder Logik-, Validierungs- oder Adapter-Änderung müssen die zugehörigen Tests erweitert und **alle** Checks grün ausgeführt werden:
-  - `npm run typecheck`
-  - `npm test`
-  - `npm run build` & `npm run build:desktop`
-  - `cargo test --manifest-path src-tauri/Cargo.toml` & `cargo check --manifest-path src-tauri/Cargo.toml`
-- **Versionierung:** Bei Versions-Updates immer `package.json`, `src-tauri/tauri.conf.json` und `src-tauri/Cargo.toml` synchron anpassen.
-- **Wiederkehrende Doku-Pflege:** Bei jedem Milestone-/Release-Abschluss müssen `ARCHITECTURE.md`, `ARCHITECTURE_AND_RULES.md`, `CODE_OF_CONDUCT.md` und `ROADMAP.md` aktiv gegengeprüft und bei strukturellen, sicherheitsrelevanten oder organisatorischen Änderungen aktualisiert werden (inkl. Revisionshistorie).
+- **Aktive Capabilities:**
+  - [`src-tauri/capabilities/default.json`](src-tauri/capabilities/default.json) (`windows: ["main", "scoreboard"]`):
+    - `core:default`
+    - `core:window:allow-set-fullscreen`
+    - `core:window:allow-is-fullscreen`
+    - `core:event:default`
+  - [`src-tauri/capabilities/main-window.json`](src-tauri/capabilities/main-window.json) (`windows: ["main"]`):
+    - `core:webview:allow-create-webview-window`
+    - `core:window:allow-close`
+    - `updater:default`
+    - `process:allow-restart`
+    - `window-state:default`
+  - **Keine** `fs`-, `http`-, `shell`- oder `dialog`-Frontend-Permissions aktivieren. Datei-Dialoge, Ordner-Auswahl und SQLite laufen ausschließlich über typsichere Rust-Commands in [`src-tauri/src/main.rs`](src-tauri/src/main.rs).
+- **Strikte CSP** ([`src-tauri/tauri.conf.json`](src-tauri/tauri.conf.json)):
+  - `default-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' ipc: http://ipc.localhost https://github.com https://objects.githubusercontent.com`
+  - Die beiden GitHub-Hosts in `connect-src` dienen ausschließlich dem signierten `tauri-plugin-updater` (`latest.json` und Release-Artefakte).
+  - Niemals auf `null` setzen; niemals `'unsafe-eval'` oder `'unsafe-inline'` in `script-src` erlauben.
+- **Rust-Validierung** ([`src-tauri/src/storage.rs`](src-tauri/src/storage.rs) & [`src-tauri/src/main.rs`](src-tauri/src/main.rs)):
+  - Bestehende Limits (`MAX_PLAYERS = 200`, `MAX_PLAYER_NAME_LEN = 50`, `MAX_PLAYERS_JSON_BYTES = 2 MB`, `MAX_SETTINGS_JSON_BYTES = 64 KB`, `MAX_MATCH_JSON_BYTES = 256 KB`, `MAX_ACTIVE_MATCH_JSON_BYTES = 2 MB`, `MAX_PLAYED_AT_LEN = 40`, `MAX_FILENAME_LEN = 100`, `MAX_BACKUPS = 10`), `mode`-Allowlist (`"x01" | "cricket"`), `is_safe_filename` / `is_safe_prefix` / `is_safe_export_name`, `canonicalize()` + `starts_with()` gegen Symlinks/Path-Traversal sowie Read-Only-Backup-Checks und `pre-restore`-Snapshots dürfen nicht entfernt werden.
+
+---
+
+## 3. UI-, Layout-, Sync-, Audio- & i18n-Leitplanken (`v0.3.0`)
+
+- **Alle 18 Screens** ([`src/screens/`](src/screens/)):
+  - Navigation & System: `WelcomeScreen.tsx`, `MainMenu.tsx`, `GameSetup.tsx`, `ProfileManager.tsx`, `SettingsScreen.tsx`, `StatisticsScreen.tsx`, `TournamentScreen.tsx`, `ScoreboardScreen.tsx`
+  - Match- & Party-Modi: `GameScreen.tsx` (X01), `CricketScreen.tsx`, `AroundTheClockScreen.tsx`, `ShanghaiScreen.tsx`, `KillerScreen.tsx`, `HalveItScreen.tsx`
+  - Solo-Training: `CheckoutTrainerScreen.tsx`, `Bobs27Screen.tsx`, `JdcChallengeScreen.tsx`, `CustomSegmentScreen.tsx`
+- **No-Scroll-Desktop-Layout (`100dvh`):**
+  - Aktive Match-Screens (`GameScreen`, `CricketScreen`, `AroundTheClockScreen`, `ShanghaiScreen`, `KillerScreen`, `HalveItScreen`) und `ScoreboardScreen` nutzen `h-[100dvh] max-h-[100dvh] overflow-hidden`, damit am Oche kein vertikales Scrollen entsteht.
+- **Multi-Step-Undo/Redo:**
+  - Snapshot-basiertes Undo/Redo über `MAX_UNDO_HISTORY = 150` ([`src/lib/constants.ts`](src/lib/constants.ts)) und `redoStack` in den Regel-Engines, gekoppelt an [`src/hooks/useUndoShortcut.ts`](src/hooks/useUndoShortcut.ts).
+  - Neue Mutationen müssen den `redoStack` konsistent leeren; Undo/Redo-Verhalten wird durch [`src/lib/__tests__/redoStack.test.ts`](src/lib/__tests__/redoStack.test.ts) abgesichert.
+- **Zweitmonitor-TV-Scoreboard-Sync (Desktop):**
+  - Eigenes `WebviewWindow` mit Label `scoreboard` und URL `/?view=scoreboard` (wird in [`src/main.tsx`](src/main.tsx) direkt auf [`src/screens/ScoreboardScreen.tsx`](src/screens/ScoreboardScreen.tsx) gemountet).
+  - Synchronisation über Tauri-Events `dart-scorer:scoreboard-state` und `dart-scorer:scoreboard-ready` in [`src/platform/tauriBridge.ts`](src/platform/tauriBridge.ts).
+  - Eingehende Payloads müssen **immer** durch `validateScoreboardState` ([`src/lib/scoreboard.ts`](src/lib/scoreboard.ts)) validiert werden.
+- **i18n (EN / DE):**
+  - Synchronisierte Sprachdateien [`src/i18n/en.ts`](src/i18n/en.ts) und [`src/i18n/de.ts`](src/i18n/de.ts) mit `DEFAULT_LANGUAGE = 'en'` ([`src/i18n/index.ts`](src/i18n/index.ts)) und Hook [`src/hooks/useI18n.ts`](src/hooks/useI18n.ts).
+  - Neue UI-Texte müssen in beiden Sprachen ergänzt werden (geprüft durch [`src/lib/__tests__/i18n.test.ts`](src/lib/__tests__/i18n.test.ts)).
+- **Web-Audio-Synthesizer:**
+  - [`src/lib/sounds.ts`](src/lib/sounds.ts) erzeugt alle Effekte (`click`, `hit`, `bust`, `win`) ausschließlich synthetisch über die native Web Audio API (`AudioContext` / `OscillatorNode`).
+  - Keine externen, urheberrechtlich geschützten Audio-Dateien oder Announcer-Samples einbinden.
+
+---
+
+## 4. Zentrale Dart-Regel-Engines & Pflicht-Tests
+
+### Reine TypeScript-Engines (`src/lib/`, ohne React-/DOM-Abhängigkeiten)
+- **Match- & Party-Modi:** `x01Engine.ts`, `checkout.ts`, `botEngine.ts`, `cricketEngine.ts`, `cricketBotEngine.ts`, `aroundTheClockEngine.ts`, `shanghaiEngine.ts`, `killerEngine.ts`, `halveItEngine.ts`
+- **Solo-Training:** `checkoutTrainerEngine.ts`, `bobs27Engine.ts`, `jdcChallengeEngine.ts`, `customSegmentEngine.ts`
+- **Turnier & Liga:** `tournamentEngine.ts`, `leagueEngine.ts`, `playerOrder.ts`
+- **Statistik & Export:** `statsEngine.ts`, `dartboardStats.ts`, `matchCard.ts`, `matchCardCanvas.ts` *(Canvas-Rendering für PNG-Export)*
+- **UX, Audio & System:** `constants.ts`, `keybindings.ts`, `playerProfileMeta.ts`, `scoreboard.ts`, `sounds.ts`, `storage.ts`
+
+### Unit-Tests (Stand `v0.3.0`: 22 Vitest-Testsuites, 178 Tests + Rust-Tests)
+- **Frontend (`src/lib/__tests__/`):**
+  1. `aroundTheClockEngine.test.ts` (5 Tests)
+  2. `bobs27Engine.test.ts` (7 Tests)
+  3. `checkoutTrainerEngine.test.ts` (4 Tests)
+  4. `cricketBotEngine.test.ts` (5 Tests)
+  5. `customSegmentEngine.test.ts` (8 Tests)
+  6. `dartboardStats.test.ts` (6 Tests)
+  7. `engines.test.ts` (29 Tests)
+  8. `halveItEngine.test.ts` (4 Tests)
+  9. `i18n.test.ts` (16 Tests)
+  10. `jdcChallengeEngine.test.ts` (5 Tests)
+  11. `keybindingsAndProfiles.test.ts` (10 Tests)
+  12. `killerEngine.test.ts` (5 Tests)
+  13. `leagueEngine.test.ts` (5 Tests)
+  14. `matchCard.test.ts` (12 Tests)
+  15. `playerOrder.test.ts` (3 Tests)
+  16. `redoStack.test.ts` (13 Tests)
+  17. `scoreboard.test.ts` (14 Tests)
+  18. `shanghaiEngine.test.ts` (5 Tests)
+  19. `statsEngine.test.ts` (8 Tests)
+  20. `storage.test.ts` (5 Tests)
+  21. `tournamentEngine.test.ts` (7 Tests)
+  22. `updater.test.ts` (2 Tests)
+- **Rust / SQLite:** `#[cfg(test)] mod tests` in [`src-tauri/src/storage.rs`](src-tauri/src/storage.rs).
+
+### Pflicht-Checks vor Abschluss einer Änderung
+- `npm run typecheck`
+- `npm test`
+- `npm run build` (Web/PWA)
+- `npm run build:desktop` (Desktop-Frontend ohne Service Worker)
+- Bei Rust-/SQLite-/Tauri-Änderungen zusätzlich:
+  - `cargo test --manifest-path src-tauri/Cargo.toml`
+  - `cargo check --manifest-path src-tauri/Cargo.toml`
+
+### Versionierung & Dokumentationspflege
+- **Versionierung:** Bei Versions-Updates immer [`package.json`](package.json), [`src-tauri/tauri.conf.json`](src-tauri/tauri.conf.json) und [`src-tauri/Cargo.toml`](src-tauri/Cargo.toml) synchron anpassen.
+- **Wiederkehrende Doku-Pflege:** Bei jedem Milestone-/Release-Abschluss müssen [`ARCHITECTURE.md`](ARCHITECTURE.md), [`ARCHITECTURE_AND_RULES.md`](ARCHITECTURE_AND_RULES.md), [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) und [`ROADMAP.md`](ROADMAP.md) aktiv gegengeprüft und bei strukturellen, sicherheitsrelevanten oder organisatorischen Änderungen aktualisiert werden (inkl. Revisionshistorie).
+
+---
+
+## 5. Revisionshistorie
+
+| Version | Datum | Änderung |
+| :--- | :--- | :--- |
+| `v0.3.0` | 2026-12-21 | Synchronisation auf den echten Codebasis-Stand von `v0.3.0`: Dual-Target-Architektur, vollständiger `PlatformBridge`-Vertrag, beide Capability-Dateien (`default.json` & `main-window.json`), aktuelle CSP inkl. Updater-Hosts, alle 18 Screens, No-Scroll-Layout (`100dvh`), Multi-Step-Undo/Redo, Zweitmonitor-TV-Scoreboard-Sync, i18n EN/DE, Web-Audio-Synthesizer sowie alle 22 Vitest-Testsuites (178 Tests). |
+| `v0.2.x` | — | Ursprüngliche Fassung der verbindlichen Leitplanken. |
