@@ -10,7 +10,10 @@ use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::Mutex;
-use storage::{BackupCreateResult, BackupEntry, MatchRecordPayload, StorageInfo, StorageManager};
+use storage::{
+    BackupCreateResult, BackupEntry, CompetitionRecordPayload, MatchRecordPayload, StorageInfo,
+    StorageManager,
+};
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
@@ -121,6 +124,62 @@ fn clear_active_match(state: State<'_, AppState>) -> Result<(), String> {
         .lock()
         .map_err(|_| "Speichersperre fehlgeschlagen.".to_string())?;
     storage.clear_active_match()
+}
+
+#[tauri::command]
+fn save_competition(
+    state: State<'_, AppState>,
+    id: String,
+    comp_type: String,
+    title: String,
+    status: String,
+    created_at: String,
+    updated_at: String,
+    payload_json: Value,
+) -> Result<(), String> {
+    let storage = state
+        .storage
+        .lock()
+        .map_err(|_| "Speichersperre fehlgeschlagen.".to_string())?;
+    storage.save_competition(
+        &id,
+        &comp_type,
+        &title,
+        &status,
+        &created_at,
+        &updated_at,
+        &payload_json,
+    )
+}
+
+#[tauri::command]
+fn list_competitions(state: State<'_, AppState>) -> Result<Vec<CompetitionRecordPayload>, String> {
+    let storage = state
+        .storage
+        .lock()
+        .map_err(|_| "Speichersperre fehlgeschlagen.".to_string())?;
+    storage.list_competitions()
+}
+
+#[tauri::command]
+fn get_competition(
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<Option<CompetitionRecordPayload>, String> {
+    let storage = state
+        .storage
+        .lock()
+        .map_err(|_| "Speichersperre fehlgeschlagen.".to_string())?;
+    storage.get_competition(&id)
+}
+
+#[tauri::command]
+fn delete_competition(state: State<'_, AppState>, id: String) -> Result<(), String> {
+    let storage = state
+        .storage
+        .lock()
+        .map_err(|_| "Speichersperre fehlgeschlagen.".to_string())?;
+    storage.delete_competition(&id)
 }
 
 #[tauri::command]
@@ -344,6 +403,10 @@ fn main() {
             save_active_match,
             load_active_match,
             clear_active_match,
+            save_competition,
+            list_competitions,
+            get_competition,
+            delete_competition,
             list_backups,
             restore_backup,
             create_backup_now,

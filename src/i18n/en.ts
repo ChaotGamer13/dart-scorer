@@ -671,6 +671,27 @@ export const en = {
   'league.resetConfirmMessage': 'This will clear the current league table and schedule.',
   'league.resetConfirmBtn': 'End League',
 
+  // Competitions Archive & Resume
+  'comp.tabNew': 'New',
+  'comp.tabActive': 'Running ({count})',
+  'comp.tabArchive': 'Archive ({count})',
+  'comp.resume': 'Resume',
+  'comp.view': 'View',
+  'comp.readOnly': 'Archive (Read-Only)',
+  'comp.backToArchive': 'Back to Archive',
+  'comp.emptyActive': 'No running tournaments or leagues.',
+  'comp.emptyArchive': 'No completed tournaments or leagues yet.',
+  'comp.typeTournament': 'K.O. Tournament',
+  'comp.typeLeague': 'League',
+  'comp.playersCount': '{count} Participants',
+  'comp.progressFinal': 'Final',
+  'comp.progressMatchday': 'Matchday {current}/{total}',
+  'comp.progressMatches': '{done}/{total} Matches',
+  'comp.winner': 'Winner',
+  'comp.deleteTitle': 'Delete Entry?',
+  'comp.deleteMessage': '"{title}" will be permanently removed from storage.',
+  'comp.deleteBtn': 'Delete',
+
   // Match Card Export
   'matchCard.savePng': 'Save as PNG',
   'matchCard.copyImage': 'Copy to Clipboard',

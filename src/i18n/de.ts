@@ -673,6 +673,27 @@ export const de: Record<TranslationKey, string> = {
   'league.resetConfirmMessage': 'Die aktuelle Tabelle und der Spielplan werden verworfen.',
   'league.resetConfirmBtn': 'Liga beenden',
 
+  // Competitions Archive & Resume
+  'comp.tabNew': 'Neu',
+  'comp.tabActive': 'Laufend ({count})',
+  'comp.tabArchive': 'Archiv ({count})',
+  'comp.resume': 'Fortsetzen',
+  'comp.view': 'Ansehen',
+  'comp.readOnly': 'Archiv (Schreibgeschützt)',
+  'comp.backToArchive': 'Zurück zum Archiv',
+  'comp.emptyActive': 'Keine laufenden Turniere oder Ligen vorhanden.',
+  'comp.emptyArchive': 'Noch keine abgeschlossenen Turniere oder Ligen.',
+  'comp.typeTournament': 'K.O.-Turnier',
+  'comp.typeLeague': 'Liga',
+  'comp.playersCount': '{count} Teilnehmer',
+  'comp.progressFinal': 'Finale',
+  'comp.progressMatchday': 'Spieltag {current}/{total}',
+  'comp.progressMatches': '{done}/{total} Spiele',
+  'comp.winner': 'Sieger',
+  'comp.deleteTitle': 'Eintrag löschen?',
+  'comp.deleteMessage': '„{title}“ wird dauerhaft aus dem Speicher entfernt.',
+  'comp.deleteBtn': 'Löschen',
+
   // Match Card Export
   'matchCard.savePng': 'Als PNG speichern',
   'matchCard.copyImage': 'In Zwischenablage kopieren',

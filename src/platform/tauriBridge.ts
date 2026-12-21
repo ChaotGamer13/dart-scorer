@@ -23,6 +23,7 @@ import {
   normalizePlayer,
   sanitizeSettings,
 } from '../lib/storage';
+import { CompetitionRecord, sanitizeCompetitionRecord } from '../lib/competitions';
 import { isTauriRuntime } from './runtime';
 import {
   BackupCreateResult,
@@ -156,6 +157,65 @@ export const tauriBridge: PlatformBridge = {
       return {
         ok: false,
         error: typeof error === 'string' ? error : 'Laufendes Match konnte nicht gelöscht werden.',
+      };
+    }
+  },
+
+  async saveCompetition(record: CompetitionRecord): Promise<SaveResult> {
+    try {
+      const clean = sanitizeCompetitionRecord(record);
+      if (!clean) {
+        return { ok: false, error: 'Ungültiger Wettbewerbs-Datensatz.' };
+      }
+      await invoke('save_competition', {
+        id: clean.id,
+        compType: clean.type,
+        title: clean.title,
+        status: clean.status,
+        createdAt: clean.createdAt,
+        updatedAt: clean.updatedAt,
+        payloadJson: clean.payload,
+      });
+      return { ok: true };
+    } catch (error) {
+      return {
+        ok: false,
+        error: typeof error === 'string' ? error : 'Wettbewerb konnte nicht gespeichert werden.',
+      };
+    }
+  },
+
+  async listCompetitions(): Promise<CompetitionRecord[]> {
+    try {
+      const raw = await invoke<unknown>('list_competitions');
+      if (!Array.isArray(raw)) return [];
+      return raw
+        .map(sanitizeCompetitionRecord)
+        .filter((c): c is CompetitionRecord => c !== null);
+    } catch (error) {
+      console.error('Failed to list competitions from SQLite', error);
+      return [];
+    }
+  },
+
+  async getCompetition(id: string): Promise<CompetitionRecord | null> {
+    try {
+      const raw = await invoke<unknown>('get_competition', { id });
+      return raw ? sanitizeCompetitionRecord(raw) : null;
+    } catch (error) {
+      console.error('Failed to load competition from SQLite', error);
+      return null;
+    }
+  },
+
+  async deleteCompetition(id: string): Promise<SaveResult> {
+    try {
+      await invoke('delete_competition', { id });
+      return { ok: true };
+    } catch (error) {
+      return {
+        ok: false,
+        error: typeof error === 'string' ? error : 'Wettbewerb konnte nicht gelöscht werden.',
       };
     }
   },

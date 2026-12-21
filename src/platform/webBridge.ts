@@ -10,9 +10,31 @@ import {
   savePlayersToStorage,
   saveSettingsToStorage,
 } from '../lib/storage';
+import {
+  COMPETITIONS_STORAGE_KEY,
+  CompetitionRecord,
+  MAX_WEB_COMPETITIONS,
+  sanitizeCompetitionRecord,
+} from '../lib/competitions';
 import { PlatformBridge, SaveResult } from './PlatformBridge';
 
 const MAX_WEB_MATCHES = 500;
+
+function readCompetitionsWeb(): CompetitionRecord[] {
+  try {
+    const raw = localStorage.getItem(COMPETITIONS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map(sanitizeCompetitionRecord)
+      .filter((c): c is CompetitionRecord => c !== null)
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  } catch (error) {
+    console.error('Failed to read competitions from localStorage', error);
+    return [];
+  }
+}
 
 function readMatchesWeb(): MatchRecord[] {
   try {
@@ -89,6 +111,40 @@ export const webBridge: PlatformBridge = {
     } catch (error) {
       console.error('Failed to clear active match from localStorage', error);
       return { ok: false, error: 'Laufendes Match konnte nicht gelöscht werden.' };
+    }
+  },
+  async saveCompetition(record: CompetitionRecord): Promise<SaveResult> {
+    try {
+      const clean = sanitizeCompetitionRecord(record);
+      if (!clean) {
+        return { ok: false, error: 'Ungültiger Wettbewerbs-Datensatz.' };
+      }
+      const existing = readCompetitionsWeb().filter((c) => c.id !== clean.id);
+      const next = [clean, ...existing]
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+        .slice(0, MAX_WEB_COMPETITIONS);
+      localStorage.setItem(COMPETITIONS_STORAGE_KEY, JSON.stringify(next));
+      return { ok: true };
+    } catch (error) {
+      console.error('Failed to save competition to localStorage', error);
+      return { ok: false, error: 'Wettbewerb konnte nicht gespeichert werden.' };
+    }
+  },
+  async listCompetitions(): Promise<CompetitionRecord[]> {
+    return readCompetitionsWeb();
+  },
+  async getCompetition(id: string): Promise<CompetitionRecord | null> {
+    if (!id || typeof id !== 'string') return null;
+    return readCompetitionsWeb().find((c) => c.id === id) ?? null;
+  },
+  async deleteCompetition(id: string): Promise<SaveResult> {
+    try {
+      const next = readCompetitionsWeb().filter((c) => c.id !== id);
+      localStorage.setItem(COMPETITIONS_STORAGE_KEY, JSON.stringify(next));
+      return { ok: true };
+    } catch (error) {
+      console.error('Failed to delete competition from localStorage', error);
+      return { ok: false, error: 'Wettbewerb konnte nicht gelöscht werden.' };
     }
   },
   async exportBackup(jsonContent, suggestedFileName) {

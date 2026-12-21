@@ -19,7 +19,11 @@ const MAX_MATCH_JSON_BYTES: usize = 256 * 1024;
 const MAX_ACTIVE_MATCH_JSON_BYTES: usize = 2 * 1024 * 1024;
 const MAX_PLAYED_AT_LEN: usize = 40;
 const MAX_FILENAME_LEN: usize = 100;
-const CURRENT_SCHEMA_VERSION: u32 = 3;
+const MAX_COMPETITION_ID_LEN: usize = 64;
+const MAX_COMPETITION_TITLE_LEN: usize = 80;
+const MAX_COMPETITION_PAYLOAD_BYTES: usize = 1024 * 1024;
+const MAX_COMPETITIONS_LIST: i64 = 200;
+const CURRENT_SCHEMA_VERSION: u32 = 4;
 
 fn is_safe_filename(name: &str, ext: &str) -> bool {
     if name.is_empty() || name.len() > MAX_FILENAME_LEN || !name.to_ascii_lowercase().ends_with(ext) {
@@ -80,6 +84,19 @@ pub struct MatchRecordPayload {
     pub played_at: String,
     pub winner_id: Option<i64>,
     pub summary_json: Value,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CompetitionRecordPayload {
+    pub id: String,
+    #[serde(rename = "type")]
+    pub comp_type: String,
+    pub title: String,
+    pub status: String,
+    pub created_at: String,
+    pub updated_at: String,
+    pub payload_json: Value,
 }
 
 pub struct StorageManager {
@@ -345,6 +362,154 @@ impl StorageManager {
         Ok(())
     }
 
+    pub fn save_competition(
+        &self,
+        id: &str,
+        comp_type: &str,
+        title: &str,
+        status: &str,
+        created_at: &str,
+        updated_at: &str,
+        payload_json: &Value,
+    ) -> Result<(), String> {
+        let clean_id = id.trim();
+        if clean_id.is_empty() || clean_id.len() > MAX_COMPETITION_ID_LEN {
+            return Err("Ungültige Wettbewerbs-ID.".to_string());
+        }
+        if comp_type != "tournament" && comp_type != "league" {
+            return Err("Ungültiger Wettbewerbstyp.".to_string());
+        }
+        if status != "active" && status != "completed" {
+            return Err("Ungültiger Wettbewerbsstatus.".to_string());
+        }
+        let clean_title = title.trim();
+        if clean_title.is_empty() || clean_title.chars().count() > MAX_COMPETITION_TITLE_LEN {
+            return Err("Ungültiger Wettbewerbstitel.".to_string());
+        }
+        if created_at.is_empty()
+            || created_at.len() > MAX_PLAYED_AT_LEN
+            || updated_at.is_empty()
+            || updated_at.len() > MAX_PLAYED_AT_LEN
+        {
+            return Err("Ungültiger Zeitstempel für den Wettbewerb.".to_string());
+        }
+        let json_str = serde_json::to_string(payload_json)
+            .map_err(|e| format!("Wettbewerbsdaten konnten nicht serialisiert werden: {e}"))?;
+        if json_str.len() > MAX_COMPETITION_PAYLOAD_BYTES {
+            return Err("Wettbewerbsdaten überschreiten das erlaubte Größenlimit (1 MB).".to_string());
+        }
+
+        self.conn
+            .execute(
+                "INSERT INTO competitions (id, type, title, status, created_at, updated_at, payload_json)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+                 ON CONFLICT(id) DO UPDATE SET
+                   type = excluded.type,
+                   title = excluded.title,
+                   status = excluded.status,
+                   updated_at = excluded.updated_at,
+                   payload_json = excluded.payload_json",
+                params![clean_id, comp_type, clean_title, status, created_at, updated_at, json_str],
+            )
+            .map_err(|e| format!("Wettbewerb konnte nicht gespeichert werden: {e}"))?;
+        Ok(())
+    }
+
+    pub fn list_competitions(&self) -> Result<Vec<CompetitionRecordPayload>, String> {
+        let mut stmt = self
+            .conn
+            .prepare(
+                "SELECT id, type, title, status, created_at, updated_at, payload_json
+                 FROM competitions
+                 ORDER BY updated_at DESC
+                 LIMIT ?1",
+            )
+            .map_err(|e| format!("Wettbewerbe konnten nicht gelesen werden: {e}"))?;
+
+        let rows = stmt
+            .query_map(params![MAX_COMPETITIONS_LIST], |row| {
+                let id: String = row.get(0)?;
+                let comp_type: String = row.get(1)?;
+                let title: String = row.get(2)?;
+                let status: String = row.get(3)?;
+                let created_at: String = row.get(4)?;
+                let updated_at: String = row.get(5)?;
+                let payload_str: String = row.get(6)?;
+                Ok((id, comp_type, title, status, created_at, updated_at, payload_str))
+            })
+            .map_err(|e| format!("Wettbewerbsabfrage fehlgeschlagen: {e}"))?;
+
+        let mut list = Vec::new();
+        for row in rows {
+            let (id, comp_type, title, status, created_at, updated_at, payload_str) =
+                row.map_err(|e| format!("Wettbewerbsdatensatz konnte nicht gelesen werden: {e}"))?;
+            if let Ok(payload_json) = serde_json::from_str::<Value>(&payload_str) {
+                list.push(CompetitionRecordPayload {
+                    id,
+                    comp_type,
+                    title,
+                    status,
+                    created_at,
+                    updated_at,
+                    payload_json,
+                });
+            }
+        }
+        Ok(list)
+    }
+
+    pub fn get_competition(&self, id: &str) -> Result<Option<CompetitionRecordPayload>, String> {
+        let clean_id = id.trim();
+        if clean_id.is_empty() || clean_id.len() > MAX_COMPETITION_ID_LEN {
+            return Err("Ungültige Wettbewerbs-ID.".to_string());
+        }
+        let res = self.conn.query_row(
+            "SELECT id, type, title, status, created_at, updated_at, payload_json
+             FROM competitions
+             WHERE id = ?1",
+            params![clean_id],
+            |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                    row.get::<_, String>(3)?,
+                    row.get::<_, String>(4)?,
+                    row.get::<_, String>(5)?,
+                    row.get::<_, String>(6)?,
+                ))
+            },
+        );
+        match res {
+            Ok((id, comp_type, title, status, created_at, updated_at, payload_str)) => {
+                let payload_json = serde_json::from_str::<Value>(&payload_str)
+                    .map_err(|e| format!("Gespeicherter Wettbewerb ist beschädigt: {e}"))?;
+                Ok(Some(CompetitionRecordPayload {
+                    id,
+                    comp_type,
+                    title,
+                    status,
+                    created_at,
+                    updated_at,
+                    payload_json,
+                }))
+            }
+            Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
+            Err(e) => Err(format!("Wettbewerb konnte nicht geladen werden: {e}")),
+        }
+    }
+
+    pub fn delete_competition(&self, id: &str) -> Result<(), String> {
+        let clean_id = id.trim();
+        if clean_id.is_empty() || clean_id.len() > MAX_COMPETITION_ID_LEN {
+            return Err("Ungültige Wettbewerbs-ID.".to_string());
+        }
+        self.conn
+            .execute("DELETE FROM competitions WHERE id = ?1", params![clean_id])
+            .map_err(|e| format!("Wettbewerb konnte nicht gelöscht werden: {e}"))?;
+        Ok(())
+    }
+
     pub fn list_backups(&self) -> Vec<BackupEntry> {
         let mut files = list_backup_files(&self.current_dir);
         files.reverse(); // newest first
@@ -579,6 +744,7 @@ fn table_has_column(conn: &Connection, table: &str, column: &str) -> Result<bool
         "players" => "PRAGMA table_info(players)",
         "settings" => "PRAGMA table_info(settings)",
         "matches" => "PRAGMA table_info(matches)",
+        "competitions" => "PRAGMA table_info(competitions)",
         _ => return Err(format!("Unbekannte Tabelle für Schema-Prüfung: {table}")),
     };
     let mut stmt = conn
@@ -709,6 +875,19 @@ fn migrate_connection(conn: &mut Connection) -> Result<(), String> {
             winner_id INTEGER,
             summary_json TEXT NOT NULL
         );
+
+        CREATE TABLE IF NOT EXISTS competitions (
+            id TEXT PRIMARY KEY,
+            type TEXT NOT NULL,
+            title TEXT NOT NULL,
+            status TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            payload_json TEXT NOT NULL
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_competitions_updated_at
+            ON competitions(updated_at DESC);
         ",
     )
     .map_err(|e| format!("Datenbank-Schema konnte nicht initialisiert werden: {e}"))?;
@@ -749,6 +928,16 @@ fn migrate_connection(conn: &mut Connection) -> Result<(), String> {
                 [],
             )
             .map_err(|e| format!("Migration auf Schema v3 fehlgeschlagen: {e}"))?;
+        }
+
+        if current_version < 4 {
+            // v0.5.x -> v4: competitions table created idempotently above
+            tx.execute(
+                "INSERT INTO meta (key, value) VALUES ('schema_version', '4')
+                 ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                [],
+            )
+            .map_err(|e| format!("Migration auf Schema v4 fehlgeschlagen: {e}"))?;
         }
 
         tx.execute_batch(&format!("PRAGMA user_version = {CURRENT_SCHEMA_VERSION};"))
@@ -1002,13 +1191,14 @@ mod tests {
                 |row| row.get(0),
             )
             .expect("read meta schema_version");
-        assert_eq!(meta_version, "3");
+        assert_eq!(meta_version, "4");
 
         assert!(table_has_column(&conn, "players", "data_json").expect("players.data_json"));
         assert!(table_has_column(&conn, "players", "updated_at").expect("players.updated_at"));
         assert!(table_has_column(&conn, "settings", "updated_at").expect("settings.updated_at"));
         assert!(table_has_column(&conn, "matches", "winner_id").expect("matches.winner_id"));
         assert!(table_has_column(&conn, "matches", "summary_json").expect("matches.summary_json"));
+        assert!(table_has_column(&conn, "competitions", "payload_json").expect("competitions.payload_json"));
         assert!(verify_integrity(&conn).is_ok());
 
         let _ = fs::remove_dir_all(&base);
@@ -1049,7 +1239,7 @@ mod tests {
         let user_version: u32 = conn
             .query_row("PRAGMA user_version;", [], |row| row.get(0))
             .expect("read user_version");
-        assert_eq!(user_version, 3);
+        assert_eq!(user_version, 4);
 
         let player_json_str: String = conn
             .query_row("SELECT data_json FROM players WHERE id = 1", [], |row| {
@@ -1121,7 +1311,7 @@ mod tests {
         let user_version: u32 = conn
             .query_row("PRAGMA user_version;", [], |row| row.get(0))
             .expect("read user_version");
-        assert_eq!(user_version, 3);
+        assert_eq!(user_version, 4);
 
         let player_json_str: String = conn
             .query_row("SELECT data_json FROM players WHERE id = 1", [], |row| {
@@ -1211,6 +1401,96 @@ mod tests {
                 || err.contains("SQLite"),
             "unexpected error message: {err}"
         );
+
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn migrates_v050_schema_v3_to_v4_with_competitions_table_and_crud() {
+        let base = make_temp_dir("migrate-v3-v4");
+        let db_path = base.join(DB_FILENAME);
+
+        // Seed a realistic v0.5.0 (schema v3) database without competitions table
+        {
+            let conn = Connection::open(&db_path).expect("open v3 db");
+            conn.execute_batch(
+                "
+                PRAGMA user_version = 3;
+                CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+                CREATE TABLE players (id INTEGER PRIMARY KEY, name TEXT NOT NULL, data_json TEXT NOT NULL, updated_at TEXT NOT NULL);
+                CREATE TABLE settings (key TEXT PRIMARY KEY, value_json TEXT NOT NULL, updated_at TEXT NOT NULL);
+                CREATE TABLE matches (id INTEGER PRIMARY KEY AUTOINCREMENT, mode TEXT NOT NULL, played_at TEXT NOT NULL, winner_id INTEGER, summary_json TEXT NOT NULL);
+                INSERT INTO meta (key, value) VALUES ('schema_version', '3');
+                INSERT INTO players (id, name, data_json, updated_at)
+                  VALUES (1, 'Alice', '{\"id\":1,\"name\":\"Alice\",\"nickname\":\"Ace\",\"avatarIcon\":\"target\",\"accentColor\":\"#1f8a4c\"}', '2026-12-20T00:00:00Z');
+                INSERT INTO matches (mode, played_at, winner_id, summary_json)
+                  VALUES ('x01', '2026-12-20T01:00:00Z', 1, '{\"ok\":true}');
+                ",
+            )
+            .expect("seed v3 schema");
+        }
+
+        // Open through migration pipeline (now v4)
+        let conn = open_and_migrate_db(&db_path).expect("migrate v3 -> v4");
+        let user_version: u32 = conn
+            .query_row("PRAGMA user_version;", [], |row| row.get(0))
+            .expect("read user_version");
+        assert_eq!(user_version, 4);
+        assert!(table_has_column(&conn, "competitions", "id").expect("competitions.id"));
+        assert!(table_has_column(&conn, "competitions", "type").expect("competitions.type"));
+        assert!(table_has_column(&conn, "competitions", "title").expect("competitions.title"));
+        assert!(table_has_column(&conn, "competitions", "status").expect("competitions.status"));
+        assert!(table_has_column(&conn, "competitions", "payload_json").expect("competitions.payload_json"));
+
+        // Existing data preserved losslessly
+        let players_count: i64 = conn
+            .query_row("SELECT count(*) FROM players", [], |row| row.get(0))
+            .expect("count players");
+        let matches_count: i64 = conn
+            .query_row("SELECT count(*) FROM matches", [], |row| row.get(0))
+            .expect("count matches");
+        assert_eq!(players_count, 1);
+        assert_eq!(matches_count, 1);
+        assert!(verify_integrity(&conn).is_ok());
+        drop(conn);
+
+        // Verify CRUD & validation through StorageManager
+        let mgr = init_manager(&base);
+        assert!(mgr
+            .save_competition(
+                "t_1",
+                "invalid",
+                "Bad",
+                "active",
+                "2026-12-21T10:00:00Z",
+                "2026-12-21T10:00:00Z",
+                &json!({})
+            )
+            .is_err());
+
+        mgr.save_competition(
+            "t_1",
+            "tournament",
+            "Friday Open",
+            "active",
+            "2026-12-21T10:00:00Z",
+            "2026-12-21T10:05:00Z",
+            &json!({ "id": "t_1", "name": "Friday Open" }),
+        )
+        .expect("save competition");
+
+        let list = mgr.list_competitions().expect("list competitions");
+        assert_eq!(list.len(), 1);
+        assert_eq!(list[0].title, "Friday Open");
+
+        let fetched = mgr
+            .get_competition("t_1")
+            .expect("get competition")
+            .expect("competition exists");
+        assert_eq!(fetched.status, "active");
+
+        mgr.delete_competition("t_1").expect("delete competition");
+        assert!(mgr.get_competition("t_1").expect("get after delete").is_none());
 
         let _ = fs::remove_dir_all(&base);
     }

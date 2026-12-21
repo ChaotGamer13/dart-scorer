@@ -6,6 +6,7 @@ import {
   SpielerProfil,
 } from '../types';
 import { ScoreboardStatePayload } from '../lib/scoreboard';
+import { CompetitionRecord } from '../lib/competitions';
 
 export interface SaveResult {
   ok: boolean;
@@ -53,6 +54,10 @@ export interface PlatformBridge {
   saveActiveMatch(snapshot: ActiveMatchSnapshot): Promise<SaveResult>;
   loadActiveMatch(): Promise<ActiveMatchSnapshot | null>;
   clearActiveMatch(): Promise<SaveResult>;
+  saveCompetition(record: CompetitionRecord): Promise<SaveResult>;
+  listCompetitions(): Promise<CompetitionRecord[]>;
+  getCompetition(id: string): Promise<CompetitionRecord | null>;
+  deleteCompetition(id: string): Promise<SaveResult>;
   exportBackup(jsonContent: string, suggestedFileName: string): Promise<SaveResult>;
   exportImage(blob: Blob, suggestedFileName: string): Promise<SaveResult>;
   getStorageInfo?: () => Promise<StorageInfo>;

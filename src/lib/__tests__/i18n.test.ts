@@ -497,4 +497,37 @@ describe('i18n helpers & persistence', () => {
     expect(translate('de', 'league.bye')).toBe('Spielfrei');
     expect(translate('en', 'league.bye')).toBe('BYE');
   });
+
+  it('provides EN and DE translations for competition archive and resume keys', () => {
+    const keys = [
+      'comp.tabNew',
+      'comp.tabActive',
+      'comp.tabArchive',
+      'comp.resume',
+      'comp.view',
+      'comp.readOnly',
+      'comp.backToArchive',
+      'comp.emptyActive',
+      'comp.emptyArchive',
+      'comp.typeTournament',
+      'comp.typeLeague',
+      'comp.playersCount',
+      'comp.progressFinal',
+      'comp.progressMatchday',
+      'comp.progressMatches',
+      'comp.winner',
+      'comp.deleteTitle',
+      'comp.deleteMessage',
+      'comp.deleteBtn',
+    ] as const;
+
+    for (const key of keys) {
+      expect(translate('en', key)).not.toBe(key);
+      expect(translate('de', key)).not.toBe(key);
+    }
+
+    expect(translate('en', 'comp.resume')).toBe('Resume');
+    expect(translate('de', 'comp.resume')).toBe('Fortsetzen');
+    expect(translate('de', 'comp.progressMatchday', { current: 4, total: 10 })).toBe('Spieltag 4/10');
+  });
 });

@@ -35,6 +35,10 @@ import {
   buildLeagueScoreboardState,
   buildTournamentScoreboardState,
 } from '../lib/scoreboard';
+import {
+  CompetitionRecord,
+  getCompetitionMetadata,
+} from '../lib/competitions';
 import { getPlatformBridge } from '../platform';
 import { useSettings } from '../hooks/useSettings';
 import { useI18n } from '../hooks/useI18n';
@@ -119,18 +123,78 @@ const TournamentScreen: React.FC<TournamentScreenProps> = ({
   const [confirmReset, setConfirmReset] = useState<boolean>(false);
   const [confirmLeagueReset, setConfirmLeagueReset] = useState<boolean>(false);
 
+  // Resume & Archive state (persisted via PlatformBridge)
+  const [setupTab, setSetupTab] = useState<'new' | 'active' | 'archive'>('new');
+  const [competitions, setCompetitions] = useState<CompetitionRecord[]>([]);
+  const [archiveViewing, setArchiveViewing] = useState<CompetitionRecord | null>(null);
+  const [compToDelete, setCompToDelete] = useState<CompetitionRecord | null>(null);
+
+  const reloadCompetitions = async () => {
+    const list = await getPlatformBridge().listCompetitions();
+    setCompetitions(list);
+  };
+
+  useEffect(() => {
+    if (!tournament && !league) {
+      void reloadCompetitions();
+    }
+  }, [tournament, league]);
+
   // Sync live bracket or league table to TV Scoreboard window (Desktop)
   useEffect(() => {
     const bridge = getPlatformBridge();
     if (!bridge.supportsScoreboard || !bridge.emitGameState) return;
-    if (tournament) {
+    if (archiveViewing) {
+      if (archiveViewing.type === 'tournament') {
+        void bridge.emitGameState(
+          buildTournamentScoreboardState(archiveViewing.payload as TournamentState)
+        );
+      } else {
+        void bridge.emitGameState(
+          buildLeagueScoreboardState(archiveViewing.payload as LeagueState)
+        );
+      }
+    } else if (tournament) {
       void bridge.emitGameState(buildTournamentScoreboardState(tournament));
     } else if (league) {
       void bridge.emitGameState(buildLeagueScoreboardState(league));
     } else {
       void bridge.emitGameState({ mode: 'idle' });
     }
-  }, [league, tournament]);
+  }, [archiveViewing, league, tournament]);
+
+  const handleResumeCompetition = (record: CompetitionRecord) => {
+    playSound('click', 'ui');
+    setArchiveViewing(null);
+    if (record.type === 'tournament') {
+      onUpdateLeague(null);
+      onUpdateTournament(record.payload as TournamentState);
+    } else {
+      onUpdateTournament(null);
+      onUpdateLeague(record.payload as LeagueState);
+    }
+  };
+
+  const handleConfirmDeleteCompetition = async () => {
+    if (!compToDelete) return;
+    playSound('click', 'ui');
+    await getPlatformBridge().deleteCompetition(compToDelete.id);
+    if (archiveViewing?.id === compToDelete.id) {
+      setArchiveViewing(null);
+    }
+    setCompToDelete(null);
+    await reloadCompetitions();
+  };
+
+  const formatShortDate = (iso: string): string => {
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return '';
+    return date.toLocaleDateString(undefined, {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
+  };
 
   const maxAllowed = setupFormat === 'league' ? LEAGUE_MAX_PLAYERS : TOURNAMENT_MAX_PLAYERS;
   const minRequired = setupFormat === 'league' ? LEAGUE_MIN_PLAYERS : TOURNAMENT_MIN_PLAYERS;
@@ -299,25 +363,38 @@ const TournamentScreen: React.FC<TournamentScreenProps> = ({
     return `${tState.config.mode} · ${dist}`;
   };
 
-  // Active League View
-  if (!tournament && league) {
-    const standings = getLeagueStandings(league);
-    const completed = isLeagueCompleted(league);
+  const isArchiveMode = archiveViewing !== null;
+  const displayedTournament = archiveViewing
+    ? archiveViewing.type === 'tournament'
+      ? (archiveViewing.payload as TournamentState)
+      : null
+    : tournament;
+  const displayedLeague = archiveViewing
+    ? archiveViewing.type === 'league'
+      ? (archiveViewing.payload as LeagueState)
+      : null
+    : league;
+
+  // Active or Archived League View
+  if (!displayedTournament && displayedLeague) {
+    const activeLeague = displayedLeague;
+    const standings = getLeagueStandings(activeLeague);
+    const completed = isLeagueCompleted(activeLeague);
     const podium = standings.slice(0, 3);
-    const totalRounds = getLeagueTotalRounds(league);
-    const useSets = Boolean(league.config.setsToWin && league.config.setsToWin > 1);
-    const isCricket = league.config.discipline === 'cricket';
+    const totalRounds = getLeagueTotalRounds(activeLeague);
+    const useSets = Boolean(activeLeague.config.setsToWin && activeLeague.config.setsToWin > 1);
+    const isCricket = activeLeague.config.discipline === 'cricket';
     const leagueHeaderSummary = isCricket
-      ? `Cricket · ${league.config.cricketVariant === 'cutthroat' ? 'Cut-Throat' : 'Standard'}`
-      : `${league.config.mode} · ${formatTournamentDistanceLabel(
-          league.config.legsToWin,
-          league.config.setsToWin ?? 1
+      ? `Cricket · ${activeLeague.config.cricketVariant === 'cutthroat' ? 'Cut-Throat' : 'Standard'}`
+      : `${activeLeague.config.mode} · ${formatTournamentDistanceLabel(
+          activeLeague.config.legsToWin,
+          activeLeague.config.setsToWin ?? 1
         )}`;
 
     const rounds = Array.from({ length: totalRounds }, (_, idx) => {
       const roundNumber = idx + 1;
-      const roundMatches = league.matches.filter((m) => m.roundNumber === roundNumber);
-      const roundByes = (league.byes ?? []).filter((b) => b.roundNumber === roundNumber);
+      const roundMatches = activeLeague.matches.filter((m) => m.roundNumber === roundNumber);
+      const roundByes = (activeLeague.byes ?? []).filter((b) => b.roundNumber === roundNumber);
       const isReturnLeg = roundMatches[0]?.isReturnLeg ?? roundByes[0]?.isReturnLeg ?? false;
       return { roundNumber, isReturnLeg, matches: roundMatches, byes: roundByes };
     });
@@ -326,22 +403,29 @@ const TournamentScreen: React.FC<TournamentScreenProps> = ({
       <div className="flex-1 flex flex-col w-full py-1 min-h-0 overflow-hidden">
         <div className="terminal-panel rounded-xl p-3 sm:p-4 lg:p-5 max-w-7xl mx-auto flex flex-col w-full gap-3 flex-1 min-h-0 overflow-hidden">
           <ScreenHeader
-            backLabel={t('common.menu')}
-            onBack={onBack}
+            backLabel={isArchiveMode ? t('comp.backToArchive') : t('common.menu')}
+            onBack={isArchiveMode ? () => setArchiveViewing(null) : onBack}
             title={
               <>
-                {league.name} ·{' '}
+                {activeLeague.name} ·{' '}
                 <span className="text-accent tabular-nums">{leagueHeaderSummary}</span>
+                {isArchiveMode && (
+                  <span className="ml-2 px-1.5 py-0.5 rounded bg-surface border border-line text-[10px] font-bold uppercase text-ink-muted align-middle">
+                    {t('comp.readOnly')}
+                  </span>
+                )}
               </>
             }
             rightSlot={
-              <button
-                type="button"
-                onClick={() => (completed ? handleResetLeague() : setConfirmLeagueReset(true))}
-                className="px-3 py-1 rounded border border-line bg-surface hover:bg-surface-hover text-[11px] font-bold uppercase tracking-wider text-ink-muted hover:text-ink transition-colors whitespace-nowrap"
-              >
-                {t('league.newLeague')}
-              </button>
+              isArchiveMode ? undefined : (
+                <button
+                  type="button"
+                  onClick={() => (completed ? handleResetLeague() : setConfirmLeagueReset(true))}
+                  className="px-3 py-1 rounded border border-line bg-surface hover:bg-surface-hover text-[11px] font-bold uppercase tracking-wider text-ink-muted hover:text-ink transition-colors whitespace-nowrap"
+                >
+                  {t('league.newLeague')}
+                </button>
+              )
             }
           />
 
@@ -450,7 +534,7 @@ const TournamentScreen: React.FC<TournamentScreenProps> = ({
                   <div key={r.roundNumber} className="space-y-1">
                     <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-accent px-1">
                       <span>{t('league.round', { n: r.roundNumber })}</span>
-                      {league.config.doubleRoundRobin && (
+                      {activeLeague.config.doubleRoundRobin && (
                         <span className="text-ink-muted">
                           {r.isReturnLeg ? t('league.returnLeg') : t('league.firstLeg')}
                         </span>
@@ -471,11 +555,11 @@ const TournamentScreen: React.FC<TournamentScreenProps> = ({
                         <button
                           key={match.id}
                           type="button"
-                          disabled={finished}
+                          disabled={finished || isArchiveMode}
                           onClick={() => {
-                            if (finished) return;
+                            if (finished || isArchiveMode) return;
                             playSound('click', 'ui');
-                            onStartLeagueMatch(match, league);
+                            onStartLeagueMatch(match, activeLeague);
                           }}
                           className={`w-full rounded-md border px-2.5 py-1.5 flex items-center justify-between gap-2 text-left transition-colors ${
                             finished
@@ -539,8 +623,10 @@ const TournamentScreen: React.FC<TournamentScreenProps> = ({
     );
   }
 
-  // Setup View
-  if (!tournament) {
+  // Setup View (with New / Running / Archive tabs)
+  if (!displayedTournament) {
+    const activeCompetitions = competitions.filter((c) => c.status === 'active');
+    const archivedCompetitions = competitions.filter((c) => c.status === 'completed');
     const availableProfiles = allPlayers.filter(
       (p) => !participants.some((tp) => tp.id === p.id)
     );
@@ -553,40 +639,176 @@ const TournamentScreen: React.FC<TournamentScreenProps> = ({
         ? sortParticipantsByAverage(participants)
         : participants;
 
+    const renderCompetitionList = (items: CompetitionRecord[], isArchive: boolean) => {
+      if (items.length === 0) {
+        return (
+          <div className="flex-1 flex items-center justify-center terminal-surface rounded-lg p-8 text-sm font-semibold text-ink-muted">
+            {isArchive ? t('comp.emptyArchive') : t('comp.emptyActive')}
+          </div>
+        );
+      }
+
+      return (
+        <div className="flex-1 min-h-0 overflow-y-auto grid grid-cols-1 md:grid-cols-2 gap-3 pr-1 content-start">
+          {items.map((rec) => {
+            const meta = getCompetitionMetadata(rec);
+            const progressText = isArchive
+              ? meta.winnerName
+                ? `${t('comp.winner')}: ${meta.winnerName}`
+                : ''
+              : rec.type === 'league'
+                ? t('comp.progressMatchday', {
+                    current: meta.currentMatchday ?? 1,
+                    total: meta.totalMatchdays ?? 1,
+                  })
+                : meta.currentRoundLabelKey
+                  ? t(meta.currentRoundLabelKey)
+                  : t('comp.progressFinal');
+
+            return (
+              <div
+                key={rec.id}
+                className="terminal-surface rounded-lg p-3.5 flex flex-col gap-2.5 border border-line"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="px-1.5 py-0.5 rounded bg-accent/15 border border-accent/40 text-accent text-[9px] font-black uppercase tracking-wider">
+                        {rec.type === 'tournament'
+                          ? t('comp.typeTournament')
+                          : t('comp.typeLeague')}
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded bg-surface border border-line text-[9px] font-bold uppercase text-ink-muted">
+                        {meta.discipline === 'cricket' ? 'Cricket' : 'X01'}
+                        {meta.teamMode ? ' · 2v2' : ''}
+                      </span>
+                    </div>
+                    <p className="text-base font-black text-ink truncate mt-1">{rec.title}</p>
+                    <p className="text-[11px] font-semibold text-ink-muted tabular-nums">
+                      {t('comp.playersCount', { count: meta.participantCount })} ·{' '}
+                      {t('comp.progressMatches', {
+                        done: meta.completedMatches,
+                        total: meta.totalMatches,
+                      })}{' '}
+                      · {formatShortDate(rec.updatedAt)}
+                    </p>
+                  </div>
+                </div>
+
+                {progressText && (
+                  <div className="text-xs font-bold text-board-green bg-panel rounded px-2.5 py-1.5 border border-line/60 truncate">
+                    {progressText}
+                    {isArchive && meta.podiumNames[1] && (
+                      <span className="text-ink-muted font-semibold ml-2">
+                        2. {meta.podiumNames[1]}
+                        {meta.podiumNames[2] ? ` · 3. ${meta.podiumNames[2]}` : ''}
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                <div className="flex items-center gap-2 mt-auto">
+                  {isArchive ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playSound('click', 'ui');
+                        setArchiveViewing(rec);
+                      }}
+                      className="flex-1 min-h-[34px] rounded bg-accent hover:bg-accent/90 text-sisal text-xs font-black uppercase tracking-wider transition-colors"
+                    >
+                      {t('comp.view')}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => handleResumeCompetition(rec)}
+                      className="flex-1 min-h-[34px] rounded bg-board-green hover:bg-board-green-hover text-sisal text-xs font-black uppercase tracking-wider transition-colors"
+                    >
+                      {t('comp.resume')} ▶
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playSound('click', 'ui');
+                      setCompToDelete(rec);
+                    }}
+                    className="min-h-[34px] px-3 rounded border border-board-red/50 bg-board-red/10 hover:bg-board-red/20 text-board-red text-[11px] font-bold uppercase tracking-wider transition-colors"
+                  >
+                    {t('comp.deleteBtn')}
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      );
+    };
+
     return (
       <div className="flex-1 flex flex-col w-full py-1 min-h-0 overflow-hidden">
         <div className="terminal-panel rounded-xl p-3 sm:p-4 lg:p-5 max-w-7xl mx-auto flex flex-col w-full gap-3 flex-1 min-h-0 overflow-hidden">
-          <div className="flex-none flex flex-col gap-2.5">
+          <div className="flex-none flex flex-col gap-2">
             <ScreenHeader
               backLabel={t('common.menu')}
               onBack={onBack}
               title={setupFormat === 'league' ? t('league.title') : t('tournament.title')}
               rightSlot={
-                <div className="grid grid-cols-2 gap-1.5">
+                <div className="flex items-center gap-1.5 flex-wrap justify-end">
                   <button
                     type="button"
-                    onClick={() => setSetupFormat('knockout')}
-                    className={segBtn(setupFormat === 'knockout')}
+                    onClick={() => setSetupTab('new')}
+                    className={segBtn(setupTab === 'new')}
                   >
-                    {t('tournament.modeKnockout')}
+                    {t('comp.tabNew')}
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      setSetupFormat('league');
-                      setTeamMode(false);
-                      setParticipants((prev) => prev.slice(0, LEAGUE_MAX_PLAYERS));
-                    }}
-                    className={segBtn(setupFormat === 'league')}
+                    onClick={() => setSetupTab('active')}
+                    className={segBtn(setupTab === 'active')}
                   >
-                    {t('tournament.modeLeague')}
+                    {t('comp.tabActive', { count: activeCompetitions.length })}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSetupTab('archive')}
+                    className={segBtn(setupTab === 'archive')}
+                  >
+                    {t('comp.tabArchive', { count: archivedCompetitions.length })}
                   </button>
                 </div>
               }
             />
+            {setupTab === 'new' && (
+              <div className="grid grid-cols-2 gap-1.5 max-w-sm">
+                <button
+                  type="button"
+                  onClick={() => setSetupFormat('knockout')}
+                  className={segBtn(setupFormat === 'knockout')}
+                >
+                  {t('tournament.modeKnockout')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSetupFormat('league');
+                    setTeamMode(false);
+                    setParticipants((prev) => prev.slice(0, LEAGUE_MAX_PLAYERS));
+                  }}
+                  className={segBtn(setupFormat === 'league')}
+                >
+                  {t('tournament.modeLeague')}
+                </button>
+              </div>
+            )}
           </div>
 
-          <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch overflow-hidden">
+          {setupTab === 'active' && renderCompetitionList(activeCompetitions, false)}
+          {setupTab === 'archive' && renderCompetitionList(archivedCompetitions, true)}
+
+          {setupTab === 'new' && (
+            <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch overflow-hidden">
             {/* Left: Rules & Options */}
             <div className="lg:col-span-6 flex flex-col gap-2.5 min-h-0 overflow-y-auto pr-1">
               {/* Name & Format */}
@@ -1219,26 +1441,41 @@ const TournamentScreen: React.FC<TournamentScreenProps> = ({
                 </button>
               </div>
             </div>
-          </div>
+            </div>
+          )}
         </div>
+
+        {compToDelete && (
+          <ConfirmationModal
+            isOpen={true}
+            title={t('comp.deleteTitle')}
+            message={t('comp.deleteMessage', { title: compToDelete.title })}
+            onConfirm={() => void handleConfirmDeleteCompetition()}
+            onCancel={() => setCompToDelete(null)}
+            confirmText={t('comp.deleteBtn')}
+            cancelText={t('common.cancel')}
+            confirmVariant="danger"
+          />
+        )}
       </div>
     );
   }
 
-  // Bracket View
-  const podium = getTournamentPodium(tournament);
+  // Bracket View (Active or Archived Read-Only)
+  const activeTournament = displayedTournament!;
+  const podium = getTournamentPodium(activeTournament);
   const champion = podium.first;
 
   const renderMatchCard = (match: TournamentMatch, extraTitle?: string) => {
     const status = getMatchStatus(match);
-    const isPlayable = status === 'ready';
+    const isPlayable = status === 'ready' && !isArchiveMode;
     const p1Won = match.winnerId !== null && match.player1?.id === match.winnerId;
     const p2Won = match.winnerId !== null && match.player2?.id === match.winnerId;
     const showCustomDistBadge =
-      tournament.config.discipline === 'x01' &&
-      tournament.config.useCustomFinalDistance &&
-      (match.isThirdPlace || match.roundIndex === tournament.rounds.length - 1);
-    const dist = showCustomDistBadge ? getTournamentMatchDistance(tournament, match) : null;
+      activeTournament.config.discipline === 'x01' &&
+      activeTournament.config.useCustomFinalDistance &&
+      (match.isThirdPlace || match.roundIndex === activeTournament.rounds.length - 1);
+    const dist = showCustomDistBadge ? getTournamentMatchDistance(activeTournament, match) : null;
 
     return (
       <button
@@ -1248,7 +1485,7 @@ const TournamentScreen: React.FC<TournamentScreenProps> = ({
         onClick={() => {
           if (!isPlayable) return;
           playSound('click', 'ui');
-          onStartMatch(match, tournament);
+          onStartMatch(match, activeTournament);
         }}
         className={`w-full rounded-lg border text-left p-2.5 flex flex-col gap-1 transition-all ${
           isPlayable
@@ -1339,27 +1576,34 @@ const TournamentScreen: React.FC<TournamentScreenProps> = ({
     <div className="flex-1 flex flex-col w-full py-1 min-h-0 overflow-hidden">
       <div className="terminal-panel rounded-xl p-3 sm:p-4 lg:p-5 max-w-7xl mx-auto flex flex-col w-full gap-3 flex-1 min-h-0 overflow-hidden">
         <ScreenHeader
-          backLabel={t('common.menu')}
-          onBack={onBack}
+          backLabel={isArchiveMode ? t('comp.backToArchive') : t('common.menu')}
+          onBack={isArchiveMode ? () => setArchiveViewing(null) : onBack}
           title={
             <>
-              {tournament.name} ·{' '}
-              <span className="text-accent tabular-nums">{formatHeaderSummary(tournament)}</span>
-              {tournament.config.teamMode && (
+              {activeTournament.name} ·{' '}
+              <span className="text-accent tabular-nums">{formatHeaderSummary(activeTournament)}</span>
+              {activeTournament.config.teamMode && (
                 <span className="ml-2 px-1.5 py-0.5 rounded bg-accent/15 border border-accent text-accent text-[10px] font-black uppercase align-middle">
                   2v2
+                </span>
+              )}
+              {isArchiveMode && (
+                <span className="ml-2 px-1.5 py-0.5 rounded bg-surface border border-line text-[10px] font-bold uppercase text-ink-muted align-middle">
+                  {t('comp.readOnly')}
                 </span>
               )}
             </>
           }
           rightSlot={
-            <button
-              type="button"
-              onClick={() => (champion ? handleReset() : setConfirmReset(true))}
-              className="px-3 py-1 rounded border border-line bg-surface hover:bg-surface-hover text-[11px] font-bold uppercase tracking-wider text-ink-muted hover:text-ink transition-colors whitespace-nowrap"
-            >
-              {t('tournament.newTournament')}
-            </button>
+            isArchiveMode ? undefined : (
+              <button
+                type="button"
+                onClick={() => (champion ? handleReset() : setConfirmReset(true))}
+                className="px-3 py-1 rounded border border-line bg-surface hover:bg-surface-hover text-[11px] font-bold uppercase tracking-wider text-ink-muted hover:text-ink transition-colors whitespace-nowrap"
+              >
+                {t('tournament.newTournament')}
+              </button>
+            )
           }
         />
 
@@ -1415,12 +1659,12 @@ const TournamentScreen: React.FC<TournamentScreenProps> = ({
           <div
             className="grid gap-3.5 h-full min-w-[680px]"
             style={{
-              gridTemplateColumns: `repeat(${tournament.rounds.length}, minmax(200px, 1fr))`,
+              gridTemplateColumns: `repeat(${activeTournament.rounds.length}, minmax(200px, 1fr))`,
             }}
           >
-            {tournament.rounds.map((round) => {
-              const labelKey = getRoundLabelKey(round.index, tournament.rounds.length);
-              const isFinalCol = round.index === tournament.rounds.length - 1;
+            {activeTournament.rounds.map((round) => {
+              const labelKey = getRoundLabelKey(round.index, activeTournament.rounds.length);
+              const isFinalCol = round.index === activeTournament.rounds.length - 1;
               return (
                 <div key={round.index} className="flex flex-col gap-2 min-h-0">
                   <p className="text-[11px] font-black uppercase tracking-widest text-accent text-center border-b border-line pb-1.5">
@@ -1429,12 +1673,12 @@ const TournamentScreen: React.FC<TournamentScreenProps> = ({
                   <div className="flex-1 flex flex-col justify-around gap-2.5">
                     {round.matches.map((match) => renderMatchCard(match))}
 
-                    {isFinalCol && tournament.thirdPlaceMatch && (
+                    {isFinalCol && activeTournament.thirdPlaceMatch && (
                       <div className="pt-2 border-t border-dashed border-line flex flex-col gap-1.5">
                         <p className="text-[10px] font-black uppercase tracking-widest text-ink-muted text-center">
                           {t('tournament.thirdPlace')}
                         </p>
-                        {renderMatchCard(tournament.thirdPlaceMatch, t('tournament.thirdPlaceShort'))}
+                        {renderMatchCard(activeTournament.thirdPlaceMatch, t('tournament.thirdPlaceShort'))}
                       </div>
                     )}
                   </div>

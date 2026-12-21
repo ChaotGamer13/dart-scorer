@@ -30,6 +30,10 @@ import {
   LeagueState,
   recordLeagueMatchResult,
 } from './lib/leagueEngine';
+import {
+  buildLeagueCompetitionRecord,
+  buildTournamentCompetitionRecord,
+} from './lib/competitions';
 import { ScoreboardX01TournamentContext } from './lib/scoreboard';
 import MainMenu from './screens/MainMenu';
 import ProfileManager from './screens/ProfileManager';
@@ -515,6 +519,7 @@ const App: React.FC = () => {
         }
       );
       updateSetting('activeLeague', nextLeague);
+      void bridge.saveCompetition(buildLeagueCompetitionRecord(nextLeague));
       setGameState(null);
       setCurrentScreen('tournament');
       return;
@@ -565,6 +570,7 @@ const App: React.FC = () => {
         scoreLabel
       );
       updateSetting('activeTournament', nextTournament);
+      void bridge.saveCompetition(buildTournamentCompetitionRecord(nextTournament));
       setGameState(null);
       setCurrentScreen('tournament');
       return;
@@ -625,6 +631,7 @@ const App: React.FC = () => {
         }
       );
       updateSetting('activeLeague', nextLeague);
+      void bridge.saveCompetition(buildLeagueCompetitionRecord(nextLeague));
       setGameState(null);
       setCurrentScreen('tournament');
       return;
@@ -661,6 +668,7 @@ const App: React.FC = () => {
         scoreLabel
       );
       updateSetting('activeTournament', nextTournament);
+      void bridge.saveCompetition(buildTournamentCompetitionRecord(nextTournament));
       setGameState(null);
       setCurrentScreen('tournament');
       return;
@@ -770,8 +778,18 @@ const App: React.FC = () => {
             allPlayers={players}
             tournament={settings.activeTournament ?? null}
             league={settings.activeLeague ?? null}
-            onUpdateTournament={(next) => updateSetting('activeTournament', next)}
-            onUpdateLeague={(next) => updateSetting('activeLeague', next)}
+            onUpdateTournament={(next) => {
+              updateSetting('activeTournament', next);
+              if (next) {
+                void bridge.saveCompetition(buildTournamentCompetitionRecord(next));
+              }
+            }}
+            onUpdateLeague={(next) => {
+              updateSetting('activeLeague', next);
+              if (next) {
+                void bridge.saveCompetition(buildLeagueCompetitionRecord(next));
+              }
+            }}
             onStartMatch={handleStartTournamentMatch}
             onStartLeagueMatch={handleStartLeagueMatch}
             onBack={() => setCurrentScreen('main')}
