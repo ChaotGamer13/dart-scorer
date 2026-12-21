@@ -55,7 +55,21 @@ jobs:
           tauriScript: npx tauri
           tagName: ${{ github.ref_name }}
           releaseName: 'Dart Scorer Pro ${{ github.ref_name }}'
-          releaseBody: 'Siehe Commit-Verlauf für Details zu diesem Release.'
+          releaseBody: 'Automated release notes are attached below.'
           releaseDraft: false
           prerelease: false
           args: ${{ matrix.args }}
+
+      - name: Generate categorized release notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $notes = gh api "repos/${{ github.repository }}/releases/generate-notes" `
+            -f tag_name="${{ github.ref_name }}" `
+            --jq ".body"
+          if ($LASTEXITCODE -eq 0 -and $notes) {
+            [System.IO.File]::WriteAllText("$PWD\release-notes.md", $notes, [System.Text.UTF8Encoding]::new($false))
+            gh release edit "${{ github.ref_name }}" --notes-file release-notes.md
+          } else {
+            Write-Warning "Could not generate release notes; keeping default release body."
+          }

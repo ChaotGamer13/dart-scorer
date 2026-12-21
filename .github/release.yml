@@ -1,0 +1,40 @@
+# GitHub Categorized Release Notes configuration for Dart Scorer Pro
+changelog:
+  exclude:
+    labels:
+      - ignore-for-release
+    authors:
+      - dependabot[bot]
+  categories:
+    - title: '✨ Features'
+      labels:
+        - feat
+        - enhancement
+        - feature
+    - title: '🐛 Bug Fixes'
+      labels:
+        - fix
+        - bug
+        - bugfix
+    - title: '🧪 Testing & CI'
+      labels:
+        - test
+        - ci
+        - e2e
+    - title: '🔒 Security & Storage'
+      labels:
+        - security
+        - sqlite
+        - storage
+    - title: '📚 Documentation & Governance'
+      labels:
+        - docs
+        - documentation
+    - title: '🛠 Maintenance'
+      labels:
+        - chore
+        - refactor
+        - build
+    - title: 'Other Changes'
+      labels:
+        - '*'

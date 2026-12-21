@@ -1,4 +1,4 @@
-[![CI](https://github.com/ChaotGamer13/dart-scorer/actions/workflows/ci.yml/badge.svg)](https://github.com/ChaotGamer13/dart-scorer/actions/workflows/ci.yml) ![Version](https://img.shields.io/badge/Version-0.3.0-1F8A4C?style=flat-square) ![React](https://img.shields.io/badge/React-19-149ECA?style=flat-square&logo=react&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6?style=flat-square&logo=typescript&logoColor=white) ![Tauri](https://img.shields.io/badge/Tauri-v2-24C8DB?style=flat-square&logo=tauri&logoColor=white) ![SQLite](https://img.shields.io/badge/SQLite-WAL_Local_First-003B57?style=flat-square&logo=sqlite&logoColor=white) ![PWA](https://img.shields.io/badge/PWA-Offline_Ready-1F8A4C?style=flat-square) ![Tests](https://img.shields.io/badge/Tests-178_passing_(22_suites)-1F8A4C?style=flat-square)
+[![CI](https://github.com/ChaotGamer13/dart-scorer/actions/workflows/ci.yml/badge.svg)](https://github.com/ChaotGamer13/dart-scorer/actions/workflows/ci.yml) ![Version](https://img.shields.io/badge/Version-0.4.0-1F8A4C?style=flat-square) ![React](https://img.shields.io/badge/React-19-149ECA?style=flat-square&logo=react&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6?style=flat-square&logo=typescript&logoColor=white) ![Tauri](https://img.shields.io/badge/Tauri-v2-24C8DB?style=flat-square&logo=tauri&logoColor=white) ![SQLite](https://img.shields.io/badge/SQLite-WAL_Local_First-003B57?style=flat-square&logo=sqlite&logoColor=white) ![PWA](https://img.shields.io/badge/PWA-Offline_Ready-1F8A4C?style=flat-square) ![Tests](https://img.shields.io/badge/Tests-178_unit_+_4_E2E-1F8A4C?style=flat-square)
 
 # Dart Scorer Pro
 
@@ -17,7 +17,7 @@ All platform interactions go through `PlatformBridge` ([`src/platform/PlatformBr
 
 ---
 
-## Key Features (`v0.3.0`)
+## Key Features (`v0.4.0`)
 
 ### Match & Party Modes
 - **X01 (`101` – `701`):**
@@ -61,7 +61,7 @@ All platform interactions go through `PlatformBridge` ([`src/platform/PlatformBr
 | **Database (Desktop)** | **SQLite** via `rusqlite` (bundled, `WAL`, `VACUUM INTO` backups) |
 | **Build Tool** | Vite 6 (Dual-target: Web/PWA & `--mode desktop`) |
 | **Audio** | Native Web Audio API (synthesized tones) |
-| **Testing** | Vitest (`22` test files, `178` unit tests) + Rust/SQLite tests |
+| **Testing** | Vitest (`22` suites, `178` unit tests) + Playwright E2E (`4` specs) + Rust/SQLite integrity & migration tests |
 | **Persistence (Web)** | Browser `localStorage` + JSON Export/Import |
 
 ---
@@ -86,6 +86,7 @@ npm run desktop:dev    # Launch native Tauri v2 desktop app in dev mode
 ```bash
 npm run typecheck      # Strict TypeScript check (tsc --noEmit)
 npm test               # Run Vitest unit tests (22 suites, 178 tests)
+npm run test:e2e       # Run Playwright E2E smoke tests (4 specs, Web/PWA)
 npm run build          # Build Web & offline PWA bundle into dist/
 npm run build:desktop  # Build desktop frontend without Service Worker
 npm run desktop:build  # Build native Tauri v2 desktop installer
@@ -100,7 +101,11 @@ cargo test --manifest-path src-tauri/Cargo.toml
 dart-scorer/
 ├── .github/
 │   ├── pull_request_template.md    # PR checklist with mandatory docs review gate
-│   └── workflows/release.yml       # Tag-triggered (v*) signed Windows release pipeline
+│   ├── release.yml                 # Categorized GitHub Release Notes config
+│   └── workflows/
+│       ├── ci.yml                  # Push/PR CI (Vitest, builds, Playwright, Rust/SQLite)
+│       └── release.yml             # Tag-triggered (v*) signed release & auto notes
+├── e2e/                            # Playwright E2E smoke tests (4 specs)
 ├── public/                         # PWA manifest icons
 ├── src/
 │   ├── components/                 # Keypads, scoreboards, charts, heatmap, modals
@@ -118,15 +123,17 @@ dart-scorer/
 │   ├── src/
 │   │   ├── main.rs                 # Typed IPC commands & plugins
 │   │   └── storage.rs              # SQLite WAL manager, limits, backups & restore
-│   ├── Cargo.toml                  # Rust dependencies (v0.3.0)
+│   ├── Cargo.toml                  # Rust dependencies (v0.4.0)
 │   └── tauri.conf.json             # Window config, strict CSP & updater config
 ├── ARCHITECTURE.md                 # System architecture, data flow & contributor guide
 ├── ARCHITECTURE_AND_RULES.md       # Binding guardrails, security limits & mandatory checks
 ├── CODE_OF_CONDUCT.md              # Contributor Covenant v2.1 (English)
 ├── DOCS_REVIEW_CHECKLIST.md        # Recurring release/milestone documentation gate
 ├── ROADMAP.md                      # Project roadmap
-├── package.json                    # Scripts & dependencies (v0.3.0)
-└── vite.config.ts                  # Dual-target Vite configuration
+├── package.json                    # Scripts & dependencies (v0.4.0)
+├── playwright.config.ts            # Playwright E2E config (Web/PWA, 1280×800)
+├── vite.config.ts                  # Dual-target Vite configuration
+└── vitest.config.ts                # Isolated Vitest configuration (excludes e2e/)
 ```
 
 ---

@@ -1,6 +1,6 @@
 # Architecture — Dart Scorer Pro
 
-Overview of the **`v0.3.0`** system architecture for external developers and contributors.
+Overview of the **`v0.4.0`** system architecture for external developers and contributors.
 For binding engineering guardrails, security limits, and mandatory checks, see [`ARCHITECTURE_AND_RULES.md`](ARCHITECTURE_AND_RULES.md). For community guidelines, see [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md).
 
 > **Maintenance Note:** Keep this document synchronized with [`ROADMAP.md`](ROADMAP.md) and [`ARCHITECTURE_AND_RULES.md`](ARCHITECTURE_AND_RULES.md) at every milestone and release.
@@ -46,11 +46,17 @@ flowchart TD
 
 ---
 
-## 3. Repository Structure (`v0.3.0`)
+## 3. Repository Structure (`v0.4.0`)
 
 ```text
 dart-scorer/
-├── .github/workflows/release.yml       # Tag-triggered (v*) Windows release & signing pipeline
+├── .github/
+│   ├── pull_request_template.md        # PR checklist with mandatory docs review gate
+│   ├── release.yml                     # GitHub categorized release notes configuration
+│   └── workflows/
+│       ├── ci.yml                      # Push/PR CI (Vitest, builds, Playwright, Rust/SQLite)
+│       └── release.yml                 # Tag-triggered (v*) Windows release, signing & notes
+├── e2e/                                # Playwright E2E smoke tests (4 specs, Web/PWA)
 ├── public/                             # PWA manifest icons (192px, 512px, maskable, SVG)
 ├── scripts/sync-github-roadmap.ps1     # Helper script to sync roadmap items with GitHub
 ├── src/
@@ -82,8 +88,10 @@ dart-scorer/
 ├── CODE_OF_CONDUCT.md                  # Contributor Covenant v2.1 (English)
 ├── README.md                           # Project overview & quickstart
 ├── ROADMAP.md                          # Milestone roadmap
-├── package.json                        # Scripts & dependencies (v0.3.0)
-└── vite.config.ts                      # Dual-target Vite config (PWA vs. --mode desktop)
+├── package.json                        # Scripts & dependencies (v0.4.0)
+├── playwright.config.ts                # Playwright E2E configuration (1280×800, Web/PWA)
+├── vite.config.ts                      # Dual-target Vite config (PWA vs. --mode desktop)
+└── vitest.config.ts                    # Isolated Vitest config (excludes e2e/)
 ```
 
 ---
@@ -174,6 +182,7 @@ cargo check --manifest-path src-tauri/Cargo.toml
 2. Runs on `windows-latest` with Node.js `22` and Rust `stable` (with `swatinem/rust-cache`).
 3. Installs dependencies via `npm ci`, then runs `npm run typecheck` and `npm test`.
 4. Invokes `tauri-apps/tauri-action@v0` using `TAURI_SIGNING_PRIVATE_KEY` to build, sign, and publish the Windows release and updater artifacts (`latest.json`).
+5. Generates categorized release notes via `gh api .../releases/generate-notes` (using [`.github/release.yml`](.github/release.yml)) and updates the published release with `gh release edit`.
 
 ---
 
@@ -181,5 +190,6 @@ cargo check --manifest-path src-tauri/Cargo.toml
 
 | Version | Date | Change |
 | :--- | :--- | :--- |
+| `v0.4.0` | 2026-12-21 | Updated to `v0.4.0`: added Playwright E2E suite (`e2e/`), SQLite integrity/migration verification, `.github/workflows/ci.yml`, `.github/release.yml`, and automated release notes step in `.github/workflows/release.yml`. |
 | `v0.3.0` | 2026-12-21 | Expanded contributor architecture guide with data flow, SQLite vs. `localStorage` comparison, TV scoreboard sequence diagram, capability split, and release pipeline details; cross-linked `ARCHITECTURE_AND_RULES.md`, `CODE_OF_CONDUCT.md`, and `ROADMAP.md`. |
 | `v0.3.0` | 2026-12-20 | Initial `ARCHITECTURE.md` aligned to `v0.3.0`. |

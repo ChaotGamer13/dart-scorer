@@ -1,6 +1,6 @@
 # ARCHITECTURE & RULES (Dart Scorer Pro)
 
-Verbindliche technische Leitplanken für den Projektstand **`v0.3.0`** (insbesondere für KI-Agenten und neue Mitwirkende).
+Verbindliche technische Leitplanken für den Projektstand **`v0.4.0`** (insbesondere für KI-Agenten und neue Mitwirkende).
 
 > **Verwandte Dokumente:** Siehe [`ARCHITECTURE.md`](ARCHITECTURE.md) für die Architektur-Übersicht und den Datenfluss, [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) für den Verhaltenskodex, [`DOCS_REVIEW_CHECKLIST.md`](DOCS_REVIEW_CHECKLIST.md) für das verbindliche Release-/Milestone-Doku-Gate, [`ROADMAP.md`](ROADMAP.md) für geplante Milestones und [`README.md`](README.md) für den Schnellstart.
 
@@ -44,7 +44,7 @@ Dart Scorer Pro liefert aus **einer** React 19 / TypeScript (Strict) / Tailwind 
   - Die beiden GitHub-Hosts in `connect-src` dienen ausschließlich dem signierten `tauri-plugin-updater` (`latest.json` und Release-Artefakte).
   - Niemals auf `null` setzen; niemals `'unsafe-eval'` oder `'unsafe-inline'` in `script-src` erlauben.
 - **Rust-Validierung** ([`src-tauri/src/storage.rs`](src-tauri/src/storage.rs) & [`src-tauri/src/main.rs`](src-tauri/src/main.rs)):
-  - Bestehende Limits (`MAX_PLAYERS = 200`, `MAX_PLAYER_NAME_LEN = 50`, `MAX_PLAYERS_JSON_BYTES = 2 MB`, `MAX_SETTINGS_JSON_BYTES = 64 KB`, `MAX_MATCH_JSON_BYTES = 256 KB`, `MAX_ACTIVE_MATCH_JSON_BYTES = 2 MB`, `MAX_PLAYED_AT_LEN = 40`, `MAX_FILENAME_LEN = 100`, `MAX_BACKUPS = 10`), `mode`-Allowlist (`"x01" | "cricket"`), `is_safe_filename` / `is_safe_prefix` / `is_safe_export_name`, `canonicalize()` + `starts_with()` gegen Symlinks/Path-Traversal sowie Read-Only-Backup-Checks und `pre-restore`-Snapshots dürfen nicht entfernt werden.
+  - Bestehende Limits (`MAX_PLAYERS = 200`, `MAX_PLAYER_NAME_LEN = 50`, `MAX_PLAYERS_JSON_BYTES = 2 MB`, `MAX_SETTINGS_JSON_BYTES = 64 KB`, `MAX_MATCH_JSON_BYTES = 256 KB`, `MAX_ACTIVE_MATCH_JSON_BYTES = 2 MB`, `MAX_PLAYED_AT_LEN = 40`, `MAX_FILENAME_LEN = 100`, `MAX_BACKUPS = 10`), `mode`-Allowlist (`"x01" | "cricket"`), `is_safe_filename` / `is_safe_prefix` / `is_safe_export_name`, `canonicalize()` + `starts_with()` gegen Symlinks/Path-Traversal, `PRAGMA integrity_check;` (`verify_integrity`) beim Öffnen und beim Read-Only-Backup-Check, idempotente Schema-Migrationen (`CURRENT_SCHEMA_VERSION = 3`, `v0.1` → `v0.2` → `v0.3`) sowie `pre-restore`-Snapshots dürfen nicht entfernt werden.
 
 ---
 
@@ -81,7 +81,7 @@ Dart Scorer Pro liefert aus **einer** React 19 / TypeScript (Strict) / Tailwind 
 - **Statistik & Export:** `statsEngine.ts`, `dartboardStats.ts`, `matchCard.ts`, `matchCardCanvas.ts` *(Canvas-Rendering für PNG-Export)*
 - **UX, Audio & System:** `constants.ts`, `keybindings.ts`, `playerProfileMeta.ts`, `scoreboard.ts`, `sounds.ts`, `storage.ts`
 
-### Unit-Tests (Stand `v0.3.0`: 22 Vitest-Testsuites, 178 Tests + Rust-Tests)
+### Tests (Stand `v0.4.0`: 22 Vitest-Suiten / 178 Unit-Tests, 4 Playwright-E2E-Specs & 9 Rust/SQLite-Tests)
 - **Frontend (`src/lib/__tests__/`):**
   1. `aroundTheClockEngine.test.ts` (5 Tests)
   2. `bobs27Engine.test.ts` (7 Tests)
@@ -105,13 +105,16 @@ Dart Scorer Pro liefert aus **einer** React 19 / TypeScript (Strict) / Tailwind 
   20. `storage.test.ts` (5 Tests)
   21. `tournamentEngine.test.ts` (7 Tests)
   22. `updater.test.ts` (2 Tests)
-- **Rust / SQLite:** `#[cfg(test)] mod tests` in [`src-tauri/src/storage.rs`](src-tauri/src/storage.rs).
+- **Playwright E2E (`e2e/`, Web/PWA Target, isoliert via [`vitest.config.ts`](vitest.config.ts)):**
+  - `x01-undo-redo.spec.ts`, `cricket.spec.ts`, `match-resume.spec.ts`, `profiles-settings.spec.ts` (Konfiguration in [`playwright.config.ts`](playwright.config.ts)).
+- **Rust / SQLite:** 9 `#[cfg(test)]`-Tests in [`src-tauri/src/storage.rs`](src-tauri/src/storage.rs) (inkl. Fresh Install `v0.3`, Migration `v0.1 → v0.3`, `v0.2 → v0.3`, Idempotenz & `PRAGMA integrity_check`-Korruptionserkennung).
 
 ### Pflicht-Checks vor Abschluss einer Änderung
 - `npm run typecheck`
 - `npm test`
 - `npm run build` (Web/PWA)
 - `npm run build:desktop` (Desktop-Frontend ohne Service Worker)
+- `npm run test:e2e` (Playwright E2E-Smoke-Tests gegen Web/PWA-Build)
 - Bei Rust-/SQLite-/Tauri-Änderungen zusätzlich:
   - `cargo test --manifest-path src-tauri/Cargo.toml`
   - `cargo check --manifest-path src-tauri/Cargo.toml`
@@ -126,5 +129,6 @@ Dart Scorer Pro liefert aus **einer** React 19 / TypeScript (Strict) / Tailwind 
 
 | Version | Datum | Änderung |
 | :--- | :--- | :--- |
+| `v0.4.0` | 2026-12-21 | Release-Vorbereitung `v0.4.0`: SQLite-Integritätsprüfung (`PRAGMA integrity_check`) & `v0.1→v0.2→v0.3`-Migrationen (9 Rust-Tests), Playwright-E2E-Smoke-Tests (4 Specs), GitHub Actions CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) & automatisierte Release Notes ([`.github/release.yml`](.github/release.yml)). |
 | `v0.3.0` | 2026-12-21 | Synchronisation auf den echten Codebasis-Stand von `v0.3.0`: Dual-Target-Architektur, vollständiger `PlatformBridge`-Vertrag, beide Capability-Dateien (`default.json` & `main-window.json`), aktuelle CSP inkl. Updater-Hosts, alle 18 Screens, No-Scroll-Layout (`100dvh`), Multi-Step-Undo/Redo, Zweitmonitor-TV-Scoreboard-Sync, i18n EN/DE, Web-Audio-Synthesizer sowie alle 22 Vitest-Testsuites (178 Tests). |
 | `v0.2.x` | — | Ursprüngliche Fassung der verbindlichen Leitplanken. |
