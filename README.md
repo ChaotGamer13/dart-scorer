@@ -1,83 +1,72 @@
-![Version](https://img.shields.io/badge/Version-0.2.3-1F8A4C?style=flat-square) ![React](https://img.shields.io/badge/React-19-149ECA?style=flat-square&logo=react&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6?style=flat-square&logo=typescript&logoColor=white) ![Tauri](https://img.shields.io/badge/Tauri-v2-24C8DB?style=flat-square&logo=tauri&logoColor=white) ![SQLite](https://img.shields.io/badge/SQLite-Local_First-003B57?style=flat-square&logo=sqlite&logoColor=white) ![PWA](https://img.shields.io/badge/PWA-Offline_Ready-1F8A4C?style=flat-square) ![Tests](https://img.shields.io/badge/Tests-126_passing-1F8A4C?style=flat-square)
+![Version](https://img.shields.io/badge/Version-0.3.0-1F8A4C?style=flat-square) ![React](https://img.shields.io/badge/React-19-149ECA?style=flat-square&logo=react&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6?style=flat-square&logo=typescript&logoColor=white) ![Tauri](https://img.shields.io/badge/Tauri-v2-24C8DB?style=flat-square&logo=tauri&logoColor=white) ![SQLite](https://img.shields.io/badge/SQLite-WAL_Local_First-003B57?style=flat-square&logo=sqlite&logoColor=white) ![PWA](https://img.shields.io/badge/PWA-Offline_Ready-1F8A4C?style=flat-square) ![Tests](https://img.shields.io/badge/Tests-178_passing_(22_suites)-1F8A4C?style=flat-square)
 
-# 🎯 Dart Scorer Pro
+# Dart Scorer Pro
 
-A high-contrast, offline-first **Dart Scorer & Training Terminal** shipped as a **native desktop application (Tauri v2 + SQLite)** and as a **Web/Android PWA**. Built for real dartboard ergonomics—combining a keyboard-first desktop terminal (`F11` fullscreen, `1–8` menu navigation, single-dart keyboard entry), an optional **second-monitor TV scoreboard**, thumb-friendly mobile keypads, and persistent local statistics.
-
----
-
-## 📖 Origin & How This Project Is Built (with Gravity AI)
-
-This project did not start as a throwaway prompt or a blank-slate "vibe coding" experiment. It grew out of a **self-developed C++/Qt desktop dart counter** built for real games at the oche, which was later consolidated with a **React/TypeScript** web version into one unified **Tauri v2 + SQLite** architecture.
-
-The overhaul, feature expansion, and ongoing refactoring are developed **with the help of Gravity AI** (Google Antigravity)—used deliberately as an engineering multiplier, not as an autopilot:
-
-- **Explicit Guardrails Instead of Ad-Hoc Prompting:** All architectural invariants live in [`ARCHITECTURE_AND_RULES.md`](ARCHITECTURE_AND_RULES.md)—enforcing strict separation between pure game engines and UI, a unified `PlatformBridge` (zero direct Tauri imports in UI components), minimal Tauri v2 capabilities, strict CSP, and Rust-side input/path validation.
-- **Human-Directed Architecture & Domain Rules:** Dart rules (PDC bust semantics, Double-In/Master-Out checkout logic, MPR without dead marks, training formats), UX layout at real viewing distance, security boundaries, and release decisions are specified and reviewed directly rather than accepted blindly.
-- **AI Where It Actually Adds Leverage:** Gravity AI accelerates implementation of isolated TypeScript rule engines, refactors, responsive desktop/mobile layout polish, synchronized EN/DE translations, and repetitive wiring (TV scoreboard payloads, settings sanitization, version bumps).
-- **Verified Code, Not "Looks Good Enough":** Every feature and fix is backed by isolated unit tests (**17 Vitest suites, 126 passing tests** plus Rust/SQLite storage tests), strict TypeScript checking (`npm run typecheck`), and dual-target production builds (`build` + `build:desktop`).
-
-The full architectural breakdown and development reflections are documented in [**ai-engineering-log — Case Study #02**](https://github.com/ChaotGamer13/ai-engineering-log).
+A high-contrast, offline-first **Dart Scorer & Training Terminal** shipped from a single codebase as a **native desktop application (Tauri v2 + SQLite)** and as a **Web / Android PWA**. Built for real dartboard ergonomics — combining a keyboard-first desktop terminal (`100dvh` no-scroll layout, `F11` fullscreen, customizable keybindings & USB numpad preset), a dedicated **second-monitor TV scoreboard**, thumb-friendly mobile keypads, tournaments & leagues, PNG match cards, and persistent local statistics.
 
 ---
 
-## ✨ Key Features
+## Dual-Target Architecture
 
-### 🎮 Match & Party Modes
+Dart Scorer Pro serves two runtime targets from one **React 19 + TypeScript (Strict) + Tailwind CSS v4 + Vite 6** codebase:
+
+- **Desktop App (Tauri v2 + Rust + SQLite):** Native app with bundled SQLite (`WAL` mode), rolling backups (`MAX_BACKUPS = 10`, `VACUUM INTO` relocation, `pre-restore` snapshots), persistent window geometry (`tauri-plugin-window-state`), a second-monitor TV scoreboard window (`/?view=scoreboard`), and signed auto-updates (`tauri-plugin-updater` + `tauri-plugin-process`).
+- **Web / Android PWA:** Offline-ready Progressive Web App (`vite-plugin-pwa`) using `localStorage` via `webBridge` (`MAX_WEB_MATCHES = 500`) and the Screen Wake Lock API — completely free of Tauri runtime code.
+
+All platform interactions go through `PlatformBridge` ([`src/platform/PlatformBridge.ts`](src/platform/PlatformBridge.ts)). UI components never import `@tauri-apps/*` directly. See [`ARCHITECTURE.md`](ARCHITECTURE.md) for the full system diagram and data flow, and [`ARCHITECTURE_AND_RULES.md`](ARCHITECTURE_AND_RULES.md) for binding engineering and security rules.
+
+---
+
+## Key Features (`v0.3.0`)
+
+### Match & Party Modes
 - **X01 (`101` – `701`):**
-  - **Formats:** Single Leg, Best of 3/5/7, plus **Sets & Legs** play with automatic starter rotation.
-  - **In / Out Rules:** Straight-In or Double-In; Straight-Out, Double-Out, or Master-Out.
-  - **Smart Checkout Solver:** Mode-aware 1-to-3-dart finish suggestions (`2–180`) with Double-In support.
-  - **X01 Training Bot:** Configurable target average (`Ø 25` – `Ø 110`), Double-In logic, safe setup leaves, and explicit bust events.
-- **Cricket:** Standard and Cut-Throat (`20`–`15` + `Bull`), accurate MPR (ignoring dead marks), plus a **Cricket Training Bot** (configurable target MPR).
+  - Single Leg, Best of 3/5/7, plus **Sets & Legs** play with automatic starter rotation.
+  - Straight-In or Double-In; Straight-Out, Double-Out, or Master-Out.
+  - Mode-aware 1-to-3-dart **Checkout Solver** (`2–180`) with Double-In support.
+  - **X01 Training Bot** with configurable target average, Double-In logic, setup leaves, and explicit bust events.
+- **Cricket:** Standard and Cut-Throat (`20`–`15` + `Bull`), accurate MPR (ignoring dead marks), plus a **Cricket Training Bot**.
 - **Around the Clock:** `All`, `Singles`, `Doubles`, `Triples`, and optional Fast-Track mode.
 - **Shanghai:** `1–7 (Classic)` and `15–20 (High)` with instant Shanghai win detection.
 - **Killer:** `3–6` players, configurable lives (`3` / `5`), random or manual unique target numbers.
 - **Halve-It:** Fixed target progression (`20 → 16 → D → 14 → T → 12 → BULL`).
 
-### 🏋️ Solo Training Modes
-- **Checkout Trainer:** Configurable score ranges (`41–80`, `61–120`, Pro, Custom `2–170`), `3` or `6` darts, Double/Master-Out, configurable hint mode, streak & quote tracking.
-- **Bob's 27:** Classic `D1–D20 + Bull` progression with `0–3` quick-select or single-dart keypad mode and optional continue-below-zero toggle.
-- **JDC Challenge:** Full 3-phase JDC routine (Shanghai, Doubles, Shanghai) with grading and history chart (last 20 runs).
-- **Custom Segment Practice:** Repeat any `S1–S20`, `D1–D20`, `T1–T20`, `25`, or `DBull` with preset (`30`/`50`/`100`) or custom (`9–300`) dart limits, optional neighbor-single partial-hit tracking, live segment distribution bar, and per-target personal bests.
+### Solo Training Modes
+- **Checkout Trainer:** Configurable score ranges, `3` or `6` darts, Double/Master-Out, hint toggle, streak & quote tracking.
+- **Bob's 27:** Classic `D1–D20 + Bull` progression with quick-select or single-dart keypad mode and optional continue-below-zero toggle.
+- **JDC Challenge:** Full 3-phase JDC routine (Shanghai, Doubles, Shanghai) with grading and run history chart.
+- **Custom Segment Practice:** Repeat any `S1–S20`, `D1–D20`, `T1–T20`, `25`, or `DBull` with preset or custom dart limits, optional neighbor-single partial-hit tracking, live segment distribution bar, and per-target personal bests.
 
-### ⌨️ Dual Input, TV Scoreboard & Keyboard-First Desktop UX
-- **Single-Dart Keypad:** Segment entry (`Single`, `Double`, `Triple`, `Bull`, `Miss`) with Triple-Bull lock—**fully keyboard-driven** (`S`/`D`/`T` + `0–9` + `Enter`, e.g., `T` `2` `0` `Enter` → `T20`).
-- **3-Dart Visit Input (`0–180`):** Fast total-score entry with validation against impossible scores (including Double-In) and direct checkout dart selection.
-- **Multi-Step Undo:** Snapshot-based Undo reverting throws, busts, and leg/round transitions cleanly.
-- **Second-Monitor TV Scoreboard (Desktop):** Dedicated live window synchronized via `PlatformBridge` for X01, Cricket, ATC, Shanghai, Killer, Halve-It, Checkout Trainer, Bob's 27, JDC Challenge, and Custom Segment Practice.
-- **Desktop Keyboard Shortcuts:**
-  - `1–8`: Open main menu items directly · `Enter`: Resume active match
-  - `F11`: Toggle native fullscreen · `Esc`: Back / close modal
-  - `S` / `D` / `T` / `B` / `M`: Multipliers, Bull, and Miss (Single-dart mode)
-  - `0–9` + `Enter`: Segment number (Single-dart) or visit total (`0–180`)
-  - `Ctrl + Z`: Undo last action
+### Tournament & League System
+- **Knockout Tournament (`4`–`16` players):** Automatic bracket generation (`4`, `8`, or `16` slots) with byes, X01 config, live round tracking (`Round of 16` → `Final`), and TV scoreboard integration.
+- **Round-Robin League (`3`–`6` players):** Fair circle-method scheduling with optional double round-robin, automatic standings (`Pts`, `W`/`L`, `Legs`, `Diff`), and TV scoreboard support.
 
-### 💾 SQLite Storage, Backups & Cross-Platform Support
-- **Local-First in `Documents/DartScorerPro/`:** Profiles, settings, and matches are stored in a bundled **SQLite database (`dart-scorer.db`)** in `WAL` mode—no cloud required, survives updates and reinstalls.
-- **Customizable Storage Directory & Auto-Backups:** Move storage safely (`VACUUM INTO`), automatic rolling daily backups (last `10` retained), and 1-click restore with pre-restore safety snapshots.
-- **Auto-Save & Match Resume:** In-progress matches are saved on every turn and survive restarts.
-- **Bilingual UI (EN / DE) & Themes:** Full English/German localization, Matte Anthracite Dark Mode and high-contrast Sisal Light Mode, `tabular-nums`, and modal focus trapping.
-- **Web/Android PWA:** Dual-target build with `vite-plugin-pwa`, Screen Wake Lock API, and `localStorage` adapter (`webBridge`).
-- **Desktop Auto-Updater:** Non-blocking update check on Desktop startup via Tauri v2 updater plugin.
+### Controls, TV Scoreboard & UX
+- **Dual Input Modes:** Single-dart keypad (`Single`, `Double`, `Triple`, `Bull`, `Miss` with Triple-Bull lock) and fast 3-dart visit total keypad (`0–180`) with impossible-score validation.
+- **Multi-Step Undo / Redo:** Snapshot-based Undo & Redo (`MAX_UNDO_HISTORY = 150`) reverting throws, busts, and round/leg transitions cleanly.
+- **Customizable Keyboard Shortcuts:** Rebindable actions (`single`, `double`, `triple`, `bull`, `miss`, `undo`, `redo`) with a built-in **USB Numpad Preset** (`+` Double, `*` Triple, `-` Undo). Default keys: `S`/`D`/`T`/`B`/`M`, `0–9` + `Enter`, `Ctrl+Z` (Undo), `Ctrl+Y` (Redo), `F11` (Fullscreen), `Esc` (Back / close modal).
+- **Second-Monitor TV Scoreboard (Desktop):** Dedicated live window (`/?view=scoreboard`) synchronized via `PlatformBridge` events with runtime payload validation (`validateScoreboardState`).
+- **PNG Match Card Export:** Shareable canvas-rendered match summary cards (`matchCard.ts` / `matchCardCanvas.ts`) exported as PNG via `PlatformBridge.exportImage`.
+- **Player Profiles & Avatars:** Custom nicknames, avatar icons, accent colors, detailed statistics, average charts, double breakdown, and dartboard heatmaps.
+- **Bilingual UI (EN / DE) & Themes:** Synchronized English (default) and German translations, Matte Obsidian Dark Mode and high-contrast Sisal Light Mode, `tabular-nums`, and synthesized Web Audio API feedback (no external copyrighted audio files).
 
 ---
 
-## 🛠️ Tech Stack
+## Tech Stack
 
 | Layer | Technology |
 | :--- | :--- |
 | **Frontend** | React 19 + TypeScript (Strict Mode) + Tailwind CSS v4 |
 | **Desktop Shell** | **Tauri v2** (Rust, minimal capabilities, strict CSP) |
-| **Database (Desktop)** | **SQLite** via `rusqlite` (bundled, WAL, `VACUUM INTO` backups) |
+| **Database (Desktop)** | **SQLite** via `rusqlite` (bundled, `WAL`, `VACUUM INTO` backups) |
 | **Build Tool** | Vite 6 (Dual-target: Web/PWA & `--mode desktop`) |
-| **Audio** | Native Web Audio API (Synthesizer) |
-| **Testing** | Vitest (`17` test files, `126` unit tests) + Rust/SQLite tests |
+| **Audio** | Native Web Audio API (synthesized tones) |
+| **Testing** | Vitest (`22` test files, `178` unit tests) + Rust/SQLite tests |
 | **Persistence (Web)** | Browser `localStorage` + JSON Export/Import |
 
 ---
 
-## 🚀 Getting Started
+## Getting Started
 
 ### Prerequisites
 - **Node.js** `>= 20.x` and **npm**
@@ -95,44 +84,69 @@ npm run desktop:dev    # Launch native Tauri v2 desktop app in dev mode
 
 ### Verification & Production Builds
 ```bash
-npm run typecheck      # Strict TypeScript check
-npm test               # Run unit tests (Vitest)
+npm run typecheck      # Strict TypeScript check (tsc --noEmit)
+npm test               # Run Vitest unit tests (22 suites, 178 tests)
 npm run build          # Build Web & offline PWA bundle into dist/
 npm run build:desktop  # Build desktop frontend without Service Worker
-npm run desktop:build  # Build native desktop installer (.msi / .exe)
+npm run desktop:build  # Build native Tauri v2 desktop installer
+cargo test --manifest-path src-tauri/Cargo.toml
 ```
 
 ---
 
-## 📁 Project Structure
+## Project Structure
 
 ```text
 dart-scorer/
-├── ARCHITECTURE_AND_RULES.md # Binding guardrails (platform split, CSP, engines, tests)
-├── public/                   # Web manifest icons (192x192, 512x512, maskable, svg)
+├── .github/
+│   ├── pull_request_template.md    # PR checklist with mandatory docs review gate
+│   └── workflows/release.yml       # Tag-triggered (v*) signed Windows release pipeline
+├── public/                         # PWA manifest icons
 ├── src/
-│   ├── components/           # Keypads (Single & Visit), Scoreboards, Modals, Charts
-│   │   └── ui/               # ErrorBoundary, BaseModal, ScreenHeader, ToggleSwitch, DartSlotBar
-│   ├── context/              # SettingsContext (Theme, audio, language, input mode, scaling)
-│   ├── hooks/                # useProfiles, useX01Game, useCricketGame, useI18n, usePlatform, ...
-│   ├── i18n/                 # Synchronized EN / DE translations
-│   ├── lib/                  # Pure TS engines (x01, cricket, bots, checkout, training modes, storage)
-│   │   └── __tests__/        # Vitest unit tests (17 suites, 126 tests)
-│   ├── platform/             # PlatformBridge, tauriBridge (Desktop/SQLite), webBridge (Web/PWA)
-│   └── screens/              # MainMenu, Setup, Match & Training screens, Scoreboard, Stats, Settings
+│   ├── components/                 # Keypads, scoreboards, charts, heatmap, modals
+│   │   └── ui/                     # BaseModal, DartSlotBar, ErrorBoundary, PlayerAvatar, ...
+│   ├── context/                    # SettingsContext
+│   ├── hooks/                      # Game, profile, i18n, platform, wake-lock & undo hooks
+│   ├── i18n/                       # Synchronized EN / DE translations
+│   ├── lib/                        # Pure TS engines (match, training, tournament, stats, audio)
+│   │   └── __tests__/              # Vitest unit tests (22 suites, 178 tests)
+│   ├── platform/                   # PlatformBridge, tauriBridge, webBridge, runtime
+│   └── screens/                    # 18 screens (menus, setup, match, training, stats, TV)
 ├── src-tauri/
-│   ├── capabilities/         # Minimal Tauri v2 permissions
-│   ├── icons/                # Generated desktop app icons (.ico, .icns, PNG)
+│   ├── capabilities/               # Minimal Tauri v2 permissions (default & main-window)
+│   ├── icons/                      # Desktop & mobile app icons
 │   ├── src/
-│   │   ├── main.rs           # Typed IPC commands
-│   │   └── storage.rs        # SQLite manager, migrations, auto-backups & restore
-│   └── tauri.conf.json       # Window config, strict CSP & bundle settings
-├── package.json
-└── vite.config.ts
+│   │   ├── main.rs                 # Typed IPC commands & plugins
+│   │   └── storage.rs              # SQLite WAL manager, limits, backups & restore
+│   ├── Cargo.toml                  # Rust dependencies (v0.3.0)
+│   └── tauri.conf.json             # Window config, strict CSP & updater config
+├── ARCHITECTURE.md                 # System architecture, data flow & contributor guide
+├── ARCHITECTURE_AND_RULES.md       # Binding guardrails, security limits & mandatory checks
+├── CODE_OF_CONDUCT.md              # Contributor Covenant v2.1 (English)
+├── DOCS_REVIEW_CHECKLIST.md        # Recurring release/milestone documentation gate
+├── ROADMAP.md                      # Project roadmap
+├── package.json                    # Scripts & dependencies (v0.3.0)
+└── vite.config.ts                  # Dual-target Vite configuration
 ```
 
 ---
 
-## 📜 License
+## Documentation & Governance
 
-MIT License.
+- **[`ARCHITECTURE.md`](ARCHITECTURE.md):** System overview, folder structure, data flow, SQLite vs. `localStorage` persistence, TV scoreboard sync, and CI/release pipeline.
+- **[`ARCHITECTURE_AND_RULES.md`](ARCHITECTURE_AND_RULES.md):** Binding architectural invariants, Tauri security boundaries (capabilities & CSP), engine rules, and required checks.
+- **[`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md):** Community standards (Contributor Covenant v2.1).
+- **[`DOCS_REVIEW_CHECKLIST.md`](DOCS_REVIEW_CHECKLIST.md):** Mandatory documentation review checklist before merging milestones or releases.
+- **[`ROADMAP.md`](ROADMAP.md):** Planned features and release milestones.
+
+---
+
+## Origin & AI-Assisted Engineering
+
+This project grew out of a self-developed C++/Qt desktop dart counter consolidated with a React/TypeScript web app into one unified **Tauri v2 + SQLite** architecture. Ongoing development uses Gravity AI deliberately under explicit guardrails ([`ARCHITECTURE_AND_RULES.md`](ARCHITECTURE_AND_RULES.md)), human-directed domain rules and security reviews, and automated verification (`npm run typecheck`, `npm test`, dual-target builds, and Rust/SQLite tests).
+
+---
+
+## License
+
+MIT License — see [`LICENSE`](LICENSE).

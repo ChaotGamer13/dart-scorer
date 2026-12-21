@@ -2,7 +2,7 @@
 
 Verbindliche technische Leitplanken für den Projektstand **`v0.3.0`** (insbesondere für KI-Agenten und neue Mitwirkende).
 
-> **Verwandte Dokumente:** Siehe [`ARCHITECTURE.md`](ARCHITECTURE.md) für die Architektur-Übersicht und den Datenfluss, [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) für den Verhaltenskodex, [`ROADMAP.md`](ROADMAP.md) für geplante Milestones und [`README.md`](README.md) für den Schnellstart.
+> **Verwandte Dokumente:** Siehe [`ARCHITECTURE.md`](ARCHITECTURE.md) für die Architektur-Übersicht und den Datenfluss, [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) für den Verhaltenskodex, [`DOCS_REVIEW_CHECKLIST.md`](DOCS_REVIEW_CHECKLIST.md) für das verbindliche Release-/Milestone-Doku-Gate, [`ROADMAP.md`](ROADMAP.md) für geplante Milestones und [`README.md`](README.md) für den Schnellstart.
 
 ---
 
@@ -118,7 +118,7 @@ Dart Scorer Pro liefert aus **einer** React 19 / TypeScript (Strict) / Tailwind 
 
 ### Versionierung & Dokumentationspflege
 - **Versionierung:** Bei Versions-Updates immer [`package.json`](package.json), [`src-tauri/tauri.conf.json`](src-tauri/tauri.conf.json) und [`src-tauri/Cargo.toml`](src-tauri/Cargo.toml) synchron anpassen.
-- **Wiederkehrende Doku-Pflege:** Bei jedem Milestone-/Release-Abschluss müssen [`ARCHITECTURE.md`](ARCHITECTURE.md), [`ARCHITECTURE_AND_RULES.md`](ARCHITECTURE_AND_RULES.md), [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) und [`ROADMAP.md`](ROADMAP.md) aktiv gegengeprüft und bei strukturellen, sicherheitsrelevanten oder organisatorischen Änderungen aktualisiert werden (inkl. Revisionshistorie).
+- **Wiederkehrende Doku-Pflege (Release-Gate):** Vor jedem Milestone-/Release-Merge muss [`DOCS_REVIEW_CHECKLIST.md`](DOCS_REVIEW_CHECKLIST.md) vollständig abgehakt werden (verankert in [`.github/pull_request_template.md`](.github/pull_request_template.md)). Dabei werden [`README.md`](README.md), [`ARCHITECTURE.md`](ARCHITECTURE.md), [`ARCHITECTURE_AND_RULES.md`](ARCHITECTURE_AND_RULES.md), [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) und [`ROADMAP.md`](ROADMAP.md) aktiv gegen die Codebasis geprüft und bei Änderungen aktualisiert (inkl. Revisionshistorie).
 
 ---
 
