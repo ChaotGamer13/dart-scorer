@@ -524,7 +524,7 @@ dependencies = [
 
 [[package]]
 name = "dart-scorer-pro"
-version = "0.6.0-1"
+version = "0.6.0"
 dependencies = [
  "chrono",
  "dirs 5.0.1",

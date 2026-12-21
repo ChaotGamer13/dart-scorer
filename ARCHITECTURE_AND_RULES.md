@@ -1,6 +1,6 @@
 # ARCHITECTURE & RULES (Dart Scorer Pro)
 
-Verbindliche technische Leitplanken für den Projektstand **`v0.5.0`** (insbesondere für KI-Agenten und neue Mitwirkende).
+Verbindliche technische Leitplanken für den Projektstand **`v0.6.0`** (insbesondere für KI-Agenten und neue Mitwirkende).
 
 > **Verwandte Dokumente:** Siehe [`ARCHITECTURE.md`](ARCHITECTURE.md) für die Architektur-Übersicht und den Datenfluss, [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) für den Verhaltenskodex, [`DOCS_REVIEW_CHECKLIST.md`](DOCS_REVIEW_CHECKLIST.md) für das verbindliche Release-/Milestone-Doku-Gate, [`ROADMAP.md`](ROADMAP.md) für geplante Milestones und [`README.md`](README.md) für den Schnellstart.
 
@@ -44,7 +44,7 @@ Dart Scorer Pro liefert aus **einer** React 19 / TypeScript (Strict) / Tailwind 
   - Die beiden GitHub-Hosts in `connect-src` dienen ausschließlich dem signierten `tauri-plugin-updater` (`latest.json` und Release-Artefakte).
   - Niemals auf `null` setzen; niemals `'unsafe-eval'` oder `'unsafe-inline'` in `script-src` erlauben.
 - **Rust-Validierung** ([`src-tauri/src/storage.rs`](src-tauri/src/storage.rs) & [`src-tauri/src/main.rs`](src-tauri/src/main.rs)):
-  - Bestehende Limits (`MAX_PLAYERS = 200`, `MAX_PLAYER_NAME_LEN = 50`, `MAX_PLAYERS_JSON_BYTES = 2 MB`, `MAX_SETTINGS_JSON_BYTES = 64 KB`, `MAX_MATCH_JSON_BYTES = 256 KB`, `MAX_ACTIVE_MATCH_JSON_BYTES = 2 MB`, `MAX_PLAYED_AT_LEN = 40`, `MAX_FILENAME_LEN = 100`, `MAX_BACKUPS = 10`), `mode`-Allowlist (`"x01" | "cricket"`), `is_safe_filename` / `is_safe_prefix` / `is_safe_export_name`, `canonicalize()` + `starts_with()` gegen Symlinks/Path-Traversal, `PRAGMA integrity_check;` (`verify_integrity`) beim Öffnen und beim Read-Only-Backup-Check, idempotente Schema-Migrationen (`CURRENT_SCHEMA_VERSION = 3`, `v0.1` → `v0.2` → `v0.3`) sowie `pre-restore`-Snapshots dürfen nicht entfernt werden.
+  - Bestehende Limits (`MAX_PLAYERS = 200`, `MAX_PLAYER_NAME_LEN = 50`, `MAX_PLAYERS_JSON_BYTES = 2 MB`, `MAX_SETTINGS_JSON_BYTES = 64 KB`, `MAX_MATCH_JSON_BYTES = 256 KB`, `MAX_ACTIVE_MATCH_JSON_BYTES = 2 MB`, `MAX_PLAYED_AT_LEN = 40`, `MAX_FILENAME_LEN = 100`, `MAX_BACKUPS = 10`, `MAX_COMPETITION_ID_LEN = 64`, `MAX_COMPETITION_TITLE_LEN = 80`, `MAX_COMPETITION_PAYLOAD_BYTES = 1 MB`, `MAX_COMPETITIONS_LIST = 200`), `mode`-Allowlist (`"x01" | "cricket"`), `competitions`-Allowlists (`type`: `"tournament" | "league"`, `status`: `"active" | "completed"`), `is_safe_filename` / `is_safe_prefix` / `is_safe_export_name` / `is_safe_export_name_ext`, PNG-Magic-Byte-Prüfung in `save_png_file` (`MAX_PNG_BYTES = 10 MB`), `canonicalize()` + `starts_with()` gegen Symlinks/Path-Traversal, `PRAGMA integrity_check;` (`verify_integrity`) beim Öffnen und beim Read-Only-Backup-Check, idempotente Schema-Migrationen (`CURRENT_SCHEMA_VERSION = 4`, `v0.1` → `v0.2` → `v0.3` → `v4` mit Tabelle `competitions`) sowie `pre-restore`-Snapshots dürfen nicht entfernt werden.
 
 ---
 
@@ -77,11 +77,11 @@ Dart Scorer Pro liefert aus **einer** React 19 / TypeScript (Strict) / Tailwind 
 ### Reine TypeScript-Engines (`src/lib/`, ohne React-/DOM-Abhängigkeiten)
 - **Match- & Party-Modi:** `x01Engine.ts`, `checkout.ts`, `botEngine.ts`, `cricketEngine.ts`, `cricketBotEngine.ts`, `visitHistory.ts`, `aroundTheClockEngine.ts`, `shanghaiEngine.ts`, `killerEngine.ts`, `halveItEngine.ts`
 - **Solo-Training:** `checkoutTrainerEngine.ts`, `bobs27Engine.ts`, `jdcChallengeEngine.ts`, `customSegmentEngine.ts`
-- **Turnier & Liga:** `tournamentEngine.ts`, `leagueEngine.ts`, `playerOrder.ts`
-- **Statistik & Export:** `statsEngine.ts`, `dartboardStats.ts`, `dartboardGeometry.ts`, `matchCard.ts`, `matchCardCanvas.ts` *(Canvas-Rendering für PNG-Export)*
-- **UX, Audio & System:** `constants.ts`, `keybindings.ts`, `playerProfileMeta.ts`, `scoreboard.ts`, `sounds.ts`, `storage.ts`
+- **Turnier & Liga:** `tournamentEngine.ts`, `leagueEngine.ts`, `competitions.ts`, `playerOrder.ts`
+- **Statistik & Export:** `statsEngine.ts`, `dartboardStats.ts`, `dartboardGeometry.ts`, `matchCard.ts`, `matchCardCanvas.ts`, `competitionCard.ts`, `competitionCardCanvas.ts` *(Canvas-Rendering für PNG-Export)*
+- **UX, Audio & System:** `constants.ts`, `keybindings.ts`, `playerProfileMeta.ts`, `scoreboard.ts`, `sounds.ts`, `storage.ts`, `version.ts`
 
-### Tests (Stand `v0.5.0`: 26 Vitest-Suiten / 213 Unit-Tests, 4 Playwright-E2E-Specs & 9 Rust/SQLite-Tests)
+### Tests (Stand `v0.6.0`: 29 Vitest-Suiten / 240 Unit-Tests, 4 Playwright-E2E-Specs & 10 Rust/SQLite-Tests)
 - **Frontend (`src/lib/__tests__/`):**
   1. `aroundTheClockEngine.test.ts` (5 Tests)
   2. `bobs27Engine.test.ts` (7 Tests)
@@ -109,9 +109,12 @@ Dart Scorer Pro liefert aus **einer** React 19 / TypeScript (Strict) / Tailwind 
   24. `updater.test.ts` (2 Tests)
   25. `visitHistory.test.ts` (10 Tests)
   26. `x01Handicap.test.ts` (10 Tests)
+  27. `competitions.test.ts` (3 Tests)
+  28. `competitionCard.test.ts` (4 Tests)
+  29. `version.test.ts` (3 Tests)
 - **Playwright E2E (`e2e/`, Web/PWA Target, isoliert via [`vitest.config.ts`](vitest.config.ts)):**
   - `x01-undo-redo.spec.ts`, `cricket.spec.ts`, `match-resume.spec.ts`, `profiles-settings.spec.ts` (Konfiguration in [`playwright.config.ts`](playwright.config.ts)).
-- **Rust / SQLite:** 9 `#[cfg(test)]`-Tests in [`src-tauri/src/storage.rs`](src-tauri/src/storage.rs) (inkl. Fresh Install `v0.3`, Migration `v0.1 → v0.3`, `v0.2 → v0.3`, Idempotenz & `PRAGMA integrity_check`-Korruptionserkennung).
+- **Rust / SQLite:** 10 `#[cfg(test)]`-Tests in [`src-tauri/src/storage.rs`](src-tauri/src/storage.rs) (inkl. Fresh Install `v4`, Migration `v0.1 → v4`, `v0.2 → v4`, `v0.5.0 (v3) → v4` mit `competitions`-Tabelle, Idempotenz & `PRAGMA integrity_check`-Korruptionserkennung).
 
 ### Pflicht-Checks vor Abschluss einer Änderung
 - `npm run typecheck`
@@ -133,6 +136,7 @@ Dart Scorer Pro liefert aus **einer** React 19 / TypeScript (Strict) / Tailwind 
 
 | Version | Datum | Änderung |
 | :--- | :--- | :--- |
+| `v0.6.0` | 2026-12-21 | Release-Vorbereitung `v0.6.0`: Pro-K.O.-Turniere (X01/Cricket, 2v2, Sets & Legs, Custom Final-Distanz, Seeding, Platz 3 & Podium), erweiterte Ligen (3–16 Spieler, Hin-/Rückrunde, Circle-Method-Byes, H2H-Tiebreaker), SQLite-Schema `v4` (`competitions`) & Archiv/Fortsetzen über `PlatformBridge`, TV-Scoreboard Broadcast/„Next Up“-Modus, Offline `1600×900` Broadcast-PNG-Export inkl. `save_png_file`, Version-Sync (`scripts/sync-version.mjs`) sowie 29 Vitest-Suiten (240 Unit-Tests) & 10 Rust-Tests. |
 | `v0.5.0` | 2026-12-21 | Release-Vorbereitung `v0.5.0`: X01-Handicap (`101–1001`), 2v2-Team-Modus für X01 & Cricket (`A1 → B1 → A2 → B2`), Aufnahme-Verlauf & 1-Runden-Direktkorrektur (`visitHistory.ts`), interaktives SVG-Dartboard (`dartboardGeometry.ts`, `InteractiveDartboard.tsx`, Touch-Zoom-Lupe) sowie 26 Vitest-Suiten (213 Unit-Tests). |
 | `v0.4.0` | 2026-12-21 | Release-Vorbereitung `v0.4.0`: SQLite-Integritätsprüfung (`PRAGMA integrity_check`) & `v0.1→v0.2→v0.3`-Migrationen (9 Rust-Tests), Playwright-E2E-Smoke-Tests (4 Specs), GitHub Actions CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) & automatisierte Release Notes ([`.github/release.yml`](.github/release.yml)). |
 | `v0.3.0` | 2026-12-21 | Synchronisation auf den echten Codebasis-Stand von `v0.3.0`: Dual-Target-Architektur, vollständiger `PlatformBridge`-Vertrag, beide Capability-Dateien (`default.json` & `main-window.json`), aktuelle CSP inkl. Updater-Hosts, alle 18 Screens, No-Scroll-Layout (`100dvh`), Multi-Step-Undo/Redo, Zweitmonitor-TV-Scoreboard-Sync, i18n EN/DE, Web-Audio-Synthesizer sowie alle 22 Vitest-Testsuites (178 Tests). |

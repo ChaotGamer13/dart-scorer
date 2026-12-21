@@ -1,6 +1,6 @@
 # Architecture — Dart Scorer Pro
 
-Overview of the **`v0.5.0`** system architecture for external developers and contributors.
+Overview of the **`v0.6.0`** system architecture for external developers and contributors.
 For binding engineering guardrails, security limits, and mandatory checks, see [`ARCHITECTURE_AND_RULES.md`](ARCHITECTURE_AND_RULES.md). For community guidelines, see [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md).
 
 > **Maintenance Note:** Keep this document synchronized with [`ROADMAP.md`](ROADMAP.md) and [`ARCHITECTURE_AND_RULES.md`](ARCHITECTURE_AND_RULES.md) at every milestone and release.
@@ -46,7 +46,7 @@ flowchart TD
 
 ---
 
-## 3. Repository Structure (`v0.5.0`)
+## 3. Repository Structure (`v0.6.0`)
 
 ```text
 dart-scorer/
@@ -58,7 +58,9 @@ dart-scorer/
 │       └── release.yml                 # Tag-triggered (v*) Windows release, signing & notes
 ├── e2e/                                # Playwright E2E smoke tests (4 specs, Web/PWA)
 ├── public/                             # PWA manifest icons (192px, 512px, maskable, SVG)
-├── scripts/sync-github-roadmap.ps1     # Helper script to sync roadmap items with GitHub
+├── scripts/
+│   ├── sync-github-roadmap.ps1         # Helper script to sync roadmap items with GitHub
+│   └── sync-version.mjs                # SemVer sync across package.json, tauri.conf.json, Cargo.toml
 ├── src/
 │   ├── components/                     # Keypads, scoreboards, charts, heatmap, modals
 │   │   └── ui/                         # BaseModal, DartSlotBar, ErrorBoundary, PlayerAvatar, ...
@@ -66,7 +68,7 @@ dart-scorer/
 │   ├── hooks/                          # Game, profile, i18n, platform, wake-lock & undo hooks
 │   ├── i18n/                           # Synchronized EN / DE dictionaries (default: EN)
 │   ├── lib/                            # Pure TS rule engines & helpers
-│   │   └── __tests__/                  # 26 Vitest test suites (213 passing tests)
+│   │   └── __tests__/                  # 29 Vitest test suites (240 passing tests)
 │   ├── platform/                       # PlatformBridge, index, runtime, tauriBridge, webBridge
 │   ├── screens/                        # 18 screens (menus, setup, match, training, stats, TV)
 │   ├── App.tsx                         # Root navigation & active match/tournament orchestration
@@ -88,7 +90,7 @@ dart-scorer/
 ├── CODE_OF_CONDUCT.md                  # Contributor Covenant v2.1 (English)
 ├── README.md                           # Project overview & quickstart
 ├── ROADMAP.md                          # Milestone roadmap
-├── package.json                        # Scripts & dependencies (v0.5.0)
+├── package.json                        # Scripts & dependencies (v0.6.0)
 ├── playwright.config.ts                # Playwright E2E configuration (1280×800, Web/PWA)
 ├── vite.config.ts                      # Dual-target Vite config (PWA vs. --mode desktop)
 └── vitest.config.ts                    # Isolated Vitest config (excludes e2e/)
@@ -102,9 +104,9 @@ dart-scorer/
 | :--- | :--- |
 | **Match & Party Modes** | `x01Engine.ts`, `checkout.ts`, `botEngine.ts`, `cricketEngine.ts`, `cricketBotEngine.ts`, `visitHistory.ts`, `aroundTheClockEngine.ts`, `shanghaiEngine.ts`, `killerEngine.ts`, `halveItEngine.ts` |
 | **Solo Training** | `checkoutTrainerEngine.ts`, `bobs27Engine.ts`, `jdcChallengeEngine.ts`, `customSegmentEngine.ts` |
-| **Tournament & League** | `tournamentEngine.ts`, `leagueEngine.ts`, `playerOrder.ts` |
-| **Stats & Export** | `statsEngine.ts`, `dartboardStats.ts`, `dartboardGeometry.ts`, `matchCard.ts`, `matchCardCanvas.ts` |
-| **Audio, UX & System** | `constants.ts`, `keybindings.ts`, `playerProfileMeta.ts`, `scoreboard.ts`, `sounds.ts`, `storage.ts` |
+| **Tournament & League** | `tournamentEngine.ts`, `leagueEngine.ts`, `competitions.ts`, `playerOrder.ts` |
+| **Stats & Export** | `statsEngine.ts`, `dartboardStats.ts`, `dartboardGeometry.ts`, `matchCard.ts`, `matchCardCanvas.ts`, `competitionCard.ts`, `competitionCardCanvas.ts` |
+| **Audio, UX & System** | `constants.ts`, `keybindings.ts`, `playerProfileMeta.ts`, `scoreboard.ts`, `sounds.ts`, `storage.ts`, `version.ts` |
 
 - **Multi-Step Undo/Redo:** Engines maintain immutable snapshot stacks capped at `MAX_UNDO_HISTORY = 150` ([`src/lib/constants.ts`](src/lib/constants.ts)) alongside `redoStack` arrays, cleared automatically whenever a new action is recorded.
 - **Audio Synthesis:** [`src/lib/sounds.ts`](src/lib/sounds.ts) generates low-latency feedback (`click`, `hit`, `bust`, `win`) using the native Web Audio API with no external copyrighted audio assets.
@@ -121,7 +123,7 @@ dart-scorer/
 | **Match History Limit** | SQLite table queried with `limit` (default `100`) | Capped at `MAX_WEB_MATCHES = 500` |
 | **Backups & Restore** | Daily rolling backups in `backups/` (`MAX_BACKUPS = 10`), manual backup & restore with `pre-restore` snapshot | Manual JSON backup export/import |
 | **Validation** | Shared TS sanitizers in [`src/lib/storage.ts`](src/lib/storage.ts) **plus** strict Rust limits & path checks in [`src-tauri/src/storage.rs`](src-tauri/src/storage.rs) | Shared TS sanitizers in [`src/lib/storage.ts`](src/lib/storage.ts) |
-| **Image Export** | Native WebView download link (`Blob` → PNG) | Browser download link (`Blob` → PNG) |
+| **Image Export** | Native Windows Save As dialog via `save_png_file` (`PlatformBridge.savePngImage`) with path toast | Browser Blob download link (`URL.createObjectURL`) |
 
 ---
 
@@ -163,7 +165,7 @@ On Web/PWA, `webBridge.supportsScoreboard` is `false` and all scoreboard methods
 ### Local Commands
 ```bash
 npm run typecheck      # Strict TypeScript check (tsc --noEmit)
-npm test               # Run all 26 Vitest suites (213 unit tests)
+npm test               # Run all 29 Vitest suites (240 unit tests)
 npm run build          # Build Web & offline PWA bundle into dist/
 npm run build:desktop  # Build desktop frontend without Service Worker
 npm run desktop:dev    # Start native Tauri v2 desktop app in dev mode
@@ -190,6 +192,7 @@ cargo check --manifest-path src-tauri/Cargo.toml
 
 | Version | Date | Change |
 | :--- | :--- | :--- |
+| `v0.6.0` | 2026-12-21 | Release `v0.6.0`: Pro K.O. tournaments (X01/Cricket, 2v2, Sets & Legs, custom final distance, seeding, 3rd place match, podium), extended leagues (3–16 players, double round-robin, Circle-Method byes, H2H tiebreaker chain), SQLite `competitions` table (`v4` migration) & archive/resume via `PlatformBridge`, TV scoreboard Broadcast & „Next Up“ mode, offline `1600×900` Canvas PNG export + native `save_png_file`, SemVer sync script (`scripts/sync-version.mjs`), and updated test metrics (29 Vitest suites / 240 unit tests, 10 Rust tests, 4 Playwright E2E specs). |
 | `v0.5.0` | 2026-12-21 | Updated to `v0.5.0`: added X01 Handicap (`101–1001`), 2v2 Teams mode for X01 & Cricket (`A1 → B1 → A2 → B2`), Visit History & 1-round correction (`visitHistory.ts`), Interactive SVG Dartboard input mode (`dartboardGeometry.ts`, `InteractiveDartboard.tsx`), and updated test metrics (26 Vitest suites / 213 unit tests, 4 Playwright E2E specs). |
 | `v0.4.0` | 2026-12-21 | Updated to `v0.4.0`: added Playwright E2E suite (`e2e/`), SQLite integrity/migration verification, `.github/workflows/ci.yml`, `.github/release.yml`, and automated release notes step in `.github/workflows/release.yml`. |
 | `v0.3.0` | 2026-12-21 | Expanded contributor architecture guide with data flow, SQLite vs. `localStorage` comparison, TV scoreboard sequence diagram, capability split, and release pipeline details; cross-linked `ARCHITECTURE_AND_RULES.md`, `CODE_OF_CONDUCT.md`, and `ROADMAP.md`. |

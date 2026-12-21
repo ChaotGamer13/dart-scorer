@@ -1,4 +1,4 @@
-[![CI](https://github.com/ChaotGamer13/dart-scorer/actions/workflows/ci.yml/badge.svg)](https://github.com/ChaotGamer13/dart-scorer/actions/workflows/ci.yml) ![Version](https://img.shields.io/badge/Version-0.5.0-1F8A4C?style=flat-square) ![React](https://img.shields.io/badge/React-19-149ECA?style=flat-square&logo=react&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6?style=flat-square&logo=typescript&logoColor=white) ![Tauri](https://img.shields.io/badge/Tauri-v2-24C8DB?style=flat-square&logo=tauri&logoColor=white) ![SQLite](https://img.shields.io/badge/SQLite-WAL_Local_First-003B57?style=flat-square&logo=sqlite&logoColor=white) ![PWA](https://img.shields.io/badge/PWA-Offline_Ready-1F8A4C?style=flat-square) ![Tests](https://img.shields.io/badge/Tests-213_unit_+_4_E2E-1F8A4C?style=flat-square)
+[![CI](https://github.com/ChaotGamer13/dart-scorer/actions/workflows/ci.yml/badge.svg)](https://github.com/ChaotGamer13/dart-scorer/actions/workflows/ci.yml) ![Version](https://img.shields.io/badge/Version-0.6.0-1F8A4C?style=flat-square) ![React](https://img.shields.io/badge/React-19-149ECA?style=flat-square&logo=react&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6?style=flat-square&logo=typescript&logoColor=white) ![Tauri](https://img.shields.io/badge/Tauri-v2-24C8DB?style=flat-square&logo=tauri&logoColor=white) ![SQLite](https://img.shields.io/badge/SQLite-WAL_Local_First-003B57?style=flat-square&logo=sqlite&logoColor=white) ![PWA](https://img.shields.io/badge/PWA-Offline_Ready-1F8A4C?style=flat-square) ![Tests](https://img.shields.io/badge/Tests-240_unit_+_4_E2E-1F8A4C?style=flat-square)
 
 # Dart Scorer Pro
 
@@ -17,7 +17,7 @@ All platform interactions go through `PlatformBridge` ([`src/platform/PlatformBr
 
 ---
 
-## Key Features (`v0.5.0`)
+## Key Features (`v0.6.0`)
 
 ### Match & Party Modes
 - **X01 (`101` – `701`):**
@@ -40,8 +40,10 @@ All platform interactions go through `PlatformBridge` ([`src/platform/PlatformBr
 - **Custom Segment Practice:** Repeat any `S1–S20`, `D1–D20`, `T1–T20`, `25`, or `DBull` with preset or custom dart limits, optional neighbor-single partial-hit tracking, live segment distribution bar, and per-target personal bests.
 
 ### Tournament & League System
-- **Knockout Tournament (`4`–`16` players):** Automatic bracket generation (`4`, `8`, or `16` slots) with byes, X01 config, live round tracking (`Round of 16` → `Final`), and TV scoreboard integration.
-- **Round-Robin League (`3`–`6` players):** Fair circle-method scheduling with optional double round-robin, automatic standings (`Pts`, `W`/`L`, `Legs`, `Diff`), and TV scoreboard support.
+- **Pro Knockout Tournament (`4`–`16` players or `2v2` teams):** Supports **X01** (`301/501/701`, Straight/Double/Master-Out, **Sets & Legs**) and **Cricket** (`Standard`/`Cut-Throat`), optional **Custom Final / 3rd-Place Distance**, three seeding modes (**Shuffle**, **Manual**, **Auto-Seed by Average** with recursive classic bracket folding & top-seed byes), optional **3rd Place Match**, Gold/Silver/Bronze **Podium**, and live TV scoreboard broadcast integration.
+- **Extended Round-Robin League (`3`–`16` players):** Circle-Method scheduling with **First Leg Only** vs. **Home & Away** (swapped throw order), automatic **Byes** on odd counts (exact 1× per player per leg, zero impact on standings), **X01 (incl. Sets & Legs)** & **Cricket**, 2-point win scoring (no draws), and strict deterministic **H2H tiebreaker chain** (`Points → Set Diff → Leg Diff → Legs Won → H2H Mini-Table → League Avg/MPR → Name`).
+- **Competition Resume & Archive (`PlatformBridge`):** Every tournament and league auto-saves at start and after every match result (Desktop SQLite `competitions` table via schema `v4` migration; Web/PWA `localStorage`). Users can resume running competitions or inspect archived brackets/standings in read-only mode.
+- **Offline 16:9 Broadcast PNG Export:** `1600×900` HTML5 Canvas PNG exporter for tournament brackets and league standings (two-column layout for `11–16` players), plus native Windows Save As dialog via `PlatformBridge.savePngImage` (also used by Match Cards) and clipboard copy.
 
 ### Controls, TV Scoreboard & UX
 - **Triple Input Modes:**
@@ -51,8 +53,8 @@ All platform interactions go through `PlatformBridge` ([`src/platform/PlatformBr
 - **Visit History & 1-Round Safe Correction:** Interactive history drawer for X01 & Cricket (incl. 2v2 teams) showing the current leg's visits, Undo/Redo counts, time-travel jump, and inline visit correction with full re-simulation (strictly locked to max 1 complete round in the active leg).
 - **Multi-Step Undo / Redo:** Snapshot-based Undo & Redo (`MAX_UNDO_HISTORY = 150`) reverting throws, busts, and round/leg transitions cleanly.
 - **Customizable Keyboard Shortcuts:** Rebindable actions (`single`, `double`, `triple`, `bull`, `miss`, `undo`, `redo`) with a built-in **USB Numpad Preset** (`+` Double, `*` Triple, `-` Undo). Default keys: `S`/`D`/`T`/`B`/`M`, `0–9` + `Enter`, `Ctrl+Z` (Undo), `Ctrl+Y` (Redo), `F11` (Fullscreen), `Esc` (Back / close modal).
-- **Second-Monitor TV Scoreboard (Desktop):** Dedicated live window (`/?view=scoreboard`) synchronized via `PlatformBridge` events with runtime payload validation (`validateScoreboardState`).
-- **PNG Match Card Export:** Shareable canvas-rendered match summary cards (`matchCard.ts` / `matchCardCanvas.ts`) exported as PNG via `PlatformBridge.exportImage`.
+- **Second-Monitor TV Scoreboard (Desktop):** Dedicated live window (`/?view=scoreboard`) synchronized via `PlatformBridge` events with runtime payload validation (`validateScoreboardState`). Features an automatic **Broadcast Pause & „Next Up“** overview for tournaments (bracket, seeds, 3rd place match, podium; `SF → 3rd Place → Final`) and leagues (next matchday fixture skipping byes; two-column table for `9–16` players).
+- **PNG Match Card & Broadcast Export:** Shareable canvas-rendered match cards (`matchCard.ts` / `matchCardCanvas.ts`) and `1600×900` tournament/league broadcast cards (`competitionCard.ts` / `competitionCardCanvas.ts`) exported via `PlatformBridge.savePngImage` with native desktop save dialogs and path feedback.
 - **Player Profiles & Avatars:** Custom nicknames, avatar icons, accent colors, detailed statistics, average charts, double breakdown, and dartboard heatmaps.
 - **Bilingual UI (EN / DE) & Themes:** Synchronized English (default) and German translations, Matte Obsidian Dark Mode and high-contrast Sisal Light Mode, `tabular-nums`, and synthesized Web Audio API feedback (no external copyrighted audio files).
 
@@ -67,7 +69,7 @@ All platform interactions go through `PlatformBridge` ([`src/platform/PlatformBr
 | **Database (Desktop)** | **SQLite** via `rusqlite` (bundled, `WAL`, `VACUUM INTO` backups) |
 | **Build Tool** | Vite 6 (Dual-target: Web/PWA & `--mode desktop`) |
 | **Audio** | Native Web Audio API (synthesized tones) |
-| **Testing** | Vitest (`26` suites, `213` unit tests) + Playwright E2E (`4` specs) + Rust/SQLite integrity & migration tests |
+| **Testing** | Vitest (`29` suites, `240` unit tests) + Playwright E2E (`4` specs) + Rust/SQLite integrity & migration tests (`10` tests) |
 | **Persistence (Web)** | Browser `localStorage` + JSON Export/Import |
 
 ---
@@ -91,11 +93,12 @@ npm run desktop:dev    # Launch native Tauri v2 desktop app in dev mode
 ### Verification & Production Builds
 ```bash
 npm run typecheck      # Strict TypeScript check (tsc --noEmit)
-npm test               # Run Vitest unit tests (26 suites, 213 tests)
+npm test               # Run Vitest unit tests (29 suites, 240 tests)
 npm run test:e2e       # Run Playwright E2E smoke tests (4 specs, Web/PWA)
 npm run build          # Build Web & offline PWA bundle into dist/
 npm run build:desktop  # Build desktop frontend without Service Worker
 npm run desktop:build  # Build native Tauri v2 desktop installer
+npm run version:sync -- 0.6.0  # Synchronize SemVer across manifests
 cargo test --manifest-path src-tauri/Cargo.toml
 ```
 
@@ -120,7 +123,7 @@ dart-scorer/
 │   ├── hooks/                      # Game, profile, i18n, platform, wake-lock & undo hooks
 │   ├── i18n/                       # Synchronized EN / DE translations
 │   ├── lib/                        # Pure TS engines (match, training, tournament, stats, audio)
-│   │   └── __tests__/              # Vitest unit tests (26 suites, 213 tests)
+│   │   └── __tests__/              # Vitest unit tests (29 suites, 240 tests)
 │   ├── platform/                   # PlatformBridge, tauriBridge, webBridge, runtime
 │   └── screens/                    # 18 screens (menus, setup, match, training, stats, TV)
 ├── src-tauri/
@@ -129,14 +132,14 @@ dart-scorer/
 │   ├── src/
 │   │   ├── main.rs                 # Typed IPC commands & plugins
 │   │   └── storage.rs              # SQLite WAL manager, limits, backups & restore
-│   ├── Cargo.toml                  # Rust dependencies (v0.5.0)
+│   ├── Cargo.toml                  # Rust dependencies (v0.6.0)
 │   └── tauri.conf.json             # Window config, strict CSP & updater config
 ├── ARCHITECTURE.md                 # System architecture, data flow & contributor guide
 ├── ARCHITECTURE_AND_RULES.md       # Binding guardrails, security limits & mandatory checks
 ├── CODE_OF_CONDUCT.md              # Contributor Covenant v2.1 (English)
 ├── DOCS_REVIEW_CHECKLIST.md        # Recurring release/milestone documentation gate
 ├── ROADMAP.md                      # Project roadmap
-├── package.json                    # Scripts & dependencies (v0.5.0)
+├── package.json                    # Scripts & dependencies (v0.6.0)
 ├── playwright.config.ts            # Playwright E2E config (Web/PWA, 1280×800)
 ├── vite.config.ts                  # Dual-target Vite configuration
 └── vitest.config.ts                # Isolated Vitest configuration (excludes e2e/)
